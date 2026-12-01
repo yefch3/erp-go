@@ -1,9 +1,6 @@
 <template>
   <section v-loading="loading" class="customer-basic">
-    <div class="basic-heading">
-      <h3>基本资料</h3>
-    </div>
-    <el-form label-position="top" size="small" :disabled="busy || loading || saving" @submit.prevent="save">
+    <el-form label-position="right" label-width="auto" size="small" :disabled="busy || loading || saving" @submit.prevent="emit('submit')">
       <div class="basic-fields">
         <el-form-item
           v-for="field in fields"
@@ -11,11 +8,17 @@
           :label="field.label"
           :required="canWrite && field.key === 'name'"
           :error="fieldErrors[field.key]"
-          :class="{ 'basic-field--wide': field.key === 'address' }"
+          :style="{ gridArea: field.key }"
         >
-          <div v-if="!canWrite || field.key === 'code' || !loaded" class="basic-value">
+          <div v-if="!canWrite || field.key === 'code' || !loaded" class="basic-value" :class="{ 'customer-code': field.key === 'code' }" :title="form[field.key]">
             {{ form[field.key] || '—' }}
           </div>
+          <el-select v-else-if="field.key === 'countryRegion'" v-model="form.countryRegion" filterable clearable allow-create default-first-option>
+            <el-option v-for="country in countries" :key="country.code" :label="country.name" :value="country.name" />
+          </el-select>
+          <el-select v-else-if="field.key === 'customerType' || field.key === 'source'" v-model="form[field.key]" filterable clearable allow-create default-first-option>
+            <el-option v-for="option in field.key === 'source' ? sources : customerTypes" :key="option.code" :label="option.label" :value="option.code" />
+          </el-select>
           <el-select v-else-if="field.key === 'creditGrade'" v-model="form.creditGrade" clearable placeholder="未设置">
             <el-option v-for="grade in ['A', 'B', 'C', 'D']" :key="grade" :label="grade" :value="grade" />
           </el-select>
@@ -23,17 +26,19 @@
             v-else
             v-model="form[field.key]"
             :maxlength="field.max"
-            :type="field.key === 'address' ? 'textarea' : 'text'"
-            :autosize="field.key === 'address' ? { minRows: 2 } : undefined"
             @input="delete fieldErrors[field.key]"
           />
         </el-form-item>
+        <el-form-item v-for="field in archiveFields" :key="field.area" :label="field.label" :style="{ gridArea: field.area }">
+          <el-input v-if="canWrite && loaded" v-model="archiveDraft[field.label]" maxlength="500" />
+          <span v-else class="basic-value">{{ archiveDraft[field.label] || '—' }}</span>
+        </el-form-item>
+        <el-form-item label="建档时间" style="grid-area: created">
+          <span class="basic-value">{{ createdAt ? new Date(createdAt).toLocaleString('zh-CN') : '—' }}</span>
+        </el-form-item>
+        <slot />
       </div>
-      <div v-if="canWrite && dirty" class="basic-actions">
-        <span v-if="saveError" class="basic-error" role="alert">{{ saveError }}</span>
-        <el-button size="small" :disabled="busy || loading || saving" @click="reset">取消</el-button>
-        <el-button size="small" native-type="submit" type="primary" :disabled="busy || loading" :loading="saving">保存修改</el-button>
-      </div>
+      <p v-if="saveError" class="basic-error" role="alert">{{ saveError }}</p>
     </el-form>
   </section>
 </template>
@@ -42,17 +47,31 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { get, put, quietErrors, type Envelope } from '../api'
-import { countryName } from '../lib/countries'
+import { countryName, countryOptions } from '../lib/countries'
 import { resolveImportedCountry } from '../lib/customerImport'
 
-const props = defineProps<{ customerId: string; canWrite: boolean; busy?: boolean }>()
-const emit = defineEmits<{ updated: []; "saving-change": [saving: boolean] }>()
+type Option = { code: string; label: string }
+const countries = countryOptions("zh-CN")
+const props = defineProps<{ customerId: string; canWrite: boolean; busy?: boolean; customerTypes: Option[]; sources: Option[] }>()
+const emit = defineEmits<{ submit: []; "saving-change": [saving: boolean] }>()
 
+const archiveFields = [
+  { area: 'backupEmail', label: '备用邮箱' }, { area: 'otherMethod', label: '其他方式' },
+  { area: 'interests', label: '感兴趣产品' }, { area: 'nature', label: '经济性质' },
+  { area: 'importedCreditGrade', label: '客户信用等级' }, { area: 'bank', label: '开户行' },
+  { area: 'account', label: '银行账户' }, { area: 'mnemonic', label: '助记符' },
+]
+const archiveDraft = reactive<Record<string,string>>({})
+const archiveSaved = ref<Record<string,string>>({})
+const createdAt = ref('')
+const archiveChanges = computed(() => Object.fromEntries(archiveFields
+  .filter(({label}) => (archiveDraft[label] || '') !== (archiveSaved.value[label] || ''))
+  .map(({label}) => [label, archiveDraft[label].trim()])))
 const fields = [
-  { key: 'name', label: '客户名称', max: 200 },
-  { key: 'shortName', label: '客户简称', max: 100 },
   { key: 'code', label: '客户代码', max: 50 },
   { key: 'countryRegion', label: '所属地区', max: 100 },
+  { key: 'name', label: '客户名称', max: 200 },
+  { key: 'shortName', label: '客户简称', max: 100 },
   { key: 'customerType', label: '客户类型', max: 50 },
   { key: 'source', label: '客户来源', max: 50 },
   { key: 'archiveCreator', label: '建档人', max: 100 },
@@ -65,7 +84,7 @@ const fields = [
 ] as const
 
 type FieldKey = (typeof fields)[number]['key']
-type BasicData = Partial<Record<FieldKey | 'countryCode' | 'addressState', string>>
+type BasicData = Partial<Record<FieldKey | 'countryCode' | 'addressState', string>> & { customFields?: Record<string,string> }
 
 const form = reactive<BasicData>({})
 const baseline = ref<BasicData>({})
@@ -75,7 +94,7 @@ const loading = ref(false)
 const saving = ref(false)
 const loaded = ref(false)
 const endpoint = computed(() => '/customers/' + props.customerId + '/basic')
-const dirty = computed(() => loaded.value && fields.some(({ key }) => (form[key] || '') !== (baseline.value[key] || '')))
+const dirty = computed(() => loaded.value && (Object.keys(archiveChanges.value).length > 0 || fields.some(({ key }) => (form[key] || '') !== (baseline.value[key] || ''))))
 
 function applyBasic(data: BasicData, preserveEdits: boolean) {
   const next = { ...data }
@@ -83,6 +102,12 @@ function applyBasic(data: BasicData, preserveEdits: boolean) {
   for (const { key } of fields) {
     if (!preserveEdits || (form[key] || '') === (baseline.value[key] || '')) form[key] = next[key] || ''
   }
+  const extra = next.customFields || {}
+  for (const {label} of archiveFields) {
+    if (!preserveEdits || (archiveDraft[label] || '') === (archiveSaved.value[label] || '')) archiveDraft[label] = extra[label] || ''
+  }
+  archiveSaved.value = extra
+  createdAt.value = extra['建档时间'] || ''
   baseline.value = next
   loaded.value = true
 }
@@ -116,13 +141,17 @@ async function save() {
     ? resolveImportedCountry(form.countryRegion || '')
     : { countryCode: baseline.value.countryCode || '', state: baseline.value.addressState || '' }
   const countryCode = /^[A-Z]{2}$/.test(region.countryCode) ? region.countryCode : ''
-  const body = { ...form, countryCode, addressState: region.state }
+  const changes = archiveChanges.value
+  const body = { ...form, countryCode, addressState: region.state, customFields: changes }
   saving.value = true
   emit("saving-change", true)
   try {
     const { basic } = await put<{ basic: BasicData }>(endpoint.value, { basic: body }, quietErrors)
+    if (Object.entries(changes).some(([label, value]) => (basic.customFields?.[label] || '') !== value)) {
+      saveError.value = '服务器未保存扩展资料，请重试。'
+      return
+    }
     applyBasic(basic, false)
-    emit('updated')
     ElMessage.success('基本资料已保存')
   } catch (error) {
     const failure = error as Partial<Envelope<unknown>> | undefined
@@ -135,25 +164,33 @@ async function save() {
 }
 
 onMounted(load)
-defineExpose({ load })
+defineExpose({ load, save, reset, dirty })
 </script>
 
 <style scoped>
-.basic-heading { margin-bottom: 8px; }
-.basic-heading h3 { margin: 0; font-size: 14px; color: #173b52; }
-.basic-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 18px; }
-.basic-fields :deep(.el-form-item) { min-width: 0; margin-bottom: 8px; }
-.basic-fields :deep(.el-form-item__label) { margin-bottom: 2px; color: #526578; }
-.basic-fields :deep(.el-select) { width: 100%; }
-.basic-field--wide { grid-column: 1 / -1; }
-.basic-value { min-height: 22px; line-height: 1.45; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.basic-actions { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; }
-.basic-actions .el-button + .el-button { margin-left: 0; }
-.basic-error { margin-inline-end: auto; color: var(--el-color-danger-dark-2); font-size: 13px; }
-@media (max-width: 900px) {
-  .basic-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.basic-fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "code countryRegion owner name shortName"
+    "companyPhone address address postalCode faxNumber"
+    "companyEmail website backupEmail otherMethod interests"
+    "created archiveCreator nature industry source"
+    "customerType creditGrade importedCreditGrade bank bank"
+    "taxId account account mnemonic ."
+    "remark remark remark englishName businessStatus";
+  gap: 6px 12px;
 }
-@media (max-width: 540px) {
-  .basic-fields { grid-template-columns: minmax(0, 1fr); }
+.basic-fields :deep(.el-form-item) { margin: 0; min-width: 0; display: grid; grid-template-columns: min(70px, 38%) minmax(0, 1fr); align-items: start; }
+.basic-fields :deep(.el-form-item__label-wrap) { margin: 0 !important; display: flex; justify-content: flex-end; }
+.basic-fields :deep(.el-form-item__label) { color: #526578; padding-right: 6px; font-size: 12px; }
+.basic-fields :deep(.el-form-item__content) { min-width: 0; }
+.basic-value, .basic-fields :deep(.archive-value) { width: 100%; box-sizing: border-box; min-height: 24px; padding: 2px 7px; border: 1px solid #dce5ed; border-radius: 3px; line-height: 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.basic-fields :deep(.el-form-item.is-error) { margin-bottom: 14px; }
+.basic-value.customer-code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.basic-fields :deep(.el-select) { width: 100%; }
+.basic-error { color: var(--el-color-danger); }
+@media (max-width: 800px) {
+  .basic-fields { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-areas: "code countryRegion" "owner owner" "name shortName" "companyPhone postalCode" "address address" "faxNumber companyEmail" "website backupEmail" "otherMethod interests" "created archiveCreator" "nature industry" "source customerType" "creditGrade importedCreditGrade" "bank account" "taxId mnemonic" "englishName businessStatus" "remark remark"; }
 }
 </style>

@@ -9,7 +9,7 @@ import (
 
 func customerBasicResponse(b app.CustomerImportRow, tenantID int64) *mdv1.GetCustomerBasicResponse {
 	return &mdv1.GetCustomerBasicResponse{TenantId: tenantID, Basic: &mdv1.CustomerImportRow{
-		Code: b.Code, Name: b.Name, ShortName: b.ShortName, CountryRegion: b.CountryRegion, CountryCode: b.CountryCode, CustomerType: b.CustomerType, CreditGrade: b.CreditGrade, Source: b.Source,
+		CustomFields: b.CustomFields, Code: b.Code, Name: b.Name, ShortName: b.ShortName, CountryRegion: b.CountryRegion, CountryCode: b.CountryCode, CustomerType: b.CustomerType, CreditGrade: b.CreditGrade, Source: b.Source,
 		ArchiveCreator: b.ArchiveCreator, CompanyPhone: b.CompanyPhone, FaxNumber: b.FaxNumber, CompanyEmail: b.CompanyEmail, Address: b.Address, PostalCode: b.PostalCode, AddressState: b.AddressState}}
 }
 func (h *Handler) GetCustomerBasic(ctx context.Context, r *mdv1.GetCustomerBasicRequest) (*mdv1.GetCustomerBasicResponse, error) {

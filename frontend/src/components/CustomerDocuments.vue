@@ -1,10 +1,9 @@
 <template>
   <section v-loading="loading" class="documents">
     <div v-if="canWrite" class="toolbar">
-      <span class="hint">可按文件设置更换提醒。</span>
-      <el-button size="small" type="primary" plain @click="open()">上传文件</el-button>
+      <el-button size="small" type="primary" plain @click="open()">上传附件</el-button>
     </div>
-    <el-table :data="current" size="small" empty-text="暂无附件" class="file-list">
+    <el-table v-if="current.length" :data="current" size="small" empty-text="暂无附件" class="file-list">
       <el-table-column label="文件" min-width="220">
         <template #default="{row}">
           <el-button v-if="previewable(row)" size="small" link type="primary" class="filename" @click="preview(row)">{{ row.fileName }}</el-button>
