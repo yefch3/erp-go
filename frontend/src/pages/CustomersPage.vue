@@ -129,7 +129,7 @@
       </el-card>
     </div>
 
-    <CreateCustomerDialog v-if="auth.can('masterdata:customer:write')" v-model:open="dialogOpen" :can-manage-owners="canManageOwners" @created="changeScope" />
+    <CreateCustomerDialog v-if="auth.can('masterdata:customer:write')" v-model:open="dialogOpen" :can-manage-owners="canManageOwners" @created="onCreated" />
     <ImportCustomersDialog v-model:open="importOpen" @imported="changeScope" />
     <BulkOwnerDialog v-model:open="bulkOwnerOpen" entity-type="customer" :action="bulkOwnerAction" :selected-ids="selectedCustomers.map(row=>row.id)" @saved="bulkOwnersSaved" />
   </div>
@@ -259,6 +259,10 @@ function changeScope() {
   Promise.all([load(), loadCountryGroups()])
 }
 function changeFilters(){page.value=1;load()}
+function onCreated(id?: string) {
+  if (id) router.push(`/basic/customers/${id}`)
+  else changeScope()
+}
 function openDetail(row:Customer){router.push(`/basic/customers/${row.id}`)}
 function customerListName(row: Customer) { return row.shortName?.trim() || row.name }
 function handleCustomerRowClick(row:Customer,column:any){if(column?.type==='selection')return;openDetail(row)}

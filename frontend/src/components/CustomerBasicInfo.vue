@@ -55,12 +55,7 @@ const countries = countryOptions("zh-CN")
 const props = defineProps<{ customerId: string; canWrite: boolean; busy?: boolean; customerTypes: Option[]; sources: Option[] }>()
 const emit = defineEmits<{ submit: []; "saving-change": [saving: boolean] }>()
 
-const archiveFields = [
-  { area: 'backupEmail', label: '备用邮箱' }, { area: 'otherMethod', label: '其他方式' },
-  { area: 'interests', label: '感兴趣产品' }, { area: 'nature', label: '经济性质' },
-  { area: 'importedCreditGrade', label: '客户信用等级' }, { area: 'bank', label: '开户行' },
-  { area: 'account', label: '银行账户' }, { area: 'mnemonic', label: '助记符' },
-]
+import { archiveFields } from '../lib/customerArchive'
 const archiveDraft = reactive<Record<string,string>>({})
 const archiveSaved = ref<Record<string,string>>({})
 const createdAt = ref('')
@@ -167,30 +162,4 @@ onMounted(load)
 defineExpose({ load, save, reset, dirty })
 </script>
 
-<style scoped>
-.basic-fields {
-  display: grid;
-  grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
-  grid-template-areas:
-    "code countryRegion owner name shortName"
-    "companyPhone address address postalCode faxNumber"
-    "companyEmail website backupEmail otherMethod interests"
-    "created archiveCreator nature industry source"
-    "customerType creditGrade importedCreditGrade bank bank"
-    "taxId account account mnemonic ."
-    "remark remark remark englishName businessStatus";
-  gap: 6px 12px;
-}
-.basic-fields :deep(.el-form-item) { margin: 0; min-width: 0; display: grid; grid-template-columns: min(70px, 38%) minmax(0, 1fr); align-items: start; }
-.basic-fields :deep(.el-form-item__label-wrap) { margin: 0 !important; display: flex; justify-content: flex-start; }
-.basic-fields :deep(.el-form-item__label) { color: #526578; padding-right: 6px; font-size: 12px; }
-.basic-fields :deep(.el-form-item__content) { min-width: 0; }
-.basic-value, .basic-fields :deep(.archive-value) { width: 100%; box-sizing: border-box; min-height: 24px; padding: 2px 7px; border: 1px solid #dce5ed; border-radius: 3px; line-height: 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
-.basic-fields :deep(.el-form-item.is-error) { margin-bottom: 14px; }
-.basic-value.customer-code { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
-.basic-fields :deep(.el-select) { width: 100%; }
-.basic-error { color: var(--el-color-danger); }
-@media (max-width: 800px) {
-  .basic-fields { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-areas: "code countryRegion" "owner owner" "name shortName" "companyPhone postalCode" "address address" "faxNumber companyEmail" "website backupEmail" "otherMethod interests" "created archiveCreator" "nature industry" "source customerType" "creditGrade importedCreditGrade" "bank account" "taxId mnemonic" "englishName businessStatus" "remark remark"; }
-}
-</style>
+<style scoped src="./customerArchiveGrid.css"></style>
