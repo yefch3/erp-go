@@ -788,10 +788,12 @@ onMounted(async () => {
 .customer-detail .imported-value { background-color: var(--el-fill-color-lighter); color: var(--el-text-color-regular); }
 .archive-remark { min-height: 42px !important; }
 
+:global(.el-main.content:has(> .customer-detail)) {
+  background: #fff;
+  padding: 0;
+}
 .customer-detail {
   background: white;
-  max-width: 1500px;
-  margin: 0 auto;
 }
 .hero {
   display: flex;
