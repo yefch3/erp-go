@@ -1,6 +1,6 @@
 <template>
   <section v-loading="loading" class="customer-basic">
-    <el-form label-position="right" label-width="auto" size="small" :disabled="busy || loading || saving" @submit.prevent="emit('submit')">
+    <el-form label-position="left" label-width="auto" size="small" :disabled="busy || loading || saving" @submit.prevent="emit('submit')">
       <div class="basic-fields">
         <el-form-item
           v-for="field in fields"
@@ -182,7 +182,7 @@ defineExpose({ load, save, reset, dirty })
   gap: 6px 12px;
 }
 .basic-fields :deep(.el-form-item) { margin: 0; min-width: 0; display: grid; grid-template-columns: min(70px, 38%) minmax(0, 1fr); align-items: start; }
-.basic-fields :deep(.el-form-item__label-wrap) { margin: 0 !important; display: flex; justify-content: flex-end; }
+.basic-fields :deep(.el-form-item__label-wrap) { margin: 0 !important; display: flex; justify-content: flex-start; }
 .basic-fields :deep(.el-form-item__label) { color: #526578; padding-right: 6px; font-size: 12px; }
 .basic-fields :deep(.el-form-item__content) { min-width: 0; }
 .basic-value, .basic-fields :deep(.archive-value) { width: 100%; box-sizing: border-box; min-height: 24px; padding: 2px 7px; border: 1px solid #dce5ed; border-radius: 3px; line-height: 18px; overflow-wrap: anywhere; white-space: pre-wrap; }
