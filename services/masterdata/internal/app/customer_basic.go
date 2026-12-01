@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/mail"
+	"slices"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -33,7 +35,37 @@ func (s *Service) GetCustomerBasic(ctx context.Context, tenantID, id int64) (Cus
 	if err := s.AuthorizeCustomer(ctx, tenantID, id); err != nil {
 		return CustomerImportRow{}, err
 	}
-	return readCustomerBasic(ctx, s.pool, tenantID, id)
+	b, err := readCustomerBasic(ctx, s.pool, tenantID, id)
+	if err != nil {
+		return b, err
+	}
+	var created time.Time
+	if err = s.pool.QueryRow(ctx, "SELECT created_at FROM customers WHERE tenant_id=$1 AND id=$2", tenantID, id).Scan(&created); err != nil {
+		return b, err
+	}
+	b.CustomFields = map[string]string{"建档时间": created.Format(time.RFC3339)}
+	keys := make([]string, len(archiveFieldNames))
+	for i, name := range archiveFieldNames {
+		keys[i] = customerFieldKey(name)
+	}
+	rows, err := s.pool.Query(ctx, `SELECT f.name, coalesce(v.value,'')
+ FROM unnest($3::text[], $4::text[]) AS f(name, key)
+ JOIN LATERAL (SELECT d.id FROM customer_field_definitions d
+ WHERE d.tenant_id=$1 AND d.status='ACTIVE' AND (d.field_key=f.key OR d.display_name=f.name OR f.name=ANY(d.aliases))
+ ORDER BY (d.field_key=f.key) DESC, (d.display_name=f.name) DESC, d.id LIMIT 1) chosen ON true
+ JOIN customer_custom_field_values v ON v.tenant_id=$1 AND v.customer_id=$2 AND v.field_id=chosen.id`, tenantID, id, archiveFieldNames, keys)
+	if err != nil {
+		return b, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		var name, value string
+		if err := rows.Scan(&name, &value); err != nil {
+			return b, err
+		}
+		b.CustomFields[name] = value
+	}
+	return b, rows.Err()
 }
 
 // This is also used by imports, so company/contact fields cannot drift into two
@@ -100,6 +132,53 @@ func validateCustomerBasic(b CustomerImportRow) error {
 	return nil
 }
 
+var archiveFieldNames = []string{"备用邮箱", "其他方式", "感兴趣产品", "经济性质", "客户信用等级", "开户行", "银行账户", "助记符"}
+
+// Archive edits share field definitions and values with Excel imports. Only
+// submitted fields change, so clearing a value is distinct from omitting it.
+func saveArchiveValues(ctx context.Context, tx pgx.Tx, tenantID, id, operatorID int64, fields map[string]string) error {
+	for name := range fields {
+		if name != "建档时间" && !slices.Contains(archiveFieldNames, name) {
+			return apierr.Invalid("MD_ARCHIVE_FIELD_INVALID", "未知客户档案字段")
+		}
+	}
+	for _, name := range archiveFieldNames {
+		raw, present := fields[name]
+		if !present {
+			continue
+		}
+		value := strings.TrimSpace(raw)
+		if utf8.RuneCountInString(value) > 500 {
+			return apierr.Invalid("MD_ARCHIVE_FIELD_TOO_LONG", name+"不能超过500个字")
+		}
+		if name == "备用邮箱" && value != "" {
+			if _, err := mail.ParseAddress(value); err != nil {
+				return apierr.Invalid("MD_ARCHIVE_EMAIL_INVALID", "备用邮箱格式不正确")
+			}
+		}
+		key := customerFieldKey(name)
+		var fieldID int64
+		err := tx.QueryRow(ctx, `SELECT id FROM customer_field_definitions WHERE tenant_id=$1 AND status='ACTIVE'
+ AND (field_key=$2 OR display_name=$3 OR $3=ANY(aliases))
+ ORDER BY (field_key=$2) DESC, (display_name=$3) DESC,id LIMIT 1`, tenantID, key, name).Scan(&fieldID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			if value == "" {
+				continue
+			}
+			err = tx.QueryRow(ctx, `INSERT INTO customer_field_definitions (tenant_id,field_key,display_name,aliases,created_by,updated_by)
+ VALUES ($1,$2,$3,ARRAY[$3::text],$4,$4) ON CONFLICT (tenant_id,field_key) DO UPDATE SET field_key=excluded.field_key
+ WHERE customer_field_definitions.status='ACTIVE' RETURNING id`, tenantID, key, name, operatorID).Scan(&fieldID)
+		}
+		if err != nil {
+			return err
+		}
+		if err = store.New(tx).UpsertCustomerCustomFieldValue(ctx, store.UpsertCustomerCustomFieldValueParams{TenantID: tenantID, CustomerID: id, FieldID: fieldID, Value: value, OperatorID: operatorID}); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 func (s *Service) SaveCustomerBasic(ctx context.Context, tenantID, id int64, b CustomerImportRow, operatorID int64, operatorName string) (CustomerImportRow, error) {
 	if err := s.AuthorizeCustomer(ctx, tenantID, id); err != nil {
 		return b, err
@@ -113,6 +192,9 @@ func (s *Service) SaveCustomerBasic(ctx context.Context, tenantID, id int64, b C
 			return err
 		}
 		if err = writeCustomerBasic(ctx, tx, tenantID, id, operatorID, b, false); err != nil {
+			return err
+		}
+		if err = saveArchiveValues(ctx, tx, tenantID, id, operatorID, b.CustomFields); err != nil {
 			return err
 		}
 		return recordCustomerChange(ctx, s.q.WithTx(tx), tenantID, id, "UPDATE", "BASIC", "修改客户基本资料", before, b, operatorID, operatorName)

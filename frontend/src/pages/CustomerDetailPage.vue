@@ -1,316 +1,132 @@
 <template>
   <div v-loading="loading" class="customer-detail">
     <header v-if="customer" class="hero">
-      <div class="hero-main">
-        <h1>{{ displayName }} <small v-if="displayName !== customer.name">{{ customer.name }}</small></h1>
-        <div class="hero-meta">
-          <span class="hero-code">{{ customer.code }}</span>
-          <span>{{ displayCountry(customer.countryCode) }}</span>
-          <el-tag v-if="customer.customerType" size="small" type="info">
-            {{ optionLabel(types, customer.customerType) }}
-          </el-tag>
-          <el-tag size="small" :type="businessTag(customer.businessStatus)">
-            {{ businessLabel(customer.businessStatus) }}
-          </el-tag>
-          <el-tag size="small" :type="customer.status === 'ACTIVE' ? 'success' : 'info'">
-            {{ customer.status === "ACTIVE" ? "已启用" : "已停用" }}
-          </el-tag>
-        </div>
-      </div>
-      <el-button class="hero-back" size="small" @click="router.push('/basic/customers')">
+      <h1>客户档案 <el-tag size="small" :type="customer.status === 'ACTIVE' ? 'success' : 'info'">{{ customer.status === 'ACTIVE' ? '已启用' : '已停用' }}</el-tag></h1>
+      <div class="archive-actions">
+        <template v-if="canWrite">
+          <el-button size="small" type="primary" :disabled="!archiveDirty || archiveSaving || saving || basicSaving" @click="saveArchive">保存</el-button>
+          <el-button v-if="archiveDirty" size="small" :disabled="archiveSaving || saving || basicSaving" @click="cancelArchive">撤销修改</el-button>
+        </template>
+        <el-button class="hero-back" size="small" @click="router.push('/basic/customers')">
         ← 返回客户列表
       </el-button>
+      </div>
     </header>
 
-    <nav v-if="customer" class="section-nav" aria-label="客户详情分区">
-      <button
-        v-for="section in sections"
-        :key="section.key"
-        type="button"
-        :aria-current="currentSection === section.key ? 'location' : undefined"
-        @click="navigateCustomerSection(section.key)"
-      >
-        {{ section.label }}
-      </button>
-    </nav>
     <div v-if="customer" class="detail-sections">
-      <section v-for="section in sections" :id="'customer-' + section.key" :key="section.key" class="detail-section" tabindex="-1">
-        <template v-if="section.key === 'basic'">
-          <CustomerBasicInfo
-            :ref="(el: any) => templateBasic = el"
-            :customer-id="id"
-            :can-write="canWrite"
-            :busy="saving"
-            @saving-change="basicSaving = $event"
-            @updated="refreshAfterBasicSave"
-          />
-          <div class="content-block">
-            <SectionHead title="其他资料" />
-            <el-form v-if="canWrite" class="inline-edit" label-position="top" size="small" :disabled="saving || basicSaving" @submit.prevent="saveProfile">
-              <div class="profile-fields">
-                <el-form-item label="英文名称"><el-input v-model="profileForm.englishName" /></el-form-item>
-                <el-form-item label="官网" :error="websiteInvalid ? '请填写完整的 http:// 或 https:// 地址' : ''"><el-input v-model="profileForm.website" @input="websiteInvalid = false" /></el-form-item>
-                <el-form-item label="所属行业"><el-input v-model="profileForm.industry" /></el-form-item>
-                <el-form-item label="主要语言"><el-input v-model="profileForm.primaryLanguage" /></el-form-item>
-                <el-form-item label="标签">
-                  <el-select v-model="profileForm.tags" multiple allow-create filterable default-first-option />
-                </el-form-item>
-                <el-form-item label="业务状态">
-                  <el-select v-model="profileForm.businessStatus">
-                    <el-option v-for="status in businessStatuses" :key="status" :label="businessLabel(status)" :value="status" />
-                  </el-select>
-                </el-form-item>
-                <el-form-item label="备注" class="profile-remark"><el-input v-model="profileForm.remark" type="textarea" :autosize="{ minRows: 2 }" /></el-form-item>
-              </div>
-              <InlineActions v-if="profileDirty" :error="profileSaveError" :busy="saving || basicSaving" @cancel="cancelProfile" />
-            </el-form>
-            <div v-else class="profile-fields">
-              <InfoRow label="英文名称" :value="customer.englishName" />
-              <InfoRow label="官网" :value="customer.website" />
-              <InfoRow label="所属行业" :value="customer.industry" />
-              <InfoRow label="主要语言" :value="customer.primaryLanguage" />
-              <InfoRow label="标签" :value="(customer.tags || []).join('、')" />
-              <InfoRow label="业务状态" :value="businessLabel(customer.businessStatus)" />
-              <InfoRow class="profile-remark" label="备注" :value="customer.remark" />
-            </div>
-          </div>
-          <div v-if="visibleCustomFields.length" class="content-block">
-            <SectionHead title="Excel 扩展信息" />
-            <div v-for="field in visibleCustomFields" :key="field.fieldKey" class="custom-info-row">
-              <span>{{ field.displayName }}</span>
-              <strong>{{ field.value || '—' }}</strong>
-              <el-button v-if="canWrite" link type="primary" @click="openCustomerField(field)">修改字段名</el-button>
-            </div>
-          </div>
-        </template>
-
-        <template v-if="section.key === 'addresses'">
-          <SectionHead title="工商与税务资料" />
-          <el-form v-if="canWrite" class="inline-edit" label-position="top" size="small" :disabled="saving || basicSaving" @submit.prevent="saveTax">
-            <div class="profile-fields">
-              <el-form-item label="注册名称"><el-input v-model="taxForm.registeredName" /></el-form-item>
-              <el-form-item label="公司注册号"><el-input v-model="taxForm.registrationNo" /></el-form-item>
-              <el-form-item label="税号"><el-input v-model="taxForm.taxId" @blur="checkTaxDuplicates" /></el-form-item>
-            </div>
-            <InlineActions v-if="taxDirty" :error="taxSaveError" :busy="saving || basicSaving" @cancel="cancelTax" />
-          </el-form>
-          <div v-else class="profile-fields">
-            <InfoRow label="注册名称" :value="customer.registeredName" />
-            <InfoRow label="公司注册号" :value="customer.registrationNo" />
-            <InfoRow label="税号" :value="customer.taxId" />
-          </div>
-
-          <div class="content-block">
-            <SectionHead title="地址簿" :count="addresses.length" :action="canWrite ? '新增地址' : ''" @action="openAddress()" />
-            <p v-if="!addresses.length" class="empty-state">还没有维护地址</p>
-            <div v-else class="record-list">
-              <article v-for="item in addresses" :key="item.id" class="record-row">
-                <div class="record-title">
-                  <strong>{{ addressTypeLabel(item.addressType) }}</strong>
-                  <el-tag v-if="item.isDefault" size="small" type="success">默认</el-tag>
-                  <el-tag v-if="item.status !== 'ACTIVE'" size="small" type="info">已停用</el-tag>
-                </div>
-                <div class="record-detail">{{ item.addressLine || "—" }}</div>
-                <div class="record-meta">{{ [item.countryCode && displayCountry(item.countryCode), item.state, item.city, item.postalCode].filter(Boolean).join(" · ") }}</div>
-                <div v-if="canWrite && item.status === 'ACTIVE'" class="record-actions">
-                  <el-button size="small" link type="primary" @click="openAddress(item)">编辑</el-button>
-                  <el-button size="small" link type="danger" @click="removeAddress(item)">停用</el-button>
-                </div>
-              </article>
-            </div>
-          </div>
-        </template>
-
-        <template v-if="section.key === 'contacts'">
-          <SectionHead title="客户联系人" :count="contacts.length" :action="canWrite ? '新增联系人' : ''" @action="openContact()" />
-          <p v-if="!contacts.length" class="empty-state">还没有维护联系人</p>
-          <div v-else class="record-list">
-            <article v-for="item in contacts" :key="item.id" class="record-row">
-              <div>
-                <div class="record-title">
-                  <strong>{{ item.name || "姓名待补充" }}</strong>
-                  <el-tag v-if="item.isPrimary" size="small" type="success">主要联系人</el-tag>
-                  <el-tag v-if="item.status !== 'ACTIVE'" size="small" type="info">已停用</el-tag>
-                </div>
-                <div v-if="item.department || item.title" class="record-meta record-note">
-                  {{ [item.department, item.title].filter(Boolean).join(" · ") }}
-                </div>
-              </div>
-              <div class="record-detail contact-methods">
-                <div v-if="item.email || item.additionalEmails?.length">
-                  <span v-if="item.email">{{ item.email }}</span>
-                  <span v-for="email in item.additionalEmails || []" :key="email" class="record-meta" title="补充邮箱">{{ email }}</span>
-                </div>
-                <div v-if="item.phone || item.mobile">
-                  <span v-if="item.phone">{{ item.phone }}</span>
-                  <span v-if="item.mobile && item.mobile !== item.phone">{{ item.mobile }}</span>
-                </div>
-                <span v-if="!item.email && !item.additionalEmails?.length && !item.phone && !item.mobile" class="record-meta">—</span>
-              </div>
-              <div class="record-meta">
-                <div class="mail-preferences">
-                  <el-tag size="small" :type="emailPermissionTag(item.emailPermission)">{{ emailPermissionLabel(item.emailPermission) }}</el-tag>
-                  <el-tag v-for="category in item.emailCategories || []" :key="category" size="small" type="info">{{ emailCategoryLabel(category) }}</el-tag>
-                  <span v-if="(!item.emailPermission || item.emailPermission === 'ALLOWED') && !item.emailCategories?.length">全部邮件类型</span>
-                </div>
-                <div v-if="item.language" class="record-note">首选语言：{{ item.language }}</div>
-              </div>
-              <div v-if="canWrite && item.status === 'ACTIVE'" class="record-actions">
-                <el-button size="small" link type="primary" @click="openContact(item)">编辑</el-button>
-                <el-button size="small" link type="danger" @click="removeContact(item)">停用</el-button>
-              </div>
-            </article>
-          </div>
-        </template>
-
-        <template v-if="section.key === 'owners'">
-          <SectionHead title="内部负责人" :count="owners.length" :action="canWrite ? '添加负责人' : ''" @action="openOwner()" />
-          <p v-if="!owners.length" class="empty-state">还没有关联负责人</p>
-          <div v-else class="record-list">
-            <article v-for="item in owners" :key="item.id" class="record-row">
-              <div class="record-title">
-                <strong>{{ item.employeeName }}</strong>
-                <el-tag v-if="item.isPrimary" size="small" type="success">主要负责人</el-tag>
-                <el-tag v-if="item.status !== 'ACTIVE'" size="small" type="info">已停用</el-tag>
-              </div>
-              <div class="record-detail">{{ optionLabel(responsibilities, item.responsibilityCode) }}</div>
-              <div class="record-meta">
-                {{ item.startDate || "立即生效" }}<span v-if="item.endDate"> 至 {{ item.endDate }}</span>
-              </div>
-              <div v-if="canWrite && item.status === 'ACTIVE'" class="record-actions">
-                <el-button size="small" link type="primary" @click="openOwner(item)">编辑</el-button>
-                <el-button size="small" link type="danger" @click="removeOwner(item)">移除</el-button>
-              </div>
-            </article>
-          </div>
-        </template>
-
-        <template v-if="section.key === 'credit'">
-          <SectionHead title="结算与信用" />
-          <el-form v-if="canWrite" class="inline-edit" label-position="top" size="small" :disabled="saving || basicSaving" @submit.prevent="saveCredit">
-            <div class="profile-fields">
-              <el-form-item label="默认币种">
-                <el-select v-model="creditForm.currency"><el-option v-for="currency in CURRENCIES" :key="currency" :value="currency" /></el-select>
-              </el-form-item>
-              <el-form-item label="付款方式">
-                <el-select v-model="creditForm.paymentTerm" clearable>
-                  <el-option v-for="option in paymentOptions" :key="option.code" :label="option.label" :value="option.code" />
-                </el-select>
-              </el-form-item>
-              <el-form-item label="信用额度" :error="creditAmountError">
-                <el-input-number v-model="creditForm.creditAmount" :min="0" :step="0.01" :precision="2" :controls="false" @change="creditAmountError = ''" />
-              </el-form-item>
-              <el-form-item label="额度币种">
-                <el-select v-model="creditForm.creditCurrency"><el-option v-for="currency in CURRENCIES" :key="currency" :value="currency" /></el-select>
-              </el-form-item>
-              <el-form-item label="信用状态">
-                <el-select v-model="creditForm.creditStatus">
-                  <el-option label="正常" value="NORMAL" />
-                  <el-option label="关注" value="WATCH" />
-                  <el-option label="暂停赊销" value="CREDIT_SUSPENDED" />
-                </el-select>
-              </el-form-item>
-            </div>
-            <InlineActions v-if="creditDirty" :error="creditSaveError" :busy="saving || basicSaving" @cancel="cancelCredit" />
-          </el-form>
-          <div v-else class="profile-fields">
-            <InfoRow label="默认币种" :value="customer.currency" />
-            <InfoRow label="付款方式" :value="optionLabel(paymentOptions, customer.paymentTerm)" />
-            <InfoRow label="信用额度" :value="formatCredit(customer.creditLimitMinor, customer.creditCurrency)" />
-            <div class="info-row">
-              <span class="info-row__label">信用状态</span>
-              <el-tag size="small" :type="creditTag(customer.creditStatus)">{{ creditLabel(customer.creditStatus) }}</el-tag>
-            </div>
-          </div>
-
-          <div class="content-block">
-            <SectionHead title="信用评级" />
-            <CreditRating
-              party="customers"
-              :party-id="customer.id"
-              :grade="customer.creditGrade || ''"
-              :graded-at="customer.creditGradedAt || ''"
-              :can-rate="canWrite"
-              compact
-              @rated="onRated"
-            />
-          </div>
-        </template>
-
-        <template v-if="section.key === 'documents'">
-          <SectionHead title="客户资料与附件" />
-          <CustomerDocuments :customer-id="id" :can-write="canWrite" />
-        </template>
-
-        <template v-if="section.key === 'changes'">
-          <SectionHead title="客户资料变更记录" :count="changeTotal" />
-          <p v-if="!changes.length" class="empty-state">还没有变更记录</p>
-          <el-timeline v-else class="history">
-            <el-timeline-item v-for="item in changes" :key="item.id" :timestamp="formatTime(item.createdAt)" placement="top">
-              <strong>{{ item.summary }}</strong>
-              <p>{{ sectionLabel(item.section) }} · {{ item.operatorName || '员工 ' + item.operatorId }}</p>
-            </el-timeline-item>
-          </el-timeline>
-        </template>
+      <section id="customer-basic" class="detail-section">
+        <CustomerBasicInfo
+          ref="templateBasic"
+          :customer-id="id"
+          :customer-types="types"
+          :sources="sources"
+          :can-write="canWrite"
+          :busy="saving"
+          @saving-change="basicSaving = $event"
+          @submit="saveArchive"
+        >
+          <el-form-item label="负责人" style="grid-area: owner">
+            <el-popover v-if="owners.length || canChooseEmployees" trigger="click" placement="bottom-start" width="min(340px, calc(100vw - 24px))">
+              <template #reference>
+                <button ref="ownerPicker" type="button" class="owner-picker" aria-label="选择或管理负责人" :title="assignedPeople.join('、')">
+                  <span class="owner-summary">{{ assignedPeople[0] || '选择负责人' }}</span>
+                  <span v-if="assignedPeople.length > 1" class="owner-count">+{{ assignedPeople.length - 1 }}</span>
+                  <el-icon><ArrowDown /></el-icon>
+                </button>
+              </template>
+              <header class="owner-heading">
+                <strong>负责人</strong>
+                <el-button v-if="canChooseEmployees" size="small" type="primary" plain @click="openOwner()">添加负责人</el-button>
+              </header>
+              <ul v-if="owners.length" class="owner-list">
+                <li v-for="owner in owners" :key="owner.id" class="owner-option">
+                  <div class="owner-details">
+                    <div class="owner-name"><strong>{{ owner.employeeName }}</strong>
+                      <el-tag v-if="owner.status !== 'ACTIVE'" type="info" size="small">已停用</el-tag>
+                      <el-tag v-else-if="owner.isPrimary" size="small">主要负责人</el-tag>
+                    </div>
+                    <small>{{ optionLabel(responsibilities, owner.responsibilityCode) }}<template v-if="owner.startDate || owner.endDate"> · {{ owner.startDate || '立即生效' }} 至 {{ owner.endDate || '长期' }}</template></small>
+                  </div>
+                  <el-dropdown v-if="canWrite && owner.status === 'ACTIVE'" trigger="click" @command="(action: string) => action === 'edit' ? openOwner(owner) : removeOwner(owner)">
+                    <el-button class="owner-more" text size="small" :aria-label="'管理' + owner.employeeName"><el-icon><MoreFilled /></el-icon></el-button>
+                    <template #dropdown><el-dropdown-menu>
+                      <el-dropdown-item command="edit">编辑</el-dropdown-item>
+                      <el-dropdown-item command="remove" divided><span class="owner-remove">移除</span></el-dropdown-item>
+                    </el-dropdown-menu></template>
+                  </el-dropdown>
+                </li>
+              </ul>
+              <p v-else class="owner-empty">尚未分配负责人</p>
+            </el-popover>
+            <span v-else class="archive-value">—</span>
+          </el-form-item>
+          <el-form-item label="官网" style="grid-area: website" :error="websiteInvalid ? '请填写完整网址' : ''">
+            <el-input v-if="canWrite" v-model="profileForm.website" @input="websiteInvalid = false" />
+            <span v-else class="archive-value">{{ customer.website || '—' }}</span>
+          </el-form-item>
+          <el-form-item label="所属行业" style="grid-area: industry">
+            <el-input v-if="canWrite" v-model="profileForm.industry" /><span v-else class="archive-value">{{ customer.industry || '—' }}</span>
+          </el-form-item>
+          <el-form-item label="税号" style="grid-area: taxId">
+            <el-input v-if="canWrite" v-model="taxForm.taxId" @blur="checkTaxDuplicates" /><span v-else class="archive-value">{{ customer.taxId || '—' }}</span>
+          </el-form-item>
+          <el-form-item label="英文名称" style="grid-area: englishName">
+            <el-input v-if="canWrite" v-model="profileForm.englishName" /><span v-else class="archive-value">{{ customer.englishName || '—' }}</span>
+          </el-form-item>
+          <el-form-item label="业务状态" style="grid-area: businessStatus">
+            <el-select v-if="canWrite" v-model="profileForm.businessStatus">
+              <el-option v-for="status in businessStatuses" :key="status" :label="businessLabel(status)" :value="status" />
+            </el-select><span v-else class="archive-value">{{ businessLabel(customer.businessStatus) }}</span>
+          </el-form-item>
+          <el-form-item label="备注" style="grid-area: remark">
+            <el-input v-if="canWrite" v-model="profileForm.remark" type="textarea" :rows="2" />
+            <span v-else class="archive-value archive-remark">{{ customer.remark || '—' }}</span>
+          </el-form-item>
+        </CustomerBasicInfo>
+        <p v-if="profileSaveError || taxSaveError" class="inline-error" role="alert">{{ profileSaveError || taxSaveError }}</p>
+      </section>
+      <section id="customer-contacts" class="detail-section">
+        <div class="contact-toolbar">
+          <SectionHead title="客户联系人" :count="contacts.length" />
+          <template v-if="canWrite">
+            <el-button size="small" @click="openContact()">新增联系人</el-button>
+            <el-button size="small" :disabled="!selectedContact" @click="openContact(selectedContact)">编辑联系人</el-button>
+          </template>
+        </div>
+        <div class="contact-scroll" tabindex="0" aria-label="客户联系人表格">
+          <table class="contact-table">
+            <thead><tr>
+              <th v-if="canWrite">选择</th><th>姓名</th><th>电话</th><th>手机</th><th>邮箱</th><th v-for="channel in beforePrimary" :key="channel">{{ channel }}</th><th>主要联系人</th><th v-for="channel in afterPrimary" :key="channel">{{ channel }}</th><th>即时通讯</th><th>部门</th><th>职位</th>
+              <th>邮件接收</th><th>邮件类型</th><th v-if="showContactLanguage">首选语言</th><th v-if="showContactRemark">备注</th><th v-if="canWrite">操作</th>
+            </tr></thead>
+            <tbody>
+              <tr v-for="item in contacts" :key="item.id">
+                <td v-if="canWrite"><input v-model="selectedContactId" type="radio" name="archive-contact" :value="item.id" :disabled="item.status !== 'ACTIVE'" :aria-label="'选择联系人 ' + item.name" /></td>
+                <td class="contact-name">{{ item.name || '—' }}<small v-if="item.status !== 'ACTIVE'">已停用</small></td>
+                <td>{{ item.phone || '—' }}</td><td>{{ item.mobile || '—' }}</td>
+                <td class="contact-email">{{ item.email || '—' }}<small v-for="email in item.additionalEmails || []" :key="email">补充邮箱：{{ email }}</small></td>
+                <td v-for="channel in beforePrimary" :key="channel">{{ contactChannels.get(item)?.[channel] || '—' }}</td>
+                <td>{{ item.isPrimary ? '是' : '—' }}</td>
+                <td v-for="channel in afterPrimary" :key="channel">{{ contactChannels.get(item)?.[channel] || '—' }}</td>
+                <td>{{ contactChannels.get(item)?.other || '—' }}</td>
+                <td>{{ item.department || '—' }}</td><td>{{ item.title || '—' }}</td>
+                <td>{{ emailPermissionLabel(item.emailPermission) }}</td>
+                <td>{{ item.emailCategories?.length ? item.emailCategories.map(emailCategoryLabel).join('、') : (!item.emailPermission || item.emailPermission === 'ALLOWED' ? '全部邮件类型' : '—') }}</td>
+                <td v-if="showContactLanguage">{{ item.language || '—' }}</td><td v-if="showContactRemark">{{ item.remark || '—' }}</td>
+                <td v-if="canWrite"><div v-if="item.status === 'ACTIVE'" class="record-actions">
+                  <el-button size="small" link type="primary" @click="openContact(item)">编辑</el-button>
+                  <el-button size="small" link type="danger" @click="removeContact(item)">停用</el-button>
+                </div></td>
+              </tr>
+              <tr v-if="!contacts.length"><td :colspan="18 + Number(showContactLanguage) + Number(showContactRemark) + (canWrite ? 2 : 0)" class="empty-state">还没有维护联系人</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section id="customer-documents" class="detail-section" aria-label="客户附件">
+        <CustomerDocuments :customer-id="id" :can-write="canWrite" />
       </section>
     </div>
-
-    <el-dialog v-model="customerFieldOpen" title="修改客户字段" width="560px">
-      <el-alert type="info" :closable="false" title="修改显示名称会同步应用到所有客户，已保存的数据不会改变。" />
-      <el-form :model="customerFieldForm" label-width="100px" style="margin-top:16px">
-        <el-form-item label="显示名称" required><el-input v-model="customerFieldForm.displayName" /></el-form-item>
-        <el-form-item label="Excel 别名"><el-select v-model="customerFieldForm.aliases" multiple allow-create filterable default-first-option style="width:100%" /></el-form-item>
-      </el-form>
-      <template #footer><el-button @click="customerFieldOpen = false">取消</el-button><el-button type="primary" :loading="saving" @click="saveCustomerField">保存</el-button></template>
-    </el-dialog>
-
-    <el-dialog
-      v-model="addressOpen"
-      :title="addressEditing ? '编辑地址' : '新增地址'"
-      width="620px"
-    >
-      <el-form :model="addressForm" label-width="100px"
-        ><el-form-item label="地址类型" required
-          ><el-select v-model="addressForm.addressType"
-            ><el-option
-              v-for="o in addressTypes"
-              :key="o.value"
-              :label="o.label"
-              :value="o.value" /></el-select></el-form-item
-        ><el-form-item label="国家/地区"
-          ><el-select v-model="addressForm.countryCode" filterable clearable
-            ><el-option
-              v-for="c in countryChoices"
-              :key="c.code"
-              :label="c.name"
-              :value="c.code" /></el-select></el-form-item
-        ><el-form-item label="省/州与城市"
-          ><div class="inline">
-            <el-input
-              v-model="addressForm.state"
-              placeholder="省/州"
-            /><el-input
-              v-model="addressForm.city"
-              placeholder="城市"
-            /><el-input
-              v-model="addressForm.postalCode"
-              placeholder="邮编"
-            /></div></el-form-item
-        ><el-form-item label="详细地址" required
-          ><el-input
-            v-model="addressForm.addressLine"
-            type="textarea"
-            :rows="3" /></el-form-item
-        ><el-form-item label="默认地址"
-          ><el-switch v-model="addressForm.isDefault" /></el-form-item></el-form
-      ><template #footer
-        ><el-button @click="addressOpen = false">取消</el-button
-        ><el-button type="primary" :loading="saving" @click="saveAddress"
-          >保存</el-button
-        ></template
-      >
-    </el-dialog>
-
     <el-dialog
       v-model="contactOpen"
       append-to-body
@@ -349,7 +165,7 @@
         <el-form-item label="即时通讯"
           ><el-input
             v-model="contactForm.instantMessaging"
-            placeholder="WhatsApp / 微信等" /></el-form-item
+            placeholder="微信：账号；WhatsApp：号码" /></el-form-item
         ><el-form-item label="首选语言"
           ><el-select
             v-model="contactForm.language"
@@ -401,7 +217,8 @@
             :disabled="!!ownerEditing"
             filterable
             style="width: 100%"
-            ><el-option
+            ><el-option v-if="ownerEditing && !employees.some(e => e.id === ownerForm.employeeId)" :label="ownerForm.employeeName" :value="ownerForm.employeeId" />
+            <el-option
               v-for="e in employees"
               :key="e.id"
               :label="`${e.name} · ${e.departmentName || '未分部门'}`"
@@ -444,31 +261,19 @@
 
 <script setup lang="ts">
 import { computed, defineComponent, h, nextTick, onMounted, reactive, ref, watch, type Ref } from "vue";
-import { ElButton, ElMessage, ElMessageBox } from "element-plus";
+import { ArrowDown, MoreFilled } from "@element-plus/icons-vue";
+import { ElMessage, ElMessageBox } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
 import { del, get, post, put, quietErrors, type Envelope } from "../api";
 import CustomerBasicInfo from "../components/CustomerBasicInfo.vue";
 import CustomerDocuments from "../components/CustomerDocuments.vue";
-import { CURRENCIES } from "../constants";
-import { countryName, countryOptions } from "../lib/countries";
-import { isSystemCustomerFieldDefinition } from "../lib/customerImport";
 import {
-  customerAddressInput,
   customerContactInput,
   validateCustomerContact,
   validateCustomerProfile,
 } from "../lib/customerForms";
 import { useAuthStore } from "../stores/auth";
-import CreditRating from "../components/CreditRating.vue";
 
-const InfoRow = defineComponent({
-  props: { label: String, value: [String, Number] },
-  setup: (p) => () =>
-    h("div", { class: "info-row" }, [
-      h("span", { class: "info-row__label" }, p.label),
-      h("strong", { class: "info-row__value" }, String(p.value || "—")),
-    ]),
-});
 const SectionHead = defineComponent({
   props: { title: String, count: Number, action: String },
   emits: ["action"],
@@ -492,17 +297,6 @@ const SectionHead = defineComponent({
       ]),
 });
 
-const InlineActions = defineComponent({
-  props: { busy: Boolean, error: String },
-  emits: ["cancel"],
-  setup: (p, { emit }) => () =>
-    h("div", { class: "inline-actions" }, [
-      p.error ? h("span", { class: "inline-error", role: "alert" }, p.error) : null,
-      h(ElButton, { size: "small", disabled: p.busy, onClick: () => emit("cancel") }, () => "取消"),
-      h(ElButton, { size: "small", type: "primary", nativeType: "submit", disabled: p.busy }, () => "保存修改"),
-    ]),
-});
-
 const route = useRoute(),
   router = useRouter(),
   auth = useAuthStore(),
@@ -511,51 +305,35 @@ const canWrite = computed(() => auth.can("masterdata:customer:write"));
 
 // 评完就地更新，不用刷整页——组件自己会重拉历史，这里只同步顶上那个当前
 // 评级和「多久没评了」。
-function onRated(grade: string) {
-  if (!customer.value) return;
-  customer.value.creditGrade = grade;
-  customer.value.creditGradedAt = new Date().toISOString();
-  void templateBasic.value?.load();
-}
 const loading = ref(true),
   saving = ref(false);
 const customer = ref<any>(null),
-  customerFieldDefinitions = ref<any[]>([]),
-  addresses = ref<any[]>([]),
   contacts = ref<any[]>([]),
-  owners = ref<any[]>([]),
-  changes = ref<any[]>([]),
-  changeTotal = ref(0);
-const visibleCustomFields = computed(() => (customer.value?.customFields || []).filter((field: any) =>
-  String(field.value ?? "").trim() && !isSystemCustomerFieldDefinition(field),
-));
+  owners = ref<any[]>([]);
+const selectedContactId = ref<string | null>(null);
+const selectedContact = computed(() => contacts.value.find(contact => contact.id === selectedContactId.value && contact.status === "ACTIVE"));
+const beforePrimary = ["QQ", "Skype", "旺旺"];
+const afterPrimary = ["微信", "Twitter", "LinkedIn", "Facebook", "WhatsApp"];
+const contactChannels = computed(() => new Map(contacts.value.map(contact => {
+  const values: Record<string, string> = {};
+  for (const part of String(contact.instantMessaging || "").split(/[;；\n]+/).map(text => text.trim()).filter(Boolean)) {
+    const match = part.match(/^(QQ|Skype|旺旺|微信|WeChat|Twitter|LinkedIn|Facebook|WhatsApp)\s*[:：]\s*(.+)$/i);
+    const channel = match && [...beforePrimary, ...afterPrimary].find(name =>
+      name.toLowerCase() === match[1].toLowerCase() || (name === "微信" && /^wechat$/i.test(match[1])));
+    const key = channel || "other";
+    values[key] = [values[key], channel && match ? match[2] : part].filter(Boolean).join("；");
+  }
+  return [contact, values] as const;
+})));
+const showContactLanguage = computed(() => contacts.value.some(contact => contact.language));
+const showContactRemark = computed(() => contacts.value.some(contact => contact.remark));
 const types = ref<any[]>([]),
   sources = ref<any[]>([]),
-  paymentOptions = ref<any[]>([]),
   responsibilities = ref<any[]>([]),
   employees = ref<any[]>([]);
-const countryChoices = computed(() => countryOptions("zh-CN"));
-const customerFieldOpen = ref(false),
-  addressOpen = ref(false),
-  contactOpen = ref(false),
-  ownerOpen = ref(false);
-const addressEditing = ref<string | null>(null),
-  contactEditing = ref<string | null>(null),
-  ownerEditing = ref<string | null>(null);
-const customerFieldForm = reactive<any>({ fieldKey: "", displayName: "", aliases: [], sortOrder: 0 }),
-  addressForm = reactive<any>({}),
-  contactForm = reactive<any>({}),
-  ownerForm = reactive<any>({});
-const addressTypes = [
-  { value: "REGISTERED", label: "注册地址" },
-  { value: "OFFICE", label: "办公地址" },
-  { value: "BILLING", label: "账单地址" },
-  { value: "SHIPPING", label: "收货地址" },
-];
-
-function displayCountry(code: string) {
-  return code ? countryName(code, "zh-CN") : "未分配国家";
-}
+const contactOpen = ref(false), ownerOpen = ref(false);
+const contactEditing = ref<string | null>(null), ownerEditing = ref<string | null>(null);
+const contactForm = reactive<any>({}), ownerForm = reactive<any>({});
 function optionLabel(list: any[], code: string) {
   return list.find((o) => o.code === code)?.label || code || "—";
 }
@@ -573,59 +351,12 @@ function businessLabel(v: string) {
     "潜在"
   );
 }
-function businessTag(v: string) {
-  return v === "COOPERATING"
-    ? "success"
-    : v === "PAUSED"
-      ? "warning"
-      : v === "INACTIVE"
-        ? "info"
-        : v === "PROSPECT"
-          ? "primary"
-          : ("info" as any);
-}
-function creditLabel(v: string) {
-  return (
-    ({ NORMAL: "正常", WATCH: "关注", CREDIT_SUSPENDED: "暂停赊销" } as any)[
-      v
-    ] ||
-    v ||
-    "正常"
-  );
-}
-function creditTag(v: string) {
-  return v === "NORMAL"
-    ? "success"
-    : v === "WATCH"
-      ? "warning"
-      : ("danger" as any);
-}
-function addressTypeLabel(v: string) {
-  return addressTypes.find((o) => o.value === v)?.label || v;
-}
-function sectionLabel(v: string) {
-  return (
-    (
-      {
-        BASIC: "基础资料",
-        PROFILE: "详细资料",
-        ADDRESS: "地址",
-        CONTACT: "联系人",
-        OWNER: "负责人",
-      } as any
-    )[v] || v
-  );
-}
 function emailPermissionLabel(v: string) {
   return (
     ({ ALLOWED: "允许接收", OPTED_OUT: "已退订", INVALID: "邮箱无效" } as any)[
       v
     ] || "允许接收"
   );
-}
-function emailPermissionTag(v: string) {
-  if (v === "INVALID") return "danger";
-  return v === "OPTED_OUT" ? "warning" : "success";
 }
 function emailCategoryLabel(v: string) {
   return (
@@ -639,57 +370,53 @@ function emailCategoryLabel(v: string) {
     )[v] || v
   );
 }
-function formatCredit(v: any, c: string) {
-  const n = Number(v || 0) / 100;
-  return n
-    ? `${c || "USD"} ${n.toLocaleString("zh-CN", { minimumFractionDigits: 2 })}`
-    : "未设置";
-}
-function formatTime(v: string) {
-  return v ? new Date(v).toLocaleString("zh-CN") : "—";
-}
-
 const templateBasic = ref<InstanceType<typeof CustomerBasicInfo> | null>(null);
-async function refreshAfterBasicSave() {
-  await Promise.all([loadCustomer(), loadAddresses(), loadChanges()]);
-}
-const displayName = computed(() => customer.value?.shortName?.trim() || customer.value?.name || "");
-const sections = [
-  { key: "basic", label: "基本资料" },
-  { key: "addresses", label: "地址与税务" },
-  { key: "contacts", label: "联系人" },
-  { key: "owners", label: "负责人" },
-  { key: "credit", label: "结算信用" },
-  { key: "documents", label: "客户资料与附件" },
-  { key: "changes", label: "变更记录" },
-];
-const currentSection = ref("basic");
-async function navigateCustomerSection(section: unknown, behavior: ScrollBehavior = "smooth") {
-  if (!sections.some((item) => item.key === section)) return;
-  currentSection.value = String(section);
-  await nextTick();
-  const target = document.getElementById("customer-" + section);
-  target?.scrollIntoView({ block: "start", behavior });
-  target?.focus({ preventScroll: true });
-}
-watch(() => route.query.tab, (section) => void navigateCustomerSection(section));
+const canManageOwners = ref(false);
+const canChooseEmployees = computed(() => canWrite.value && (auth.can("iam:employee:read") || canManageOwners.value));
+const assignedPeople = computed(() => {
+  const active = owners.value.filter(owner => owner.status === "ACTIVE");
+  const people = new Map(active.sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary))
+    .map(owner => [owner.employeeId, String(owner.employeeName)] as const));
+  return [...people.values()];
+});
+const archiveDirty = computed(() => Boolean(templateBasic.value?.dirty || profileDirty.value || taxDirty.value));
+const archiveSaving = ref(false);
 
-async function loadCustomer() {
-  const [d, fields] = await Promise.all([
-    get<any>(`/customers/${id}`),
-    get<any>("/customers/fields"),
-  ]);
-  customerFieldDefinitions.value = fields.fields || [];
-  customer.value = d.customer;
-  customer.value.customFields = (customer.value.customFields || []).map((field: any) => ({
-    ...field,
-    aliases: customerFieldDefinitions.value.find((definition: any) => definition.fieldKey === field.fieldKey)?.aliases || [],
-  }));
+function cancelArchive() {
+  templateBasic.value?.reset();
+  cancelProfile();
+  cancelTax();
 }
-async function loadAddresses() {
-  addresses.value =
-    (await get<any>(`/customers/${id}/addresses`, { status: "ALL" }))
-      .addresses || [];
+
+async function saveArchive() {
+  if (!canWrite.value || archiveSaving.value || saving.value || basicSaving.value) return;
+  archiveSaving.value = true;
+  try {
+    if (templateBasic.value?.dirty) {
+      await templateBasic.value.save();
+      if (templateBasic.value.dirty) return;
+      await loadCustomer();
+    }
+    await saveProfile();
+    if (profileDirty.value) return;
+    await saveTax();
+    if (taxDirty.value) return;
+  } catch {
+    ElMessage.error("资料刷新失败，请重新加载客户档案核对已保存内容。");
+  } finally {
+    archiveSaving.value = false;
+  }
+}
+
+const ownerPicker = ref<HTMLButtonElement | null>(null);
+async function navigateCustomerSection(tab: unknown) {
+  await nextTick();
+  if (tab === "owners") ownerPicker.value?.click();
+  if (tab === "contacts" || tab === "documents") document.getElementById("customer-" + tab)?.scrollIntoView();
+}
+watch(() => route.query.tab, navigateCustomerSection);
+async function loadCustomer() {
+  customer.value = (await get<any>(`/customers/${id}`)).customer;
 }
 async function loadContacts() {
   contacts.value =
@@ -700,18 +427,9 @@ async function loadOwners() {
   owners.value =
     (await get<any>(`/customers/${id}/owners`, { status: "ALL" })).owners || [];
 }
-async function loadChanges() {
-  const d = await get<any>(`/customers/${id}/changes`, {
-    page: 1,
-    page_size: 100,
-  });
-  changes.value = d.changes || [];
-  changeTotal.value = Number(d.meta?.total || 0);
-}
 const basicSaving = ref(false);
 const businessStatuses = ["PROSPECT", "COOPERATING", "PAUSED", "INACTIVE"];
 const websiteInvalid = ref(false);
-const creditAmountError = ref("");
 
 function sectionDraft<T extends object>(read: () => T) {
   const baseline = computed(read);
@@ -742,6 +460,7 @@ const { form: profileForm, baseline: savedProfile, dirty: profileDirty, error: p
     industry: c?.industry || "",
     website: c?.website || "",
     primaryLanguage: c?.primaryLanguage || "",
+    timezone: c?.timezone || "",
     tags: [...(c?.tags || [])] as string[],
     remark: c?.remark || "",
     businessStatus: c?.businessStatus || "PROSPECT",
@@ -751,26 +470,14 @@ const { form: taxForm, baseline: savedTax, dirty: taxDirty, error: taxSaveError,
   registeredName: customer.value?.registeredName || "",
   registrationNo: customer.value?.registrationNo || "",
   taxId: customer.value?.taxId || "",
+  invoiceTitle: customer.value?.invoiceTitle || "",
+  invoiceTaxNo: customer.value?.invoiceTaxNo || "",
+  invoiceRemark: customer.value?.invoiceRemark || "",
 }));
-const { form: creditForm, baseline: savedCredit, dirty: creditDirty, error: creditSaveError, reset: resetCredit } = sectionDraft(() => {
-  const c = customer.value;
-  return {
-    currency: c?.currency || "USD",
-    paymentTerm: c?.paymentTerm || "",
-    creditAmount: Number(c?.creditLimitMinor || 0) / 100,
-    creditCurrency: c?.creditCurrency || c?.currency || "USD",
-    creditStatus: c?.creditStatus || "NORMAL",
-  };
-});
 function cancelProfile() {
   resetProfile();
   websiteInvalid.value = false;
 }
-function cancelCredit() {
-  resetCredit();
-  creditAmountError.value = "";
-}
-
 async function checkTaxDuplicates() {
   const taxId = taxForm.value.taxId.trim();
   if (!canWrite.value || !taxId || taxId === savedTax.value.taxId) return;
@@ -826,7 +533,6 @@ async function saveInlineSection(
     await loadCustomer();
     reset();
     ElMessage.success(name + "已保存");
-    await loadChanges();
   } catch (err) {
     const failure = err as Partial<Envelope<unknown>> | undefined;
     const message = failure?.success === false && failure.message ? failure.message : "保存失败，请重试。";
@@ -858,57 +564,6 @@ async function saveTax() {
   });
 }
 
-async function saveCredit() {
-  if (!creditDirty.value) return;
-  const { currency, paymentTerm, creditAmount, creditCurrency, creditStatus } = creditForm.value;
-  const saved = savedCredit.value;
-  const amountChanged = (creditAmount ?? 0) !== saved.creditAmount;
-  const creditLimitMinor = Math.round((creditAmount || 0) * 100);
-  if (amountChanged && (!Number.isSafeInteger(creditLimitMinor) || creditLimitMinor < 0)) {
-    creditAmountError.value = "请输入有效的信用额度";
-    return;
-  }
-  await saveInlineSection("结算信用", creditSaveError, cancelCredit, async (saveLegacy) => {
-    if (currency !== saved.currency || (paymentTerm || "") !== saved.paymentTerm) {
-      await saveLegacy({ currency, paymentTerm: paymentTerm || "" });
-    }
-    if (amountChanged || creditCurrency !== saved.creditCurrency || creditStatus !== saved.creditStatus) {
-      await put(`/customers/${id}/profile`, profilePayload({
-        creditLimitMinor: amountChanged ? String(creditLimitMinor) : customer.value.creditLimitMinor || 0,
-        creditCurrency,
-        creditStatus,
-      }), quietErrors);
-    }
-  });
-}
-function openCustomerField(field: any) {
-  Object.assign(customerFieldForm, {
-    fieldKey: field.fieldKey,
-    displayName: field.displayName,
-    aliases: field.aliases || [field.displayName],
-    sortOrder: field.sortOrder || 0,
-  });
-  customerFieldOpen.value = true;
-}
-async function saveCustomerField() {
-  if (!String(customerFieldForm.displayName || "").trim()) {
-    ElMessage.warning("请填写字段显示名称");
-    return;
-  }
-  saving.value = true;
-  try {
-    await put(`/customers/fields/${encodeURIComponent(customerFieldForm.fieldKey)}`, {
-      displayName: customerFieldForm.displayName,
-      aliases: customerFieldForm.aliases,
-      sortOrder: customerFieldForm.sortOrder,
-    });
-    customerFieldOpen.value = false;
-    await loadCustomer();
-    ElMessage.success("客户字段名称已更新");
-  } finally {
-    saving.value = false;
-  }
-}
 async function saveProfile() {
   if (!profileDirty.value) return;
   const { remark, ...profile } = profileForm.value;
@@ -922,52 +577,6 @@ async function saveProfile() {
       await put(`/customers/${id}/profile`, profilePayload(profile), quietErrors);
     }
   });
-}
-
-function openAddress(item?: any) {
-  addressEditing.value = item?.id || null;
-  Object.assign(
-    addressForm,
-    item || {
-      addressType: "OFFICE",
-      countryCode: customer.value.countryCode,
-      state: "",
-      city: "",
-      postalCode: "",
-      addressLine: "",
-      isDefault: false,
-      sortOrder: 0,
-    },
-  );
-  addressOpen.value = true;
-}
-async function saveAddress() {
-  if (!addressForm.addressLine) {
-    ElMessage.warning("详细地址必填");
-    return;
-  }
-  saving.value = true;
-  try {
-    // 只带接口认的字段：编辑时表单里还躺着列表行的 id、customerId、status，
-    // 网关看到就整个拒收。
-    const body = { address: customerAddressInput(addressForm) };
-    addressEditing.value
-      ? await put(`/customers/${id}/addresses/${addressEditing.value}`, body)
-      : await post(`/customers/${id}/addresses`, body);
-    addressOpen.value = false;
-    await Promise.all([loadAddresses(), templateBasic.value?.load()]);
-    ElMessage.success("地址已保存");
-  } finally {
-    saving.value = false;
-  }
-}
-async function removeAddress(item: any) {
-  await ElMessageBox.confirm(
-    "停用后历史记录仍会保留，确定继续吗？",
-    "停用地址",
-  );
-  await del(`/customers/${id}/addresses/${item.id}`);
-  await Promise.all([loadAddresses(), templateBasic.value?.load()]);
 }
 
 function openContact(item?: any) {
@@ -1042,6 +651,7 @@ async function openOwner(item?: any) {
     item
       ? {
           employeeId: item.employeeId,
+          employeeName: item.employeeName,
           responsibilityCode: item.responsibilityCode,
           isPrimary: !!item.isPrimary,
           dates:
@@ -1056,15 +666,11 @@ async function openOwner(item?: any) {
           dates: [],
         },
   );
-  if (!employees.value.length) {
-    employees.value =
-      (
-        await get<any>("/employees", {
-          page: 1,
-          page_size: 200,
-          employment_status: "ACTIVE",
-        })
-      ).employees || [];
+  if (!item && !employees.value.length) {
+    const data = auth.can("iam:employee:read")
+      ? await get<any>("/employees", { page: 1, page_size: 200, employment_status: "ACTIVE" })
+      : await get<any>("/customers/owner-options");
+    employees.value = data.employees || [];
   }
   ownerOpen.value = true;
 }
@@ -1117,25 +723,26 @@ async function removeOwner(item: any) {
 }
 
 onMounted(async () => {
+  if (canWrite.value && !auth.can("iam:employee:read")) {
+    void get<{ canManageOwners: boolean }>("/customers/access")
+      .then(access => { canManageOwners.value = access.canManageOwners; })
+      .catch(() => { canManageOwners.value = false; });
+  }
   try {
-    const [, , , , , typeData, sourceData, paymentData, respData] = await Promise.all(
+    const [, , , typeData, sourceData, respData] = await Promise.all(
       [
         loadCustomer(),
-        loadAddresses(),
         loadContacts(),
         loadOwners(),
-        loadChanges(),
         get<any>("/options", { category: "CUSTOMER_TYPE" }),
         get<any>("/options", { category: "CUSTOMER_SOURCE" }),
-        get<any>("/options", { category: "PAYMENT_METHOD" }),
         get<any>("/options", { category: "CUSTOMER_OWNER_RESPONSIBILITY" }),
       ],
     );
     types.value = typeData.options || [];
     sources.value = sourceData.options || [];
-    paymentOptions.value = paymentData.options || [];
     responsibilities.value = respData.options || [];
-    await navigateCustomerSection(route.query.tab, "instant");
+    await navigateCustomerSection(route.query.tab);
   } finally {
     loading.value = false;
   }
@@ -1143,6 +750,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.customer-detail .hero { display: block; border-radius: 0; padding: 6px 12px; }
+.customer-detail .hero h1 { font-size: 16px; margin: 0 0 5px; }
+.customer-detail .archive-actions { padding-top: 5px; border-top: 1px solid #e4ebf3; }
+.customer-detail .detail-sections { border-radius: 0; }
+.customer-detail .imported-value { background-color: var(--el-fill-color-lighter); color: var(--el-text-color-regular); }
+.archive-remark { min-height: 42px !important; }
+
 .customer-detail {
   max-width: 1500px;
   margin: 0 auto;
@@ -1153,10 +767,41 @@ onMounted(async () => {
   justify-content: space-between;
   gap: 10px 20px;
   padding: 14px 18px;
-  color: #fff;
-  background: linear-gradient(120deg, #143f5a, #176b87);
+  color: #173b52;
+  background: #fff;
+  border: 1px solid #dce7f4;
   border-radius: 10px;
 }
+.archive-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.archive-actions .el-button { margin: 0; }
+.contact-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.contact-toolbar :deep(.section-head) { margin: 0; }
+.contact-toolbar .el-button { margin: 0; }
+.contact-scroll { overflow-x: auto; }
+.contact-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.contact-table th, .contact-table td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #dce7f4; }
+.contact-table th { background: #edf5fb; color: #214461; white-space: nowrap; }
+.contact-table small { display: block; color: #526578; }
+.contact-table td { max-width: 280px; overflow-wrap: anywhere; min-width: 64px; }
+.contact-table .contact-name { min-width: 8em; }
+.contact-table .contact-email { min-width: 22ch; }
+.owner-picker { display: flex; align-items: center; gap: 5px; width: 100%; min-height: 24px; padding: 0 7px; border: 1px solid var(--el-border-color); border-radius: 4px; background: white; color: var(--el-text-color-primary); font: inherit; cursor: pointer; }
+.owner-picker:hover, .owner-picker:focus-visible { border-color: var(--el-color-primary); }
+.owner-summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
+.owner-count { padding: 0 5px; border-radius: 4px; background: var(--el-color-primary-light-9); color: var(--el-color-primary-dark-2); font-size: 11px; line-height: 17px; }
+.owner-heading, .owner-option, .owner-name { display: flex; align-items: center; gap: 8px; }
+.owner-heading, .owner-option { justify-content: space-between; }
+.owner-heading { padding-bottom: 9px; border-bottom: 1px solid var(--el-border-color-lighter); }
+.owner-list { list-style: none; margin: 0; padding: 0; max-height: 45vh; overflow-y: auto; }
+.owner-option { padding: 9px 0; }
+.owner-option + .owner-option { border-top: 1px solid var(--el-border-color-lighter); }
+.owner-name { flex-wrap: wrap; gap: 5px; }
+.owner-details { min-width: 0; overflow-wrap: anywhere; }
+.owner-name strong { color: var(--el-text-color-primary); font-weight: 600; }
+.owner-details small, .owner-empty { color: var(--el-text-color-secondary); font-size: 12px; }
+.owner-remove { color: var(--el-color-danger); }
+.contact-table td:has(input[type=radio]) { min-width: 32px; text-align: center; }
+.detail-sections .profile-fields :deep(.info-row) { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; gap: 4px; }
 .hero-main { min-width: 0; }
 .hero h1 {
   margin: 0;
@@ -1167,7 +812,7 @@ onMounted(async () => {
 .hero h1 small {
   display: inline-block;
   margin-inline-start: 6px;
-  color: #e5f2f7;
+  color: #526578;
   font-size: 12px;
   font-weight: 400;
 }
@@ -1177,39 +822,12 @@ onMounted(async () => {
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 7px;
-  color: #e5f2f7;
+  color: #526578;
   font-size: 13px;
   overflow-wrap: anywhere;
 }
 .hero-code { font-variant-numeric: tabular-nums; }
 .hero-back { flex: none; }
-.section-nav {
-  position: sticky;
-  top: 0;
-  z-index: 2;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 2px 8px;
-  margin-block: 8px;
-  padding: 4px 8px;
-  border: 1px solid #dce7f4;
-  border-radius: 9px;
-  background: #fff;
-}
-.section-nav button {
-  padding: 6px 9px;
-  font: inherit;
-  font-size: 13px;
-  color: #205573;
-  background: transparent;
-  border: 0;
-  border-radius: 5px;
-  cursor: pointer;
-}
-.section-nav button:hover,
-.section-nav button:focus-visible,
-.section-nav button[aria-current='location'] { background: #edf6fb; }
-.section-nav button[aria-current='location'] { color: #135a7b; font-weight: 600; }
 .detail-sections {
   padding-inline: 16px;
   border: 1px solid #e4ebf3;
@@ -1232,8 +850,6 @@ onMounted(async () => {
 .inline-edit :deep(.el-select), .inline-edit :deep(.el-input-number) { width: 100%; }
 .inline-edit :deep(.el-input-number input) { text-align: left; }
 .inline-edit :deep(.el-form-item.is-error) { margin-bottom: 16px; }
-.detail-sections :deep(.inline-actions) { display: flex; justify-content: flex-end; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
-.detail-sections :deep(.inline-actions .el-button + .el-button) { margin-left: 0; }
 .detail-sections :deep(.inline-error) { margin-inline-end: auto; color: var(--el-color-danger-dark-2); font-size: 12px; }
 .info-row, .detail-sections :deep(.info-row) { display: grid; align-content: start; justify-items: start; gap: 4px; min-width: 0; }
 .info-row__label, .detail-sections :deep(.info-row__label) { color: #526578; font-size: 12px; }
@@ -1277,8 +893,6 @@ onMounted(async () => {
 .record-note { margin-top: 2px; }
 .record-actions { display: flex; justify-content: flex-end; align-items: center; }
 .record-actions .el-button + .el-button { margin-left: 8px; }
-.contact-methods > div { display: flex; flex-wrap: wrap; gap: 1px 12px; }
-.contact-methods span { min-width: 0; }
 .empty-state { margin: 0; color: var(--el-text-color-secondary); font-size: 13px; }
 .form-tip {
   margin-top: 5px;
@@ -1325,7 +939,6 @@ onMounted(async () => {
 .two-col-form .full-row {
   grid-column: 1/-1;
 }
-.mail-preferences { display: flex; align-items: center; flex-wrap: wrap; gap: 3px 6px; }
 @media (max-width: 900px) {
   .two-col-form .full-row {
     grid-column: auto;
