@@ -871,6 +871,7 @@ message Supplier {
   // 字段留着不删，是因为 buf 的兼容检查用的是 FILE 档——删字段会被拦，
   // 而且滚动发布期间新旧两版会同时在线，旧版还认得这个编号。
   int32 payment_days = 24 [deprecated = true];
+  string main_products = 25;
 }
 
 message CreateSupplierRequest {
@@ -897,6 +898,7 @@ message CreateSupplierRequest {
   // 字段留着不删，是因为 buf 的兼容检查用的是 FILE 档——删字段会被拦，
   // 而且滚动发布期间新旧两版会同时在线，旧版还认得这个编号。
   int32 payment_days = 18 [deprecated = true];
+  string main_products = 19;
 }
 
 message CreateSupplierResponse {
@@ -954,6 +956,7 @@ message UpdateSupplierRequest {
   // 字段留着不删，是因为 buf 的兼容检查用的是 FILE 档——删字段会被拦，
   // 而且滚动发布期间新旧两版会同时在线，旧版还认得这个编号。
   int32 payment_days = 18 [deprecated = true];
+  optional string main_products = 19;
 }
 
 message UpdateSupplierResponse {

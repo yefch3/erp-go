@@ -316,6 +316,7 @@ func supplierToProto(s store.Supplier) *mdv1.Supplier {
 		NameZh: s.NameZh, NameEn: s.NameEn, ShortName: s.ShortName,
 		CountryCode: supplierCountryCode(s.CountryCode), TaxId: s.TaxID, RegisteredAddress: s.RegisteredAddress,
 		PaymentTerm:   s.PaymentTerm,
+		MainProducts:  s.MainProducts,
 		BusinessTypes: s.BusinessTypes,
 		CreditGrade:   s.CreditGrade, CreditGradedAt: ts(s.CreditGradedAt),
 	}
@@ -323,7 +324,8 @@ func supplierToProto(s store.Supplier) *mdv1.Supplier {
 
 func (h *Handler) CreateSupplier(ctx context.Context, req *mdv1.CreateSupplierRequest) (*mdv1.CreateSupplierResponse, error) {
 	sp, err := h.svc.CreateSupplier(ctx, grpcx.TenantID(ctx), app.SupplierInput{
-		Code: req.GetCode(), Name: req.GetName(), Country: req.GetCountry(),
+		MainProducts: &req.MainProducts,
+		Code:         req.GetCode(), Name: req.GetName(), Country: req.GetCountry(),
 		Address: req.GetAddress(), Currency: req.GetCurrency(),
 		ContactName: req.GetContactName(), ContactPhone: req.GetContactPhone(),
 		ContactEmail: req.GetContactEmail(), Remark: req.GetRemark(),
@@ -363,6 +365,7 @@ func (h *Handler) ListSuppliers(ctx context.Context, req *mdv1.ListSuppliersRequ
 			NameZh: r.NameZh, NameEn: r.NameEn, ShortName: r.ShortName,
 			CountryCode: supplierCountryCode(r.CountryCode), TaxId: r.TaxID, RegisteredAddress: r.RegisteredAddress,
 			PaymentTerm:   r.PaymentTerm,
+			MainProducts:  r.MainProducts,
 			BusinessTypes: r.BusinessTypes,
 			CreditGrade:   r.CreditGrade, CreditGradedAt: ts(r.CreditGradedAt),
 			FactoryCount: r.FactoryCount, OwnerNames: r.OwnerNames,
@@ -388,6 +391,7 @@ func (h *Handler) UpdateSupplier(ctx context.Context, req *mdv1.UpdateSupplierRe
 		Remark: req.GetRemark(), NameZh: req.GetNameZh(), NameEn: req.GetNameEn(),
 		ShortName: req.GetShortName(), CountryCode: req.GetCountryCode(), TaxID: req.GetTaxId(),
 		RegisteredAddress: req.GetRegisteredAddress(), PaymentTerm: req.GetPaymentTerm(),
+		MainProducts:  req.MainProducts,
 		BusinessTypes: req.GetBusinessTypes(), OperatorID: operatorID(ctx), OperatorName: operatorName(ctx),
 	})
 	if err != nil {
