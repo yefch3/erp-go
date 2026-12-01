@@ -3,7 +3,7 @@
     <header v-if="customer" class="hero">
       <h1>客户档案 <el-tag size="small" :type="customer.status === 'ACTIVE' ? 'success' : 'info'">{{ customer.status === 'ACTIVE' ? '已启用' : '已停用' }}</el-tag></h1>
       <div class="archive-actions">
-        <template v-if="canWrite">
+        <template v-if="canWrite && !mailPage">
           <el-button size="small" type="primary" :disabled="!archiveDirty || archiveSaving || saving || basicSaving" @click="saveArchive">保存</el-button>
           <el-button v-if="archiveDirty" size="small" :disabled="archiveSaving || saving || basicSaving" @click="cancelArchive">撤销修改</el-button>
         </template>
@@ -13,7 +13,13 @@
       </div>
     </header>
 
-    <div v-if="customer" class="detail-sections">
+    <nav v-if="customer" class="archive-nav" aria-label="客户档案页面">
+      <router-link v-for="page in archivePages" :key="page.label" :to="page.to" custom v-slot="{ href, navigate }">
+        <a :href="href" :aria-current="page.active ? 'page' : undefined" @click="navigate">{{ page.label }}</a>
+      </router-link>
+    </nav>
+    <CustomerMailPage v-if="customer && mailPage" />
+    <div v-if="customer" v-show="!mailPage" class="detail-sections">
       <section id="customer-basic" class="detail-section">
         <CustomerBasicInfo
           ref="templateBasic"
@@ -243,6 +249,7 @@ import { ArrowDown, MoreFilled } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
 import { del, get, post, put, quietErrors, type Envelope } from "../api";
+import CustomerMailPage from "./CustomerMailPage.vue";
 import CustomerBasicInfo from "../components/CustomerBasicInfo.vue";
 import CustomerDocuments from "../components/CustomerDocuments.vue";
 import {
@@ -279,6 +286,11 @@ const route = useRoute(),
   router = useRouter(),
   auth = useAuthStore(),
   id = String(route.params.id);
+const mailPage = computed(() => route.query.tab === "mail");
+const archivePages = computed(() => [
+  { label: "客户资料", active: !mailPage.value, to: { path: route.path, query: { ...route.query, tab: undefined } } },
+  { label: "邮件来往", active: mailPage.value, to: { path: route.path, query: { ...route.query, tab: "mail" } } },
+]);
 const canWrite = computed(() => auth.can("masterdata:customer:write"));
 
 // 评完就地更新，不用刷整页——组件自己会重拉历史，这里只同步顶上那个当前
@@ -770,27 +782,26 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.customer-detail .hero { display: block; border-radius: 0; padding: 6px 12px; }
-.customer-detail .hero h1 { font-size: 16px; margin: 0 0 5px; }
-.customer-detail .archive-actions { padding-top: 5px; border-top: 1px solid #e4ebf3; }
-.customer-detail .detail-sections { border-radius: 0; }
+.archive-nav { display: flex; gap: 20px; margin: 0 16px; border-bottom: 1px solid var(--el-border-color-lighter); }
+.archive-nav a { padding: 6px 0; border-bottom: 2px solid transparent; color: var(--el-text-color-regular); font-size: 14px; text-decoration: none; }
+.archive-nav a[aria-current="page"] { border-color: var(--el-color-primary); color: var(--el-color-primary); font-weight: 600; }
 .customer-detail .imported-value { background-color: var(--el-fill-color-lighter); color: var(--el-text-color-regular); }
 .archive-remark { min-height: 42px !important; }
 
 .customer-detail {
+  background: white;
   max-width: 1500px;
   margin: 0 auto;
 }
 .hero {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 10px 20px;
   padding: 14px 18px;
   color: #173b52;
   background: #fff;
-  border: 1px solid #dce7f4;
-  border-radius: 10px;
+
 }
 .archive-actions { display: flex; flex-wrap: wrap; gap: 6px; }
 .archive-actions .el-button { margin: 0; }
@@ -827,8 +838,9 @@ onMounted(async () => {
 .detail-sections .profile-fields :deep(.info-row) { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; gap: 4px; }
 .hero-main { min-width: 0; }
 .hero h1 {
+  display: flex; align-items: center; gap: 8px;
   margin: 0;
-  font-size: 20px;
+  font-size: 16px;
   line-height: 1.35;
   overflow-wrap: anywhere;
 }
@@ -853,8 +865,7 @@ onMounted(async () => {
 .hero-back { flex: none; }
 .detail-sections {
   padding-inline: 16px;
-  border: 1px solid #e4ebf3;
-  border-radius: 9px;
+
   background: #fff;
 }
 .detail-section {
