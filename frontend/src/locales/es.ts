@@ -600,6 +600,7 @@ basicsSaved: "Datos básicos guardados",
     laterBatch: 'La entrada está lista; las funciones se desarrollarán en una fase posterior.',
   },
   suppliers: {
+    profileTab: 'Ficha del proveedor', mailTab: 'Correspondencia por correo',
     profileAddress: 'Dirección',
     ratingHistory: 'Historial de calificaciones',
     selectContact: 'Elegir', mainProducts: 'Productos principales / categorías', editContact: 'Editar contacto', generatedCode: 'Se genera al guardar',

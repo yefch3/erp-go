@@ -593,6 +593,7 @@ basicsSaved: "基本资料已保存",
     laterBatch: '入口已建立，业务功能将在后续批次开发',
   },
   suppliers: {
+    profileTab: '供应商资料', mailTab: '邮件来往',
     profileAddress: '地址',
     ratingHistory: '评级记录',
     selectContact: '选择', mainProducts: '主营产品 / 品类', editContact: '编辑联系人', generatedCode: '保存后自动生成',
