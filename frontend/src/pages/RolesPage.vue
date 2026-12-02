@@ -457,7 +457,9 @@ async function saveGrants() {
 }
 
 function moduleLabel(module: string): string {
-  const key = `roles.modules.${module}`
+  const code = module.trim().toLowerCase()
+  if (code === 'finance') return t('menu.finance')
+  const key = `roles.modules.${code}`
   const label = t(key)
   return label === key ? module : label
 }
