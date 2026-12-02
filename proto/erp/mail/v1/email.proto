@@ -629,6 +629,9 @@ message MoveInboundBatchResponse {
   // 实际挪成功的封数（整条会话一起挪时比勾选的行数多）。
   int32 moved = 1;
   repeated int64 failed_ids = 2;
+  // 没挪成的那些为什么没挪成，给人看的一句话（同一种原因只说一遍）；
+  // 全成了就是空的。页面从前只能说「N 封没成功」，说不出为什么。
+  string failure_reason = 3;
 }
 
 message DownloadInboundAttachmentsResponse {

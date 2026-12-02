@@ -22,6 +22,18 @@ export const http = axios.create({ baseURL: '/api', timeout: 15000 })
 // finishing on the server after the browser had called it failed.
 export const mailHostRequest: AxiosRequestConfig = { timeout: 120000 }
 
+// 挪信、建 / 改名 / 删文件夹：要等邮箱服务器真的做完，而它得先排到这个信箱
+// 唯一的那条连接——那条连接常常正被后台下载占着。生产上 30 天 499 次拖拽里，
+// 59 次等了 5 秒以上，20 次超过上面那个默认的 15 秒被掐断（issue #694）。
+//
+// 取 55 秒而不是 mailHostRequest 的 120 秒：前面的 nginx 等上游只等 60 秒，
+// 到点回的是一张 504 的网页。让浏览器赶在它前面放手，页面拿到的是一个认得
+// 出来的「超时」，而不是一段要从 HTML 里猜的错误页。
+//
+// 到点不等于失败：后台收下了就会做完（见 mailmove.go 的 MoveInboundBatch），
+// 页面该说的是「还在做」，见 lib/mailHostAction。
+export const mailHostActionRequest: AxiosRequestConfig = { timeout: 55000 }
+
 // 补算存量到期日是一次跨表的批量写：每家欠账期的供应商一次主数据往返
 // 加一条 UPDATE。供应商一多，十五秒就不够了，而超时的后果特别难看——
 // 浏览器报错、服务端其实补了一半。它是幂等的（再点一次安全），但让人

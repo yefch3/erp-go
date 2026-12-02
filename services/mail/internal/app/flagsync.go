@@ -3,11 +3,8 @@ package app
 import (
 	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"time"
-
-	"github.com/jackc/pgx/v5"
 
 	"github.com/sgao19/erp-go/services/mail/internal/store"
 )
@@ -601,6 +598,9 @@ func (s *Service) ReconcileFlags(ctx context.Context, tenantID int64, acct MailA
 	}
 	if len(missing) > 0 {
 		s.mirrorDepartures(ctx, tenantID, acct, folder, rescue, missing)
+	} else {
+		// 这个文件夹里一封不见的都没有了：之前「还没下结论」的那些也都有了着落。
+		s.departures.forget(departureScope{tenantID: tenantID, accountID: acct.AccountID, folder: folder})
 	}
 	return nil
 }
@@ -749,7 +749,25 @@ func (s *Service) mirrorDepartures(ctx context.Context, tenantID int64, acct Mai
 		}
 	}
 
-	deleted, archived, vanished, saved, junked, moved, purged := 0, 0, 0, 0, 0, 0, 0
+	// 人自己删掉的信：这一行在回收站里，而服务器的回收站里确实有它（记着它在
+	// 那边的号，或者刚才扫回收站时看见了）。它的去向已经清楚了，不是「搬进了
+	// 文件夹」——哪怕文件夹里恰好另有一份同一封信。
+	//
+	// 分不开这两种的话，下面「跟过去」那一支会把文件夹里活着的那一行当成年轻
+	// 副本清掉，再把删掉的这一行搬过去：一封没删的信从此只有回收站里看得到。
+	binnedOnPurpose := func(r store.ListRecentForReconcileRow) bool {
+		if !r.DeletedAt.Valid {
+			return false
+		}
+		return (r.HostUid > 0 && r.HostFolder == trash) || (r.MessageID != "" && inTrash[r.MessageID])
+	}
+
+	// 「哪儿都找不到」的信先别急着下结论，见 departures.go。
+	scope := departureScope{tenantID: tenantID, accountID: acct.AccountID, folder: folder}
+	hold := s.holdDepartures(ctx, scope)
+	defer hold.done()
+
+	deleted, archived, vanished, saved, junked, moved, purged, revived := 0, 0, 0, 0, 0, 0, 0, 0
 	for _, r := range missing {
 		switch {
 		// Checked before the trash, because it is the case that must never be
@@ -790,13 +808,22 @@ func (s *Service) mirrorDepartures(ctx context.Context, tenantID int64, acct Mai
 
 		// 挪进了自建 / 服务器自带的文件夹。跟过去合并：行还是带着历史的那一
 		// 行，只是换了文件夹；新文件夹那趟同步先落下的年轻副本被清掉。
-		case r.MessageID != "" && movedTo[r.MessageID].Folder != "":
+		//
+		// 跟过去的行是**活的**（mergeRepointAlive）：它可能前几轮被当成「不见了」
+		// 放进了回收站——那时目标文件夹还没轮到同步，库里找不到它。现在找到了，
+		// 标记就得摘掉，否则位置对了、信却只在回收站里（issue #694）。
+		case r.MessageID != "" && movedTo[r.MessageID].Folder != "" && !binnedOnPurpose(r):
 			m := movedTo[r.MessageID]
-			if err := s.mergeRepoint(ctx, tenantID, acct.AccountID,
+			if err := s.mergeRepointAlive(ctx, tenantID, acct.AccountID,
 				folder, r.ImapUid, m.Folder, m.ImapUid, r.MessageID); err != nil {
 				s.log.Warn("could not follow mail filed into another folder",
 					"account", acct.AccountID, "message_id", r.MessageID, "to", m.Folder, "err", err)
 				continue
+			}
+			if r.DeletedAt.Valid {
+				s.log.Info("mail binned as vanished turned up in a folder; taken back out of the bin",
+					"account", acct.AccountID, "id", r.ID, "message_id", r.MessageID, "to", m.Folder)
+				revived++
 			}
 			moved++
 
@@ -875,6 +902,13 @@ func (s *Service) mirrorDepartures(ctx context.Context, tenantID int64, acct Mai
 			// in the trash — somebody asking "why is my mail in the bin?"
 			// deserves to be able to tell a confirmed deletion from an
 			// inference.
+			//
+			// 但「哪儿都看不到」得是真的看全了才算。一轮同步只碰
+			// maxFoldersPerPass 个文件夹，信可能就在还没轮到的那一个里；等每个
+			// 文件夹都在发现它不见之后看过一遍再下结论。
+			if hold.keep(r) {
+				continue
+			}
 			if err := s.q.MirrorHostDelete(ctx, store.MirrorHostDeleteParams{
 				TenantID: tenantID, AccountID: acct.AccountID,
 				Folder: folder, ImapUid: r.ImapUid,
@@ -891,7 +925,8 @@ func (s *Service) mirrorDepartures(ctx context.Context, tenantID int64, acct Mai
 		s.log.Info("mail followed from the host",
 			"account", acct.AccountID, "folder", folder,
 			"in_trash", deleted, "archived", archived, "vanished", vanished, "filed_elsewhere", moved,
-			"rescued", saved, "junked", junked, "purged", purged)
+			"rescued", saved, "junked", junked, "purged", purged,
+			"taken_out_of_bin", revived, "still_looking", hold.waiting())
 	}
 }
 
@@ -1179,58 +1214,6 @@ func (s *Service) repoint(ctx context.Context, acct MailAccount, row store.Claim
 		s.log.Warn("could not repoint a moved mail", "id", row.ID, "err", err)
 	}
 	return nil
-}
-
-// mergeRepoint 把挪过的信的本地行改指向它在新文件夹里的新 UID——必要时先清场。
-//
-// 清场针对的是一场几乎必输的赛跑：MoveMessages 一执行，目的文件夹的 IDLE
-// 立刻收到推送，同步抢在这里之前把挪过去的信当新邮件下载了一遍。于是目的
-// 位置已经被同一封信的年轻副本占住，原来的 RepointInbound 撞上唯一约束、
-// 记条 warn 就放弃——旧行留在旧文件夹，一封信从此两行。RepointInbound 的
-// 注释早写着「one mail, two rows」是它要防的事，但它防不过 IDLE 的速度。
-//
-// 合并的方向是**保旧弃新**：旧行带着阅读状态、星标和被引用的 id（智能转换
-// 任务等都指着它）；年轻副本是几秒前才落库的，什么都不带。清场走 purgeOne，
-// 行、附件、缓存图片、原始邮件对象一起走，不给存储留孤儿。
-//
-// 只有占位者与被挪的信是同一个 Message-ID 才清（两者都非空）。占位者是别的
-// 信意味着 UID 语义出了更大的问题，这里不该猜——保持原来的行为：改不动，
-// 记 warn，两行都留着等人看。
-func (s *Service) mergeRepoint(ctx context.Context, tenantID, accountID int64, oldFolder string, oldUID int64, newFolder string, newUID int64, messageID string) error {
-	if oldFolder == newFolder && oldUID == newUID {
-		return nil // 挪了个寂寞：已经在该在的位置上
-	}
-	occ, err := s.q.GetInboundByFolderUID(ctx, store.GetInboundByFolderUIDParams{
-		TenantID: tenantID, AccountID: accountID, Folder: newFolder, ImapUid: newUID,
-	})
-	switch {
-	case err == nil && messageID != "" && occ.MessageID == messageID:
-		// 同一封信的年轻副本。清掉它，位置让给带着历史的旧行。
-		//
-		// 两步走的是现成的销毁路径：purgeOne 只肯销毁回收站里的行（deleted_at
-		// 非空是它的守卫，防误删），所以先用 MirrorHostDelete 把副本软删进
-		// 回收站，再销毁。不为这一处发明绕开守卫的新删法。
-		if err := s.q.MirrorHostDelete(ctx, store.MirrorHostDeleteParams{
-			TenantID: tenantID, AccountID: accountID, Folder: newFolder, ImapUid: newUID,
-		}); err != nil {
-			return fmt.Errorf("bin the freshly synced duplicate: %w", err)
-		}
-		if err := s.purgeOne(ctx, tenantID, occ.OwnerID, occ.ID, occ.RawKey); err != nil {
-			return fmt.Errorf("clear the freshly synced duplicate: %w", err)
-		}
-		s.log.Info("cleared a duplicate the sync raced in ahead of a move",
-			"account", accountID, "folder", newFolder, "uid", newUID)
-	case err == nil:
-		// 位置被一封不同的信占着——不猜，留给人看。
-		return fmt.Errorf("destination %s/%d is held by a different message", newFolder, newUID)
-	case !errors.Is(err, pgx.ErrNoRows):
-		return err
-	}
-	return s.q.RepointInbound(ctx, store.RepointInboundParams{
-		TenantID: tenantID, AccountID: accountID,
-		OldFolder: oldFolder, OldUid: oldUID,
-		NewFolder: newFolder, NewUid: newUID,
-	})
 }
 
 // moveBack returns a message from where it was filed to where it came from.
