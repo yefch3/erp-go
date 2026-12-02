@@ -21,3 +21,13 @@ export function hasPassedDeliveryInspection(tasks: readonly DeliveryQualityTask[
     }),
   )
 }
+
+export function orderInspectionTag(tasks: readonly DeliveryQualityTask[]) {
+  if (hasPassedDeliveryInspection(tasks)) return { label: '质检全部合格', type: 'success' } as const
+  if (tasks.some(task => task.status === 'REINSPECTION' || task.procurementHandlingStatus === 'PENDING' ||
+    task.lines.some(line => ['PARTIAL', 'FAIL'].includes(line.finalResult)))) {
+    return { label: '质检有问题', type: 'warning' } as const
+  }
+  if (tasks.some(task => task.status !== 'WAITING')) return { label: '质检中', type: 'primary' } as const
+  return { label: '未质检', type: 'info' } as const
+}

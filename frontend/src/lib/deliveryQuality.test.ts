@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { hasPassedDeliveryInspection, type DeliveryQualityTask } from './deliveryQuality'
+import { hasPassedDeliveryInspection, orderInspectionTag, type DeliveryQualityTask } from './deliveryQuality'
 
 const passed = (): DeliveryQualityTask => ({
   status: 'COMPLETED',
@@ -7,6 +7,18 @@ const passed = (): DeliveryQualityTask => ({
 })
 
 describe('delivery inspection feedback', () => {
+  it('distinguishes waiting and ongoing work from recorded defects and full acceptance', () => {
+    const pending = { requestedQty: '10', qualifiedQty: '0', finalResult: 'PENDING' }
+    expect(orderInspectionTag([]).label).toBe('未质检')
+    expect(orderInspectionTag([{ status: 'WAITING', lines: [pending] }]).label).toBe('未质检')
+    expect(orderInspectionTag([{ status: 'IN_PROGRESS', lines: [pending] }]).label).toBe('质检中')
+    for (const finalResult of ['PARTIAL', 'FAIL']) {
+      expect(orderInspectionTag([{ status: 'IN_PROGRESS', lines: [{ ...pending, finalResult }] }]).label).toBe('质检有问题')
+    }
+    expect(orderInspectionTag([{ ...passed(), status: 'REINSPECTION' }]).label).toBe('质检有问题')
+    expect(orderInspectionTag([passed()]).label).toBe('质检全部合格')
+  })
+
   it('does not label missing or empty inspections as passed', () => {
     expect(hasPassedDeliveryInspection([])).toBe(false)
     expect(hasPassedDeliveryInspection([{ status: 'COMPLETED', lines: [] }])).toBe(false)
