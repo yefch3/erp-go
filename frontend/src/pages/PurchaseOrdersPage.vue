@@ -444,33 +444,35 @@
           <PurchaseFulfillmentProgress v-if="executionOpen && executing" :order-id="executing.id" :key="executing.id+':'+qualityRevision" :can-request="canRequestQuality(executing)" :request-hint="qualityRequestHint(executing)" @request="openQualityApplication(executing!)" @delivery-saved="refreshAfterDelivery">
           <template #supplier>
           <section class="confirmation-section">
-            <div class="execution-section-head">
+            <div class="feedback-heading">
               <h3>{{ t('purchaseFulfillment.feedback') }}</h3>
-              <el-button v-if="canEditConfirmation && latestConfirmation && !editingConfirmation" type="primary" plain @click="startConfirmationEdit">{{ t('purchaseFulfillment.editConfirmation') }}</el-button>
+              <span>{{ latestConfirmation ? confirmationStatusLabel(latestConfirmation.status) : t('orders.confirmTags.NONE') }}</span>
+              <el-button v-if="canEditConfirmation && latestConfirmation && !editingConfirmation" link type="primary" @click="startConfirmationEdit">{{ t('purchaseFulfillment.editConfirmation') }}</el-button>
             </div>
-            <div class="confirmation-facts">
-              <div><span>{{ t('purchaseFulfillment.requiredDate') }}</span><strong>{{ executing?.expectedDate || '—' }}</strong></div>
-              <div><span>{{ t('purchaseFulfillment.supplierDate') }}</span><strong :class="{ 'pending-date': !latestConfirmation?.confirmedExpectedDate }">{{ latestConfirmation?.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</strong></div>
-              <div><span>{{ t('common.status') }}</span><strong>{{ latestConfirmation ? confirmationStatusLabel(latestConfirmation.status) : t('orders.confirmTags.NONE') }}</strong></div>
-              <div v-if="latestConfirmation"><span>{{ t('orders.confirmedDate') }}</span><strong>{{ latestConfirmation.confirmedDate }}</strong></div>
-              <div v-if="latestConfirmation"><span>{{ t('orders.operator') }}</span><strong>{{ latestConfirmation.createdBy || '—' }}</strong></div>
+            <div class="feedback-dates">
+              <span>{{ t('purchaseFulfillment.requiredDate') }}：{{ executing?.expectedDate || '—' }}</span>
+              <div><span>{{ t('purchaseFulfillment.supplierDate') }}：</span>
+                <el-date-picker v-if="editingConfirmation" v-model="confirmationForm.expectedDate" size="small" :aria-label="t('purchaseFulfillment.supplierDate')" type="date" value-format="YYYY-MM-DD" clearable :placeholder="t('purchaseFulfillment.datePending')" />
+                <span v-else>{{ latestConfirmation?.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</span>
+              </div>
+              <div v-if="editingConfirmation || latestConfirmation"><span>{{ t('orders.confirmedDate') }}：</span>
+                <el-date-picker v-if="editingConfirmation" v-model="confirmationForm.confirmedDate" size="small" :aria-label="t('orders.confirmedDate')" type="date" value-format="YYYY-MM-DD" />
+                <span v-else>{{ latestConfirmation?.confirmedDate }}</span>
+              </div>
+              <span v-if="latestConfirmation">{{ t('orders.operator') }}：{{ latestConfirmation.createdBy || '—' }}</span>
             </div>
-            <el-alert v-if="!latestConfirmation" :title="t('purchaseFulfillment.unconfirmedHint')" type="info" :closable="false" class="alert" />
-            <el-form v-if="editingConfirmation" label-width="120px" inline>
-              <el-form-item :label="t('orders.confirmedDate')"><el-date-picker v-model="confirmationForm.confirmedDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
-              <el-form-item :label="t('purchaseFulfillment.supplierDate')"><el-date-picker v-model="confirmationForm.expectedDate" type="date" value-format="YYYY-MM-DD" clearable :placeholder="t('purchaseFulfillment.datePending')" /></el-form-item>
-            </el-form>
             <el-table :data="executionItems" size="small">
-              <el-table-column :label="t('inquiryWorkspace.list.productDetails')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
+              <el-table-column :label="t('purchaseFulfillment.productSpec')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
               <el-table-column :label="t('purchaseFulfillment.quantity')" width="115" align="right"><template #default="{row}">{{ trim(row.qty) }} {{ row.uomCode }}</template></el-table-column>
-              <el-table-column :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" size="small" /><span v-else>{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></template></el-table-column>
+              <el-table-column :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.qty, editingConfirmation ? confirmationQty[row.id] : confirmedLine(row)?.confirmedQty) }"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" :aria-label="t('orders.confirmedQty')" size="small" /><small v-if="editingConfirmation">{{ row.uomCode }}</small><span v-if="!editingConfirmation">{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></div></template></el-table-column>
               <el-table-column :label="`采购单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}">{{ confirmationMoney(row.unitPrice) }}</template></el-table-column>
-              <el-table-column :label="`确认单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" size="small" /><span v-else>{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></template></el-table-column>
+              <el-table-column :label="`确认单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.unitPrice, editingConfirmation ? confirmationPrice[row.id] : confirmedLine(row)?.confirmedUnitPrice) }"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" :aria-label="t('purchaseFulfillment.confirmedPrice')" size="small" /><span v-if="!editingConfirmation">{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></div></template></el-table-column>
             </el-table>
-            <template v-if="editingConfirmation">
-              <el-input v-model="confirmationForm.remark" type="textarea" :rows="2" :placeholder="t('orders.confirmRemark')" class="execution-note" />
-              <div class="confirmation-actions"><el-button type="primary" :loading="saving" @click="submitConfirmation">{{ t('orders.saveConfirmation') }}</el-button><el-button v-if="latestConfirmation" :disabled="saving" @click="editingConfirmation=false">{{ common('cancel') }}</el-button></div>
-            </template>
+            <div v-if="editingConfirmation" class="feedback-footer">
+              <el-input v-model="confirmationForm.remark" type="textarea" :autosize="{minRows:1, maxRows:4}" :aria-label="t('orders.confirmRemark')" :placeholder="t('orders.confirmRemark')" />
+              <el-button v-if="latestConfirmation" size="small" :disabled="saving" @click="editingConfirmation=false">{{ common('cancel') }}</el-button>
+              <el-button type="primary" size="small" :loading="saving" @click="submitConfirmation">{{ t('purchaseFulfillment.saveFeedback') }}</el-button>
+            </div>
             <p v-else-if="latestConfirmation?.remark" class="follow-up-text">{{ latestConfirmation.remark }}</p>
             <el-collapse class="confirmation-history">
               <el-collapse-item :title="`${t('purchaseFulfillment.confirmationHistory')} (${execution.confirmations.length})`" name="confirmations">
@@ -1662,6 +1664,11 @@ async function submitConfirmation() {
   } finally { saving.value = false }
 }
 
+function differentAmount(original: string, confirmed?: string) {
+  if (!confirmed?.trim()) return false
+  const value = Number(confirmed)
+  return Number.isFinite(value) && value !== Number(original)
+}
 function confirmationMoney(value:string){const n=Number(value);return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—'}
 
 function formatFollowUpTime(value:string){if(!value)return '—';const date=new Date(value.replace(' ','T').replace(/([+-]\d{2})$/,'$1:00'));return Number.isNaN(date.getTime())?value:date.toLocaleString()}
@@ -2241,6 +2248,20 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.confirmation-section{padding:14px;margin-bottom:0}.confirmation-section h3{font-size:16px;color:var(--el-text-color-primary)}.confirmation-facts{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 20px;margin:10px 0 12px;font-size:13px}.confirmation-facts>div{gap:10px}.execution-section-head{margin-bottom:10px}.confirmation-history{margin-top:10px}.confirmation-history :deep(.el-collapse-item__header){height:34px;font-size:12px}.confirmation-section :deep(.el-table__cell){padding:6px 0}.confirmation-section :deep(.cell){line-height:22px}:global(.fulfillment-dialog .el-dialog__body){padding-top:4px}
+.confirmation-section { border:0; padding:10px 0 0; margin:0; }
+.feedback-heading,.feedback-dates,.feedback-dates>div,.feedback-footer,.feedback-number { display:flex; align-items:center; }
+.feedback-heading { gap:10px; font-size:12px; color:var(--el-text-color-secondary); }
+.feedback-heading h3 { font-size:14px; color:var(--el-text-color-primary); }
+.feedback-heading .el-button { margin-inline-start:auto; }
+.feedback-dates { flex-wrap:wrap; gap:6px 18px; margin:8px 0; font-size:13px; }
+.feedback-dates :deep(.el-date-editor) { width:145px; }
+.feedback-number { justify-content:flex-end; gap:4px; font-variant-numeric:tabular-nums; }
+.feedback-number :deep(input) { text-align:right; }
+.feedback-number.changed { background:var(--el-color-warning-light-9); }
+.feedback-number.changed :deep(.el-input__wrapper) { background:transparent; }
+.feedback-footer { flex-wrap:wrap; gap:8px; margin:8px 0; }
+.feedback-footer .el-textarea { flex:1 1 240px; }
+.feedback-footer .el-button { margin:0; }
+.confirmation-history{margin-top:10px}.confirmation-history :deep(.el-collapse-item__header){height:34px;font-size:12px}.confirmation-section :deep(.el-table__cell){padding:6px 0}.confirmation-section :deep(.cell){line-height:22px}:global(.fulfillment-dialog .el-dialog__body){padding-top:4px}
 @media(max-width:750px){.confirmation-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
