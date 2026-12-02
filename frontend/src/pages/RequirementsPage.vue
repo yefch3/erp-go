@@ -323,12 +323,13 @@
                   <template #empty>暂无可选定的工厂报价</template>
                 </el-table>
                 <section v-else class="assignment-workspace" v-loading="loading">
-                  <section v-if="negotiationRows.length" class="negotiation-terms">
+                  <section v-if="detailRows.length" class="negotiation-terms">
                     <header>
                       <strong>议价资料</strong>
                       <span v-if="activeNegotiationTask" class="negotiation-current-spec" aria-live="polite">
                         {{ activeNegotiationTask.productName }}<template v-if="activeNegotiationTask.specification"> · {{ activeNegotiationTask.specification }}</template>
                       </span>
+                      <span v-else-if="!negotiationRows.length && draftOnlyRows.length" class="negotiation-current-spec">{{ draftOnlyRows[0].line.productName }} · {{ draftOnlyRows[0].line.spec }}</span>
                       <span v-else class="negotiation-start-hint">点击下方产品规格编辑议价资料</span>
                     </header>
                     <el-form v-if="negotiation && negotiationForm" class="assignment-fields" label-position="top" size="small" @submit.prevent>
@@ -360,13 +361,13 @@
                       </div>
                     </el-form>
                   </section>
-                  <h3 v-if="negotiationRows.length" class="negotiation-detail-heading">议价明细</h3>
+                  <h3 v-if="negotiationRows.length || draftOnlyRows.length" class="negotiation-detail-heading">议价明细</h3>
                   <div v-if="canAssign && cancellableNegotiationRows.length" class="quote-selection-toolbar">
                     <el-button size="small" type="danger" plain :disabled="loading || assignmentBusy || !selectedCancellations.length"
                       @click="cancelAssignments(selectedCancellations)">取消所选指派（{{ selectedCancellations.length }}）</el-button>
                   </div>
                   <el-table
-                    v-if="negotiationRows.length" :data="negotiationRows" row-key="requirementId"
+                    v-if="detailRows.length" :data="detailRows" row-key="key"
                     :row-class-name="negotiationRowClass"
                     @row-click="selectNegotiationRow"
                     size="small" class="execution-quote-grid negotiation-table"
@@ -382,7 +383,8 @@
                         />
                       </template>
                       <template #default="{row}">
-                        <span @click.stop :title="hasOrder(row.task) ? '已生成采购草稿或采购单' : undefined">
+                        <el-checkbox v-if="row.draft" disabled aria-label="已有采购草稿" />
+                        <span v-else @click.stop :title="hasOrder(row.task) ? '已生成采购草稿或采购单' : undefined">
                           <el-checkbox
                             :model-value="!hasOrder(row.task) && checkedCancellationIds.includes(row.task.id)"
                             :disabled="loading || assignmentBusy || hasOrder(row.task)"
@@ -394,19 +396,20 @@
                     </el-table-column>
                     <el-table-column label="产品规格" min-width="185">
                       <template #default="{row}">
-                        <button type="button" class="negotiation-product" :disabled="assignmentBusy" :aria-pressed="row.task.id === activeNegotiationId" @click.stop="openNegotiation(row.task)">
+                        <button v-if="row.draft" type="button" class="negotiation-product" @click.stop="openBatchDraft(row.draft)">{{ row.line.productName }}</button>
+                        <button v-else type="button" class="negotiation-product" :disabled="assignmentBusy" :aria-pressed="row.task.id === activeNegotiationId" @click.stop="openNegotiation(row.task)">
                           {{ row.task.productName }}
                         </button>
-                        <div v-if="row.task.specification" class="sub">{{ row.task.specification }}</div>
+                        <div v-if="row.draft ? row.line.spec : row.task.specification" class="sub">{{ row.draft ? row.line.spec : row.task.specification }}</div>
                       </template>
                     </el-table-column>
                     <el-table-column label="数量 / 单位" width="98" align="right">
-                      <template #default="{row}">{{ formatQtyTwo(row.task.quantity) }} {{ row.task.uomCode }}</template>
+                      <template #default="{row}">{{ formatQtyTwo(row.draft ? row.draft.qty : row.task.quantity) }} {{ row.draft ? row.line.uomCode : row.task.uomCode }}</template>
                     </el-table-column>
                     <el-table-column label="工厂 / 负责人" min-width="116">
                       <template #default="{row}">
-                        {{ row.task.supplierName }}<small class="assignment-author">{{ row.task.buyerName }}</small>
-                        <div v-if="row.tasks.length > 1" @click.stop>
+                        {{ row.draft ? row.draft.supplierName : row.task.supplierName }}<small class="assignment-author">{{ row.draft ? row.draft.buyerName : row.task.buyerName }}</small>
+                        <div v-if="!row.draft && row.tasks.length > 1" @click.stop>
                           <el-dropdown trigger="click" @command="(id: string) => selectNegotiationTask(row.requirementId, id)">
                             <el-button link type="info" size="small" :disabled="assignmentBusy">切换任务（{{ row.tasks.length }}） <span aria-hidden="true">▾</span></el-button>
                             <template #dropdown>
@@ -421,15 +424,19 @@
                       </template>
                     </el-table-column>
                     <el-table-column label="领导议价要求" min-width="136">
-                      <template #default="{row}"><div class="negotiation-instructions">{{ row.task.instructions || '—' }}</div></template>
+                      <template #default="{row}"><div class="negotiation-instructions">{{ row.task?.instructions || '—' }}</div></template>
                     </el-table-column>
                     <el-table-column label="工厂原报价" width="108" align="right">
-                      <template #default="{row}">{{ row.task.initialPrice ? `${row.task.currency} ${formatMoney(row.task.initialPrice)}` : '—' }}</template>
+                      <template #default="{row}">
+                        <template v-if="row.referenceQuote">{{ row.referenceQuote.currency }} {{ formatMoney(row.referenceQuote.unitPrice) }}<small class="assignment-author">选厂页报价</small></template>
+                        <template v-else>{{ row.task?.initialPrice ? `${row.task.currency} ${formatMoney(row.task.initialPrice)}` : '—' }}</template>
+                      </template>
                     </el-table-column>
                     <el-table-column label="议价单价" width="140">
                       <template #default="{row}">
+                        <span v-if="row.draft">{{ row.draft.unitPrice ? row.draft.currency + ' ' + formatMoney(row.draft.unitPrice) : '—' }}<small v-if="row.draft.unitPrice" class="assignment-author">草稿单价</small></span>
                         <el-input
-                          v-if="negotiationEdits[row.task.id]" v-model="negotiationEdits[row.task.id].price"
+                          v-else-if="negotiationEdits[row.task.id]" v-model="negotiationEdits[row.task.id].price"
                           :disabled="assignmentBusy" size="small" inputmode="decimal"
                           :aria-label="`议价单价 ${row.task.productName} ${row.task.specification}`"
                           @focus="openNegotiation(row.task)"
@@ -439,13 +446,27 @@
                       </template>
                     </el-table-column>
                   </el-table>
-                  <div v-else-if="!loading" class="assignment-empty">
-                    <span>领导选定工厂并派发后，议价任务会显示在这里。</span>
-                    <el-button v-if="canAssign" link type="primary" @click="replaceInquiryStep('quotes')">前往选厂</el-button>
+                  <div v-if="batchDrafts.length > 1" class="assignment-empty">
+                    <strong>已有采购草稿</strong>
+                    <router-link v-for="draft in batchDrafts" :key="draft.poId"
+                      :to="{path:'/purchase-orders', query:{order:draft.poId, status:draft.status}}">
+                      {{ draft.poNo || '查看原草稿' }} →
+                    </router-link>
                   </div>
-                  <footer v-if="draftBatchRows.length || negotiation || activeOrderAction" class="negotiation-editor-actions">
+                  <div v-if="!negotiationRows.length && !loading && (batchCanSelect || !batchDrafts.length)" class="assignment-empty">
+                    <span>{{ batchCanSelect ? '领导选定工厂并派发后，议价任务会显示在这里。' : '暂无议价任务，当前没有可选厂的剩余数量。' }}</span>
+                    <el-button v-if="canAssign && batchCanSelect" link type="primary" @click="replaceInquiryStep('quotes')">前往选厂</el-button>
+                  </div>
+                  <footer v-if="draftBatchRows.length || negotiation || activeOrderAction || batchDrafts.length" class="negotiation-editor-actions">
                     <div class="negotiation-footer-buttons">
                       <el-button v-if="activeNegotiationTask && activeOrderAction" size="small" type="primary" @click="openAssignmentOrder(activeNegotiationTask)">{{ activeOrderAction }}</el-button>
+                      <el-button v-if="batchDrafts.length === 1 && (!activeOrderAction || activeNegotiationTask?.poId !== batchDrafts[0].poId)" size="small" type="primary" @click="openBatchDraft(batchDrafts[0])">打开草稿</el-button>
+                      <el-dropdown v-if="batchDrafts.length > 1 && !activeOrderAction" trigger="click" @command="openBatchDraft">
+                        <el-button size="small" type="primary">打开草稿 ▾</el-button>
+                        <template #dropdown><el-dropdown-menu>
+                          <el-dropdown-item v-for="draft in batchDrafts" :key="draft.poId" :command="draft">{{ draft.poNo }}</el-dropdown-item>
+                        </el-dropdown-menu></template>
+                      </el-dropdown>
                       <el-button v-if="negotiation" size="small" :disabled="assignmentBusy" @click="saveNegotiation">保存议价</el-button>
                       <el-button v-if="draftBatchRows.length" size="small" type="primary" :disabled="loading || assignmentBusy" @click="openExecutionDraftBatch">生成采购草稿（{{ draftBatchRows.length }} 条）</el-button>
                     </div>
@@ -878,6 +899,10 @@ interface Requirement {
 }
 
 interface CoveringOrder {
+  supplierId?: string
+  buyerName?: string
+  currency?: string
+  unitPrice?: string
   poId: string
   poNo: string
   supplierName: string
@@ -1121,6 +1146,25 @@ const currencyOptions = ['CNY','USD','EUR','GBP','HKD','JPY','AUD','CAD','AED','
 
 const executionQuotes = reactive<Record<string, ExecutionQuote[]>>({})
 const blockingDraftOrders = ref<Record<string, CoveringOrder[]>>({})
+const batchDrafts = computed(() => {
+  const byOrder = new Map<string, CoveringOrder>()
+  for (const drafts of Object.values(blockingDraftOrders.value)) {
+    for (const draft of drafts) byOrder.set(draft.poId, draft)
+  }
+  return [...byOrder.values()]
+})
+const batchCanSelect = computed(() => activeBatch.value?.lines.some(hasSelectableQuantity) ?? false)
+const draftOnlyRows = computed(() => (activeBatch.value?.lines ?? []).flatMap(line =>
+  (blockingDraftOrders.value[line.id] ?? [])
+    .filter(draft => !assignments.value.some(task => task.requirementId === line.id && task.poId === draft.poId))
+    .map(draft => {
+      const quotes = quotesFor(line.id).filter(quote => quote.supplierId === draft.supplierId && quote.currency === draft.currency)
+      return { line, draft, referenceQuote: quotes.length === 1 ? quotes[0] : undefined }
+    })
+))
+function openBatchDraft(draft: CoveringOrder) {
+  return router.push({ path: '/purchase-orders', query: { order: draft.poId, status: draft.status } })
+}
 const batchQuoteOpen = ref(false)
 const savingBatchQuote = ref(false)
 const batchQuoteForm = reactive({ supplierId:null as number|string|null, currency:'CNY', expectedDate:'', paymentTerms:'', validUntil:'', remark:'' })
@@ -1202,6 +1246,10 @@ const negotiationRows = computed(() => {
     return {requirementId, task, tasks}
   })
 })
+const detailRows = computed(() => [
+  ...negotiationRows.value.map(row => ({ ...row, key: row.requirementId })),
+  ...draftOnlyRows.value.map(row => ({ ...row, key: `draft-${row.line.id}-${row.draft.poId}` })),
+])
 interface QuoteSelection {
   line: Requirement
   quote: ExecutionQuote
@@ -1346,11 +1394,11 @@ async function confirmExecutionDraftBatch() {
 }
 
 function negotiationRowClass({row}: {row: {task: ExecutionAssignment}}) {
-  return row.task.id === activeNegotiationId.value ? 'negotiation-current-row' : ''
+  return row.task && row.task.id === activeNegotiationId.value ? 'negotiation-current-row' : ''
 }
 const inquiryTabLabels = computed(() => ({
   quotes: `工厂报价与选定 ${quotedLineCount.value}/${activeBatch.value?.lines.length ?? 0}`,
-  negotiation: `议价任务 (${assignments.value.length})`,
+  negotiation: `议价任务 (${assignments.value.length})${draftOnlyRows.value.length ? ` · 已有草稿 ${batchDrafts.value.length}` : ''}`,
 }))
 const detailOpen = ref(false)
 const detail = ref<Requirement | null>(null)
@@ -1467,8 +1515,10 @@ async function loadBlockingDraftOrders(batch: PurchaseBatch) {
     const result = await get<{orders: CoveringOrder[]}>(`/requirements/${line.id}/orders`, undefined, quietErrors).catch(() => null)
     const orders = result?.orders ?? []
     const drafts = await Promise.all(orders.filter(order => ['DRAFT', 'REJECTED'].includes(order.status)).map(async order => {
-      const details = await get<{order?: {status: string}}>(`/purchase-orders/${order.poId}`, undefined, quietErrors).catch(() => null)
-      return details?.order && ['DRAFT', 'REJECTED'].includes(details.order.status) ? order : null
+      const details = await get<{order?: {status: string; buyerName: string; supplierId: string; currency: string}; items?: {requirementId: string; unitPrice: string}[]}>(`/purchase-orders/${order.poId}`, undefined, quietErrors).catch(() => null)
+      if (!details?.order || !['DRAFT', 'REJECTED'].includes(details.order.status)) return null
+      const prices = new Set(details.items?.filter(item => String(item.requirementId) === String(line.id)).map(item => item.unitPrice))
+      return { ...order, status: details.order.status, buyerName: details.order.buyerName, supplierId: details.order.supplierId, currency: details.order.currency, unitPrice: prices.size === 1 ? [...prices][0] : undefined }
     }))
     return [line.id, drafts.filter(draft => draft !== null)] as const
   }))
@@ -1750,7 +1800,7 @@ function openNegotiation(task: ExecutionAssignment) {
   selectedNegotiationTasks.value[task.requirementId] = task.id
 }
 function selectNegotiationRow(row: {task: ExecutionAssignment}) {
-  openNegotiation(row.task)
+  if (row.task) openNegotiation(row.task)
 }
 function selectNegotiationTask(requirementId: string, id: string) {
   if (assignmentBusy.value) return
