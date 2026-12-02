@@ -1,36 +1,37 @@
 <template>
-  <el-dialog :model-value="open" :title="t('suppliers.create')" width="min(1100px, 94vw)" top="4vh" append-to-body :close-on-click-modal="false" :close-on-press-escape="!saving" :before-close="close">
+  <el-dialog :model-value="open" @update:model-value="emit('update:open', $event)" :title="t('suppliers.create')" width="min(1540px, 94vw)" top="4vh" append-to-body :close-on-click-modal="false" :close-on-press-escape="!saving" :before-close="close">
     <div ref="body" class="create-body">
-      <nav class="create-nav" :aria-label="t('suppliers.create')">
-        <button v-for="section in sections" :key="section.id" type="button" @click="jump(section.id)">{{ section.label }}</button>
-      </nav>
-        <section id="new-supplier-profile" class="create-section">
-          <h3>{{ t('suppliers.profile') }}</h3>
-          <p class="hint">{{ t('suppliers.codeAutoNotice') }}</p>
-          <el-form :disabled="saving || !!supplierId" label-position="top" size="small" @submit.prevent>
-            <SupplierProfileFields v-model="profile" :business-options="businessOptions" :payments="paymentOptions" :role-label="roleLabel" />
-          </el-form>
-        </section>
-
+      <section id="new-supplier-profile" class="create-section">
+        <el-form :disabled="saving || !!supplierId" label-position="left" size="small" @submit.prevent>
+          <SupplierProfileFields v-model="profile" :grade="rating.grade" :basis="rating.basis" can-rate :rating-disabled="saving || !!supplierId" @rate="stageRating" :business-options="businessOptions" :payments="paymentOptions" :role-label="roleLabel">
+            <template #owners><button type="button" class="owner-picker" @click="ownersOpen = true">{{ auth.employeeName }}{{ owners.length ? ' +' + owners.length : '' }} ▾</button></template>
+          </SupplierProfileFields>
+        </el-form>
+      </section>
+      <section id="new-supplier-contacts" class="create-section">
+        <SupplierContactsEditor :rows="contactRows" :can-write="!saving" draft :save-row="stageContact" :remove-row="removeContact" />
+      </section>
       <el-form label-position="top" size="small" :disabled="saving" @submit.prevent="save">
-        <section id="new-supplier-contacts" class="create-section">
-          <div class="section-heading"><h3>{{ t('suppliers.contacts') }}</h3><el-button link type="primary" @click="addContact">{{ t('suppliers.addContact') }}</el-button></div>
-          <p v-if="!contacts.length" class="hint">{{ t('suppliers.noRecords') }}</p>
-          <fieldset v-for="(row, index) in contacts" :key="row.key" :disabled="row.saved">
-            <legend>{{ t('suppliers.contacts') }} {{ index + 1 }}</legend>
-            <div class="create-grid">
-              <el-form-item v-for="field in contactFields" :key="field.key" :label="t(field.label)" :required="field.key === 'name'">
-                <el-input v-model="row.data[field.key]" :disabled="row.saved" />
-              </el-form-item>
-              <div class="row-controls">
-                <el-checkbox :model-value="row.data.isPrimary" :disabled="row.saved" @change="setPrimary(contacts, row, $event === true)">{{ t('suppliers.primary') }}</el-checkbox>
-                <el-button v-if="!row.saved" link type="danger" @click="contacts.splice(index, 1)">{{ t('suppliers.removeEntry') }}</el-button>
-                <span v-else class="hint">{{ t('suppliers.saved') }}</span>
-              </div>
-            </div>
-          </fieldset>
+        <section id="new-supplier-documents" class="create-section">
+          <div class="section-heading">
+            <h3>{{ t('suppliers.documents') }} <small v-if="files.length">{{ files.length }}</small></h3>
+            <el-button type="primary" plain @click="picker?.click()">{{ t('suppliers.addAttachment') }}</el-button>
+            <input ref="picker" type="file" multiple hidden @change="selectFiles" />
+          </div>
+          <p class="hint">{{ t('suppliers.attachmentHint') }}</p>
+          <div v-for="(row, index) in files" :id="'new-supplier-file-' + row.key" :key="row.key" class="file-row" :class="{ recent: recentFiles.has(row.key) && !row.saved }">
+            <span class="filename">{{ row.data.file.name }}</span>
+            <label :for="'new-supplier-date-' + row.key">{{ t('suppliers.reminderDate') }}</label>
+            <el-date-picker :id="'new-supplier-date-' + row.key" v-model="row.data.date" :disabled="row.saved" type="date" value-format="YYYY-MM-DD" />
+            <span v-if="row.data.error" class="error-text">{{ row.data.error }}</span>
+            <span v-if="row.saved" class="hint">{{ t('suppliers.saved') }}</span>
+            <el-button v-else link type="danger" @click="files.splice(index, 1)">{{ t('suppliers.removeEntry') }}</el-button>
+          </div>
         </section>
-
+      </el-form>
+    </div>
+    <el-dialog v-model="ownersOpen" append-to-body :title="t('suppliers.owners')" width="min(650px,94vw)">
+      <el-form label-position="top" size="small" :disabled="saving">
         <section id="new-supplier-owners" class="create-section">
           <div class="section-heading">
             <h3>{{ t('suppliers.owners') }}</h3>
@@ -62,24 +63,8 @@
           </fieldset>
         </section>
 
-        <section id="new-supplier-documents" class="create-section">
-          <div class="section-heading">
-            <h3>{{ t('suppliers.documents') }} <small v-if="files.length">{{ files.length }}</small></h3>
-            <el-button type="primary" plain @click="picker?.click()">{{ t('suppliers.addAttachment') }}</el-button>
-            <input ref="picker" type="file" multiple hidden @change="selectFiles" />
-          </div>
-          <p class="hint">{{ t('suppliers.attachmentHint') }}</p>
-          <div v-for="(row, index) in files" :id="'new-supplier-file-' + row.key" :key="row.key" class="file-row" :class="{ recent: recentFiles.has(row.key) && !row.saved }">
-            <span class="filename">{{ row.data.file.name }}</span>
-            <label :for="'new-supplier-date-' + row.key">{{ t('suppliers.reminderDate') }}</label>
-            <el-date-picker :id="'new-supplier-date-' + row.key" v-model="row.data.date" :disabled="row.saved" type="date" value-format="YYYY-MM-DD" />
-            <span v-if="row.data.error" class="error-text">{{ row.data.error }}</span>
-            <span v-if="row.saved" class="hint">{{ t('suppliers.saved') }}</span>
-            <el-button v-else link type="danger" @click="files.splice(index, 1)">{{ t('suppliers.removeEntry') }}</el-button>
-          </div>
-        </section>
       </el-form>
-    </div>
+    </el-dialog>
     <template #footer>
       <div class="create-footer">
         <span v-if="error" class="error-text" role="status">{{ error }}</span>
@@ -99,34 +84,23 @@ import { announceReminderChanged } from '../lib/homeReminders'
 import { newIdempotencySession, withIdempotency } from '../lib/idempotency'
 import { confirmPossibleDuplicates, type DuplicateCandidate } from '../lib/masterDataDuplicates'
 import type { LookupOption, OwnerCandidate } from '../lib/supplierDetailLookups'
-import { supplierProfile } from '../lib/supplierProfile'
+import SupplierContactsEditor from './SupplierContactsEditor.vue'
+import { useAuthStore } from '../stores/auth'
+import { supplierProfile, type SupplierContact } from '../lib/supplierProfile'
 import SupplierProfileFields from './SupplierProfileFields.vue'
 
 const props = defineProps<{ open: boolean; canManageOwners: boolean; employeeId: string; businessOptions: LookupOption[]; paymentOptions: LookupOption[]; roleLabel: (code: string) => string }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; created: [] }>()
 const { t } = useI18n()
-const sections = computed(() => [
-  { id: 'profile', label: t('suppliers.profile') },
-  { id: 'contacts', label: t('suppliers.contacts') },
-  { id: 'owners', label: t('suppliers.owners') },
-  { id: 'documents', label: t('suppliers.documents') },
-])
-const contactFields = [
-  { key: 'name', label: 'suppliers.name' },
-  { key: 'department', label: 'suppliers.department' },
-  { key: 'title', label: 'suppliers.titleField' },
-  { key: 'phone', label: 'suppliers.phone' },
-  { key: 'email', label: 'suppliers.email' },
-  { key: 'remark', label: 'suppliers.remark' },
-] as const
+const auth = useAuthStore()
+const ownersOpen = ref(false)
 let key = 0
 function pending<T>(data: T) {
   return { data, saved: false, key: ++key, session: newIdempotencySession() }
 }
 type Pending<T> = ReturnType<typeof pending<T>>
-const newContact = (isPrimary: boolean) => ({ name: '', department: '', title: '', phone: '', email: '', remark: '', isPrimary })
 const newOwner = () => ({ employeeId: '', employeeName: '', responsibilityCode: 'PROCUREMENT', dates: [] as string[], isPrimary: false })
-const contacts = ref<Pending<ReturnType<typeof newContact>>[]>([])
+const contacts = ref<Pending<SupplierContact>[]>([])
 const owners = ref<Pending<ReturnType<typeof newOwner>>[]>([])
 const files = ref<Pending<{ file: File; date: string; error: string }>[]>([])
 const recentFiles = ref(new Set<number>())
@@ -138,28 +112,44 @@ const picker = ref<HTMLInputElement>()
 const saving = ref(false)
 const error = ref('')
 const supplierId = ref('')
+const rating = ref({ grade: '', basis: '' })
+const ratingSaved = ref(false)
+const ratingSession = newIdempotencySession()
+function stageRating(grade: string, basis: string) { rating.value = { grade, basis } }
 const createSession = newIdempotencySession()
 const profile = ref(supplierProfile())
 
 watch(() => props.open, (open) => {
   if (!open) return
   profile.value = supplierProfile({ currency: 'USD', businessTypes: ['GENERAL'] })
+  ownersOpen.value = false
   contacts.value = []
   owners.value = []
   files.value = []
   recentFiles.value = new Set()
   error.value = ''
   supplierId.value = ''
+  rating.value = { grade: '', basis: '' }
+  ratingSaved.value = false
+  ratingSession.reset()
   createSession.reset()
   void nextTick(() => body.value?.scrollTo({ top: 0 }))
 }, { immediate: true })
 
 function jump(section: string) {
+  if (section === 'owners') ownersOpen.value = true
   body.value?.querySelector('#new-supplier-' + section)?.scrollIntoView({ block: 'start' })
 }
 
-function addContact() {
-  contacts.value.push(pending(newContact(!contacts.value.length)))
+const contactRows = computed(() => contacts.value.map(row => ({ ...row.data, id: String(row.key), saved: row.saved })))
+function stageContact(id: string | undefined, value: SupplierContact) {
+  const row = contacts.value.find(item => String(item.key) === id)
+  if (value.isPrimary) contacts.value.forEach(item => { item.data.isPrimary = false })
+  if (row) row.data = value
+  else contacts.value.push(pending(value))
+}
+function removeContact(id: string) {
+  contacts.value = contacts.value.filter(row => String(row.key) !== id)
 }
 
 async function addOwner() {
@@ -284,6 +274,10 @@ async function save() {
       supplierId.value = supplier.id
     }
     const path = '/suppliers/' + supplierId.value
+    if (rating.value.grade && !ratingSaved.value) {
+      await post(path + '/credit-ratings', rating.value, withIdempotency(ratingSession, quietErrors))
+      ratingSaved.value = true
+    }
     await saveRows(path + '/contacts', 'contacts', t('suppliers.contacts'), contacts.value, contact => ({ contact }))
     if (owners.value.some(row => !row.saved)) {
       if (!props.canManageOwners) throw new Error(t('suppliers.ownerRequired'))
@@ -318,6 +312,7 @@ async function close(done: () => void) {
 </script>
 
 <style scoped>
+.owner-picker { width:100%; text-align:left; padding:3px 8px; background:white; border:1px solid var(--el-border-color); border-radius:4px; cursor:pointer; }
 .create-body { max-height: calc(92dvh - 118px); overflow: auto; padding-inline: 2px 10px; }
 .create-nav { display: flex; flex-wrap: wrap; gap: 3px 8px; position: sticky; top: 0; z-index: 2; padding: 5px 0; border-bottom: 1px solid #e4ebf3; background: #fff; }
 .create-nav button { padding: 5px 8px; border: 0; border-radius: 4px; color: #205573; background: transparent; cursor: pointer; }

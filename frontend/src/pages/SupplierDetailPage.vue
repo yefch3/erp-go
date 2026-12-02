@@ -1,60 +1,51 @@
 <template>
   <div v-loading="loading" class="supplier-detail">
     <template v-if="supplier">
-      <header class="hero">
-        <div class="hero-main">
-          <h1>{{ displayName }} <small v-if="supplier.shortName && fullName !== displayName">{{ fullName }}</small></h1>
-          <div class="hero-meta">
-            <span>{{ supplier.code }}</span>
-            <span v-if="supplier.countryCode">{{ countryName(supplier.countryCode, locale) }}</span>
-            <el-tag v-for="role in supplier.businessTypes" :key="role" size="small" effect="plain">{{ optionLabel(role) }}</el-tag>
-            <el-tag size="small" :type="supplier.status === 'ACTIVE' ? 'success' : 'info'">
-              {{ supplier.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}
-            </el-tag>
-          </div>
+      <header class="archive-header">
+        <h1>{{ displayName }}</h1>
+        <el-tag size="small" :type="supplier.status === 'ACTIVE' ? 'success' : 'info'">{{ t(supplier.status === 'ACTIVE' ? 'common.active' : 'common.inactive') }}</el-tag>
+        <div class="header-actions">
+          <el-button v-if="canWrite" type="primary" size="small" :disabled="!dirty" :loading="savingProfile" @click="saveProfile">{{ t('common.save') }}</el-button>
+          <el-button v-if="dirty" size="small" :disabled="savingProfile" @click="cancelProfile">{{ t('common.cancel') }}</el-button>
+          <el-button size="small" @click="backToSuppliers">← {{ t('suppliers.back') }}</el-button>
         </div>
-        <el-button size="small" class="hero-back" @click="backToSuppliers">← {{ t('suppliers.back') }}</el-button>
       </header>
-
-      <nav class="section-nav" :aria-label="t('suppliers.profile')">
-        <button v-for="section in sections" :key="section.key" type="button" :aria-current="activeSection === section.key ? 'location' : undefined" @click="selectSection(section.key)">
-          {{ section.label }}
-        </button>
-      </nav>
       <div class="detail-sheet">
         <section id="supplier-profile" class="detail-section" tabindex="-1">
-          <h2>{{ t('suppliers.profile') }}</h2>
-          <el-form v-if="canWrite" label-position="top" size="small" :disabled="savingProfile" @submit.prevent="saveProfile">
-            <SupplierProfileFields v-model="edit" :business-options="businessOptions" :payments="paymentOptions" :role-label="optionLabel" />
-            <div v-if="dirty" class="profile-actions">
-              <span v-if="profileError" class="error-text" role="alert">{{ profileError }}</span>
-              <el-button size="small" :disabled="savingProfile" @click="cancelProfile">{{ t('common.cancel') }}</el-button>
-              <el-button size="small" type="primary" native-type="submit" :loading="savingProfile">{{ t('common.save') }}</el-button>
-            </div>
+          <el-form label-position="left" size="small" :disabled="!canWrite || savingProfile" @submit.prevent="saveProfile">
+            <SupplierProfileFields v-model="edit" :code="supplier.code" :grade="supplier.creditGrade" :can-rate="canWrite" :rating-disabled="ratingBusy || savingProfile" @rate="saveRating" @history="ratingOpen = true" :business-options="businessOptions" :payments="paymentOptions" :role-label="optionLabel">
+              <template #owners><button type="button" class="owner-picker" @click="ownersOpen = true">{{ owners.find(row => row.isPrimary)?.employeeName || owners[0]?.employeeName || '—' }}{{ owners.length > 1 ? ' +' + (owners.length - 1) : '' }} ▾</button></template>
+            </SupplierProfileFields>
           </el-form>
-          <dl v-else class="profile-read">
-            <div v-for="field in readFields" :key="field.label" :class="{ 'full-line': field.wide }">
-              <dt>{{ field.label }}</dt><dd>{{ field.value || '—' }}</dd>
-            </div>
-          </dl>
+          <p v-if="profileError" class="error-text" role="alert">{{ profileError }}</p>
         </section>
-
         <section id="supplier-contacts" class="detail-section" tabindex="-1">
-          <div class="section-head">
-            <h2>{{ t('suppliers.contacts') }} <small>{{ contacts.length }}</small></h2>
-            <el-button v-if="canWrite" link type="primary" @click="openContact">{{ t('suppliers.addContact') }}</el-button>
-          </div>
-          <p v-if="!contacts.length" class="empty">{{ t('suppliers.noRecords') }}</p>
-          <div v-else class="record-list">
-            <article v-for="row in contacts" :key="row.id" class="record-row">
-              <div class="record-name"><strong>{{ row.name || '—' }}</strong><el-tag v-if="row.isPrimary" type="success" size="small">{{ t('suppliers.primary') }}</el-tag></div>
-              <div class="record-detail"><span v-if="row.email">{{ row.email }}</span><span v-if="row.phone">{{ row.phone }}</span></div>
-              <div class="record-meta">{{ [row.department, row.title].filter(Boolean).join(' · ') }}</div>
-              <el-button v-if="canWrite" class="record-action" size="small" link type="danger" @click="removeContact(row)">{{ t('common.deactivate') }}</el-button>
-            </article>
-          </div>
+          <SupplierContactsEditor :rows="contacts" :can-write="canWrite" :save-row="saveContact" :remove-row="removeContact" />
+        </section>
+        <section id="supplier-documents" class="detail-section" tabindex="-1">
+          <h2>{{ t('suppliers.documents') }}</h2>
+          <SupplierDocuments :supplier-id="id" :can-write="canWrite" />
         </section>
 
+
+
+        <details id="supplier-changes" class="detail-section" tabindex="-1">
+          <summary>{{ t('suppliers.changes') }}</summary>
+          <p v-if="!changes.length" class="empty">{{ t('suppliers.noRecords') }}</p>
+          <el-timeline v-else class="history">
+            <el-timeline-item v-for="change in changes" :key="change.id" :timestamp="formatTime(change.createdAt)">
+              <strong>{{ changeSummaryLabel(change, 'supplier', t) }}</strong>
+              <p>{{ operatorDisplayName(change.operatorName, t) || '—' }} · {{ changeSectionLabel(change.section, t) }}</p>
+            </el-timeline-item>
+          </el-timeline>
+        </details>
+      </div>
+    </template>
+
+    <el-dialog v-model="ratingOpen" :title="t('suppliers.ratingHistory')" width="min(560px,94vw)" destroy-on-close>
+      <CreditRating v-if="supplier && ratingOpen" party="suppliers" :party-id="supplier.id" :grade="supplier.creditGrade || ''" :graded-at="supplier.creditGradedAt || ''" :can-rate="false" compact />
+    </el-dialog>
+    <el-dialog v-model="ownersOpen" :title="t('suppliers.owners')" width="min(650px,94vw)">
         <section id="supplier-owners" class="detail-section" tabindex="-1">
           <div class="section-head">
             <h2>{{ t('suppliers.owners') }} <small>{{ owners.length }}</small></h2>
@@ -71,42 +62,6 @@
           </div>
         </section>
 
-        <section id="supplier-credit" class="detail-section" tabindex="-1">
-          <h2>{{ t('credit.tab') }}</h2>
-          <CreditRating party="suppliers" :party-id="supplier.id" :grade="supplier.creditGrade || ''" :graded-at="supplier.creditGradedAt || ''" :can-rate="canWrite" compact @rated="onRated" />
-        </section>
-
-        <section id="supplier-documents" class="detail-section" tabindex="-1">
-          <h2>{{ t('suppliers.documents') }}</h2>
-          <SupplierDocuments :supplier-id="id" :can-write="canWrite" />
-        </section>
-
-        <section id="supplier-changes" class="detail-section" tabindex="-1">
-          <h2>{{ t('suppliers.changes') }}</h2>
-          <p v-if="!changes.length" class="empty">{{ t('suppliers.noRecords') }}</p>
-          <el-timeline v-else class="history">
-            <el-timeline-item v-for="change in changes" :key="change.id" :timestamp="formatTime(change.createdAt)">
-              <strong>{{ changeSummaryLabel(change, 'supplier', t) }}</strong>
-              <p>{{ operatorDisplayName(change.operatorName, t) || '—' }} · {{ changeSectionLabel(change.section, t) }}</p>
-            </el-timeline-item>
-          </el-timeline>
-        </section>
-      </div>
-    </template>
-
-    <el-dialog v-model="contactOpen" :title="t('suppliers.addContact')" width="min(520px, 94vw)">
-      <el-form size="small" :model="contact" label-position="top" @submit.prevent="saveContact">
-        <el-form-item :label="t('suppliers.name')" required><el-input v-model="contact.name" /></el-form-item>
-        <el-form-item :label="t('suppliers.department')"><el-input v-model="contact.department" /></el-form-item>
-        <el-form-item :label="t('suppliers.titleField')"><el-input v-model="contact.title" /></el-form-item>
-        <el-form-item :label="t('suppliers.phone')"><el-input v-model="contact.phone" /></el-form-item>
-        <el-form-item :label="t('suppliers.email')"><el-input v-model="contact.email" /></el-form-item>
-        <el-form-item><el-checkbox v-model="contact.isPrimary">{{ t('suppliers.primary') }}</el-checkbox></el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button :disabled="savingRelation" @click="contactOpen = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="savingRelation" @click="saveContact">{{ t('common.save') }}</el-button>
-      </template>
     </el-dialog>
     <el-dialog v-model="ownerOpen" :title="t('suppliers.addOwner')" width="min(520px, 94vw)">
       <el-form size="small" :model="owner" label-position="top" @submit.prevent="saveOwner">
@@ -139,10 +94,10 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { del, get, post, put, quietErrors, type Envelope } from '../api'
-import { countryName } from '../lib/countries'
 import { businessRoleLabel, changeSectionLabel, changeSummaryLabel, operatorDisplayName } from '../lib/masterDataDisplay'
 import { supplierDetailLookups, type LookupOption, type OwnerCandidate } from '../lib/supplierDetailLookups'
-import { supplierProfile, type SupplierProfile } from '../lib/supplierProfile'
+import SupplierContactsEditor from '../components/SupplierContactsEditor.vue'
+import { supplierProfile, type SupplierProfile, type SupplierContact, type SupplierContactRow } from '../lib/supplierProfile'
 import { useAuthStore } from '../stores/auth'
 import CreditRating from '../components/CreditRating.vue'
 import SupplierDocuments from '../components/SupplierDocuments.vue'
@@ -160,7 +115,6 @@ interface Supplier extends SupplierProfile {
   creditGrade?: string
   creditGradedAt?: string
 }
-interface ContactRow { id: string; name: string; email: string; phone: string; department: string; title: string; isPrimary: boolean }
 interface OwnerRow { id: string; employeeName: string; responsibilityCode: string; startDate: string; endDate: string; isPrimary: boolean }
 interface ChangeRow { id: string; summary: string; operatorName: string; section: string; createdAt: string }
 
@@ -176,7 +130,7 @@ const canMaintain = ref(false)
 const canWrite = computed(() => canMaintain.value && auth.can('masterdata:supplier:write'))
 const canManageOwners = ref(false)
 const canEditOwners = computed(() => canWrite.value && canManageOwners.value)
-const contacts = ref<ContactRow[]>([])
+const contacts = ref<SupplierContactRow[]>([])
 const owners = ref<OwnerRow[]>([])
 const changes = ref<ChangeRow[]>([])
 const employees = ref<(OwnerCandidate & { employeeNo?: string })[]>([])
@@ -188,12 +142,10 @@ const baseline = ref(supplierProfile())
 const profileError = ref('')
 const savingProfile = ref(false)
 const dirty = computed(() => JSON.stringify(supplierProfile(edit.value)) !== JSON.stringify(baseline.value))
-const contactOpen = ref(false)
+const ownersOpen = ref(false)
 const ownerOpen = ref(false)
 const savingRelation = ref(false)
-const newContact = () => ({ name: '', department: '', title: '', phone: '', email: '', isPrimary: false, remark: '' })
 const newOwner = () => ({ employeeId: '', employeeName: '', responsibilityCode: 'PROCUREMENT', isPrimary: false, dates: [] as string[] })
-const contact = reactive(newContact())
 const owner = reactive(newOwner())
 
 const fullName = computed(() => locale.value === 'zh'
@@ -208,25 +160,6 @@ const sections = computed(() => [
   { key: 'documents', label: t('suppliers.documents') },
   { key: 'changes', label: t('suppliers.changes') },
 ])
-const activeSection = ref('profile')
-const readFields = computed(() => {
-  const value = supplier.value
-  if (!value) return []
-  return [
-    { label: t('suppliers.nameZh'), value: value.nameZh },
-    { label: t('suppliers.nameEn'), value: value.nameEn },
-    { label: t('suppliers.shortName'), value: value.shortName },
-    { label: t('suppliers.country'), value: value.countryCode ? countryName(value.countryCode, locale.value) : '' },
-    { label: t('suppliers.taxId'), value: value.taxId },
-    { label: t('suppliers.businessType'), value: (value.businessTypes || []).map(optionLabel).join(' · ') },
-    { label: t('suppliers.currency'), value: value.currency },
-    { label: t('suppliers.paymentTerm'), value: value.paymentTerm },
-    { label: t('suppliers.registeredAddress'), value: value.registeredAddress, wide: true },
-    { label: t('suppliers.address'), value: value.address, wide: true },
-    { label: t('suppliers.remark'), value: value.remark, wide: true },
-  ]
-})
-
 function optionLabel(code: string) {
   return businessRoleLabel(code, t, businessOptions.value.find(option => option.code === code)?.label || code)
 }
@@ -239,17 +172,15 @@ function backToSuppliers() {
 
 async function jump(section: unknown, behavior: ScrollBehavior = 'smooth') {
   if (typeof section !== 'string' || !sections.value.some(item => item.key === section)) return
-  activeSection.value = section
+  if (section === 'credit') { ratingOpen.value = true; return }
+  if (section === 'owners') ownersOpen.value = true
   await nextTick()
   const target = document.getElementById('supplier-' + section)
+  if (target instanceof HTMLDetailsElement) target.open = true
   target?.scrollIntoView({ block: 'start', behavior })
   target?.focus({ preventScroll: true })
 }
 
-function selectSection(section: string) {
-  if (route.query.tab === section) void jump(section)
-  else void router.replace({ query: { ...route.query, tab: section } })
-}
 watch(() => route.query.tab, section => void jump(section))
 
 function formatTime(value: string) {
@@ -258,7 +189,7 @@ function formatTime(value: string) {
 
 function acceptProfile(value: Supplier) {
   supplier.value = value
-  baseline.value = supplierProfile(value)
+  baseline.value = supplierProfile({ ...value, address: value.address || value.registeredAddress })
   cancelProfile()
 }
 
@@ -289,6 +220,10 @@ async function persistProfile(value: SupplierProfile, current: Supplier) {
   try {
     return await put<{ supplier: Supplier }>(endpoint, {
       ...value,
+      // Preserve distinct legacy addresses when editing unrelated fields.
+      address: value.address === baseline.value.address ? current.address || '' : value.address,
+      registeredAddress: value.address === baseline.value.address || (current.address && current.address !== current.registeredAddress && value.address)
+        ? current.registeredAddress || '' : value.address,
       name: value.nameZh || value.nameEn,
       country: value.countryCode === current.countryCode ? current.country : value.countryCode,
       contactName: current.contactName || '',
@@ -304,7 +239,7 @@ async function persistProfile(value: SupplierProfile, current: Supplier) {
 }
 
 async function loadContacts() {
-  contacts.value = (await get<{ contacts?: ContactRow[] }>(endpoint + '/contacts')).contacts || []
+  contacts.value = (await get<{ contacts?: SupplierContactRow[] }>(endpoint + '/contacts')).contacts || []
 }
 
 async function loadOwners() {
@@ -319,28 +254,15 @@ async function refreshRelations(load: () => Promise<void>) {
   await Promise.allSettled([load(), loadChanges()])
 }
 
-function openContact() {
+async function saveContact(id: string | undefined, contact: SupplierContact) {
   if (!canWrite.value) return
-  Object.assign(contact, newContact())
-  contactOpen.value = true
+  if (id) await put(endpoint + '/contacts/' + id, { contact })
+  else await post(endpoint + '/contacts', { contact })
+  await refreshRelations(loadContacts)
 }
-
-async function saveContact() {
-  if (!canWrite.value || savingRelation.value) return
-  savingRelation.value = true
-  try {
-    await post(endpoint + '/contacts', { contact })
-    contactOpen.value = false
-    await refreshRelations(loadContacts)
-  } finally {
-    savingRelation.value = false
-  }
-}
-
-async function removeContact(row: ContactRow) {
+async function removeContact(id: string) {
   if (!canWrite.value) return
-  try { await ElMessageBox.confirm(t('suppliers.confirmDeactivate')) } catch { return }
-  await del(endpoint + '/contacts/' + row.id)
+  await del(endpoint + '/contacts/' + id)
   await refreshRelations(loadContacts)
 }
 
@@ -374,7 +296,19 @@ async function removeOwner(row: OwnerRow) {
   await refreshRelations(loadOwners)
 }
 
-function onRated(grade: string) {
+const ratingOpen = ref(false)
+const ratingBusy = ref(false)
+async function saveRating(grade: string, basis: string) {
+  if (!canWrite.value || !supplier.value || ratingBusy.value) return
+  ratingBusy.value = true
+  try {
+    await post(endpoint + '/credit-ratings', { grade, basis })
+    applyRating(grade)
+    ElMessage.success(t('credit.saved'))
+    await loadChanges()
+  } finally { ratingBusy.value = false }
+}
+function applyRating(grade: string) {
   if (!supplier.value) return
   supplier.value.creditGrade = grade
   supplier.value.creditGradedAt = new Date().toISOString()
@@ -400,18 +334,13 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.supplier-detail { max-width: 1500px; margin: 0 auto; }
-.hero { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; padding: 14px 18px; gap: 10px 20px; color: #fff; background: linear-gradient(120deg, #143f5a, #176b87); border-radius: 10px; }
-.hero-main { min-width: 0; }
-.hero h1 { margin: 0; font-size: 20px; overflow-wrap: anywhere; }
-.hero h1 small { margin-inline-start: 6px; color: #e5f2f7; font-size: 12px; font-weight: 400; }
-.hero-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 7px; color: #e5f2f7; font-size: 13px; }
-.hero-back { flex: none; }
-.section-nav { position: sticky; top: 0; z-index: 2; display: flex; flex-wrap: wrap; gap: 2px 8px; margin-block: 8px; padding: 4px 8px; border: 1px solid #dce7f4; border-radius: 9px; background: #fff; }
-.section-nav button { padding: 6px 9px; font: inherit; font-size: 13px; color: #205573; background: transparent; border: 0; border-radius: 5px; cursor: pointer; }
-.section-nav button:hover, .section-nav button:focus-visible, .section-nav [aria-current='location'] { background: #edf6fb; }
-.section-nav [aria-current='location'] { font-weight: 600; }
-.detail-sheet { padding-inline: 16px; border: 1px solid #e4ebf3; border-radius: 9px; background: #fff; }
+.supplier-detail { background:white; padding:12px 16px; min-height:100%; }
+.archive-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-bottom:12px; border-bottom:1px solid #dce7f4; }
+.archive-header h1 { margin:0; color:#173b52; font-size:18px; }
+.header-actions { margin-inline-start:auto; }
+.owner-picker { width:100%; padding:3px 8px; text-align:left; background:white; border:1px solid var(--el-border-color); border-radius:4px; cursor:pointer; }
+summary { cursor:pointer; color:#173b52; font-weight:600; }
+details[open] summary { margin-bottom:10px; }
 .detail-section { padding-block: 12px; font-size: 13px; scroll-margin-top: 82px; }
 .detail-section:focus { outline: none; }
 .detail-section + .detail-section { border-top: 1px solid #e4ebf3; }

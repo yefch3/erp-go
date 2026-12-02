@@ -484,6 +484,7 @@ func replaceContacts(ctx context.Context, q *store.Queries, tenantID, customerID
 // ---------------------------------------------------------------- suppliers
 
 type SupplierInput struct {
+	MainProducts                                     *string
 	Code, Name, NameZh, NameEn, ShortName            string
 	Country, CountryCode, Address, RegisteredAddress string
 	TaxID, Currency, PaymentTerm                     string
@@ -566,8 +567,13 @@ func (s *Service) CreateSupplier(ctx context.Context, tenantID int64, in Supplie
 				return err
 			}
 		}
+		var products string
+		if in.MainProducts != nil {
+			products = strings.TrimSpace(*in.MainProducts)
+		}
 		sp, err := q.CreateSupplier(ctx, store.CreateSupplierParams{
-			TenantID: tenantID, Code: code, Name: in.Name, NameZh: in.NameZh, NameEn: in.NameEn,
+			MainProducts: products,
+			TenantID:     tenantID, Code: code, Name: in.Name, NameZh: in.NameZh, NameEn: in.NameEn,
 			ShortName: in.ShortName, Country: in.Country, CountryCode: in.CountryCode,
 			Address: in.Address, RegisteredAddress: in.RegisteredAddress, TaxID: in.TaxID,
 			Currency: in.Currency, PaymentTerm: in.PaymentTerm,
@@ -638,7 +644,8 @@ func (s *Service) UpdateSupplier(ctx context.Context, tenantID, id int64, in Sup
 			return err
 		}
 		sp, err = q.UpdateSupplier(ctx, store.UpdateSupplierParams{
-			TenantID: tenantID, ID: id, Name: in.Name, NameZh: in.NameZh, NameEn: in.NameEn,
+			MainProducts: in.MainProducts,
+			TenantID:     tenantID, ID: id, Name: in.Name, NameZh: in.NameZh, NameEn: in.NameEn,
 			ShortName: in.ShortName, Country: in.Country, CountryCode: in.CountryCode,
 			Address: in.Address, RegisteredAddress: in.RegisteredAddress, TaxID: in.TaxID,
 			Currency: in.Currency, PaymentTerm: in.PaymentTerm,
