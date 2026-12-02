@@ -5,12 +5,18 @@
         <h1>{{ displayName }}</h1>
         <el-tag size="small" :type="supplier.status === 'ACTIVE' ? 'success' : 'info'">{{ t(supplier.status === 'ACTIVE' ? 'common.active' : 'common.inactive') }}</el-tag>
         <div class="header-actions">
-          <el-button v-if="canWrite" type="primary" size="small" :disabled="!dirty" :loading="savingProfile" @click="saveProfile">{{ t('common.save') }}</el-button>
-          <el-button v-if="dirty" size="small" :disabled="savingProfile" @click="cancelProfile">{{ t('common.cancel') }}</el-button>
+          <el-button v-if="canWrite && !mailPage" type="primary" size="small" :disabled="!dirty" :loading="savingProfile" @click="saveProfile">{{ t('common.save') }}</el-button>
+          <el-button v-if="dirty && !mailPage" size="small" :disabled="savingProfile" @click="cancelProfile">{{ t('common.cancel') }}</el-button>
           <el-button size="small" @click="backToSuppliers">← {{ t('suppliers.back') }}</el-button>
         </div>
       </header>
-      <div class="detail-sheet">
+      <nav class="archive-nav" :aria-label="t('suppliers.profileTab')">
+        <router-link v-for="tab in archiveTabs" :key="tab.label" :to="tab.to" replace custom v-slot="{ href, navigate }">
+          <a :href="href" :aria-current="tab.active ? 'page' : undefined" @click="navigate">{{ tab.label }}</a>
+        </router-link>
+      </nav>
+      <section v-if="mailPage" class="supplier-mail-page" :aria-label="t('suppliers.mailTab')"></section>
+      <div v-show="!mailPage" class="detail-sheet">
         <section id="supplier-profile" class="detail-section" tabindex="-1">
           <el-form label-position="left" size="small" :disabled="!canWrite || savingProfile" @submit.prevent="saveProfile">
             <SupplierProfileFields v-model="edit" :code="supplier.code" :grade="supplier.creditGrade" :can-rate="canWrite" :rating-disabled="ratingBusy || savingProfile" @rate="saveRating" @history="ratingOpen = true" :business-options="businessOptions" :payments="paymentOptions" :role-label="optionLabel">
@@ -121,6 +127,11 @@ interface ChangeRow { id: string; summary: string; operatorName: string; section
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
+const mailPage = computed(() => route.query.tab === 'mail')
+const archiveTabs = computed(() => [
+  { label: t('suppliers.profileTab'), active: !mailPage.value, to: { path: route.path, query: { ...route.query, tab: undefined } } },
+  { label: t('suppliers.mailTab'), active: mailPage.value, to: { path: route.path, query: { ...route.query, tab: 'mail' } } },
+])
 const auth = useAuthStore()
 const id = String(route.params.id)
 const endpoint = '/suppliers/' + id
@@ -334,7 +345,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
-.supplier-detail { background:white; padding:12px 16px; min-height:100%; }
+:global(.el-main.content:has(> .supplier-detail)) { background:#fff; padding:0; }
+.supplier-detail { background:white; padding:12px 16px; min-height:100%; box-sizing:border-box; }
+.archive-nav { display:flex; gap:20px; border-bottom:1px solid var(--el-border-color-lighter); }
+.archive-nav a { padding:6px 0; color:var(--el-text-color-regular); border-bottom:2px solid transparent; text-decoration:none; }
+.archive-nav a[aria-current="page"] { color:var(--el-color-primary); border-color:var(--el-color-primary); font-weight:600; }
+.supplier-mail-page { min-height:40vh; }
 .archive-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-bottom:12px; border-bottom:1px solid #dce7f4; }
 .archive-header h1 { margin:0; color:#173b52; font-size:18px; }
 .header-actions { margin-inline-start:auto; }
