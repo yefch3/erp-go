@@ -50,10 +50,13 @@
            </template>
            <template v-else-if="column.key==='expectedDate'">{{ row.expectedDate || '—' }}</template>
            <template v-else-if="column.key==='status'">
-            <el-tag v-if="showOrderStage(row)" size="small" :type="statusType(row.status)" effect="plain">
+            <el-tag v-if="status === 'PENDING_CONTRACT'" size="small" :type="row.signedContractUploadedAt ? 'primary' : 'warning'" effect="light">
+              {{ row.signedContractUploadedAt ? '待财务核验合同' : '待上传签署合同' }}
+            </el-tag>
+            <el-tag v-else-if="showOrderStage(row)" size="small" :type="statusType(row.status)" effect="plain">
               {{ orderStatusLabel(row) }}
             </el-tag>
-            <el-tag v-if="confirmTag(row)" size="small" effect="plain" :type="confirmTag(row)!.type" style="margin-left: 4px">
+            <el-tag v-if="status !== 'PENDING_CONTRACT' && confirmTag(row)" size="small" effect="plain" :type="confirmTag(row)!.type" style="margin-left: 4px">
               {{ confirmTag(row)!.label }}
             </el-tag>
             <el-tag v-if="row.closedAt" size="small" type="success" style="margin-left: 4px">
