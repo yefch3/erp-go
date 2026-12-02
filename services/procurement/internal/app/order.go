@@ -34,10 +34,11 @@ const (
 // OrderLine is one requirement going onto an order, with the price agreed
 // with the supplier.
 type OrderLine struct {
-	RequirementID    int64
-	Qty              string
-	UnitPrice        string
-	ExecutionQuoteID int64
+	specificationRemark, overallQuoteRemark string
+	RequirementID                           int64
+	Qty                                     string
+	UnitPrice                               string
+	ExecutionQuoteID                        int64
 	// Filled by an Excel import. Ordinary order entry leaves it blank because
 	// the order line takes its unit directly from the selected requirement.
 	UomCode string
@@ -118,9 +119,10 @@ type receivedLine struct {
 // up, and stocking up belongs on a requirement of its own where it is visible
 // rather than buried inside a contract's order.
 type parsedOrderLine struct {
-	qty, price       decimal.Decimal
-	uomCode          string
-	executionQuoteID int64
+	specificationRemark, overallQuoteRemark string
+	qty, price                              decimal.Decimal
+	uomCode                                 string
+	executionQuoteID                        int64
 }
 
 type preparedOrder struct {
@@ -189,7 +191,7 @@ func (s *Service) prepareOrder(ctx context.Context, in CreateOrderInput, require
 			return preparedOrder{}, apierr.Invalid("PO_LINE_DUPLICATED",
 				"同一采购需求在一张采购单里只能出现一次")
 		}
-		want[l.RequirementID] = parsedOrderLine{qty: qty, price: price, uomCode: strings.TrimSpace(l.UomCode), executionQuoteID: l.ExecutionQuoteID}
+		want[l.RequirementID] = parsedOrderLine{qty: qty, price: price, uomCode: strings.TrimSpace(l.UomCode), executionQuoteID: l.ExecutionQuoteID, specificationRemark: l.specificationRemark, overallQuoteRemark: l.overallQuoteRemark}
 		ids = append(ids, l.RequirementID)
 	}
 	return preparedOrder{in: in, want: want, ids: ids}, nil
@@ -310,11 +312,12 @@ func (s *Service) createPreparedOrder(ctx context.Context, tx pgx.Tx, tenantID i
 			var quoteRequirementID, quoteSupplierID, quoteSelectedByID int64
 			var quoteCurrency, quotePrice string
 			var quoteSelected bool
-			if err := tx.QueryRow(ctx, `SELECT requirement_id,supplier_id,currency,unit_price::text,selected,selected_by_id FROM purchase_execution_supplier_quotes WHERE tenant_id=$1 AND id=$2`, tenantID, p.executionQuoteID).Scan(&quoteRequirementID, &quoteSupplierID, &quoteCurrency, &quotePrice, &quoteSelected, &quoteSelectedByID); err == pgx.ErrNoRows {
+			if err := tx.QueryRow(ctx, `SELECT requirement_id,supplier_id,currency,unit_price::text,selected,selected_by_id,specification_remark,remark FROM purchase_execution_supplier_quotes WHERE tenant_id=$1 AND id=$2`, tenantID, p.executionQuoteID).Scan(&quoteRequirementID, &quoteSupplierID, &quoteCurrency, &quotePrice, &quoteSelected, &quoteSelectedByID, &p.specificationRemark, &p.overallQuoteRemark); err == pgx.ErrNoRows {
 				return head, apierr.Invalid("PO_EXECUTION_QUOTE_NOT_FOUND", "所选实单报价不存在，请刷新后重试")
 			} else if err != nil {
 				return head, err
 			}
+			want[r.ID] = p
 			quotedPrice, err := decimal.NewFromString(quotePrice)
 			if err != nil || !quoteSelected || quoteSelectedByID != op.ID || quoteRequirementID != r.ID || quoteSupplierID != in.SupplierID || !strings.EqualFold(quoteCurrency, in.Currency) || !quotedPrice.Equal(p.price) {
 				return head, apierr.Invalid("PO_EXECUTION_QUOTE_MISMATCH", "采购订单草稿必须使用实单询价中选定的工厂、币种和单价")
@@ -438,6 +441,18 @@ func (s *Service) createPreparedOrder(ctx context.Context, tx pgx.Tx, tenantID i
 			if _, updateErr = tx.Exec(ctx, `UPDATE purchase_orders SET source_business_id=$3,export_contract_no=$4,business_document_no=$4,payment_terms=$5 WHERE tenant_id=$1 AND id=$2`, tenantID, head.ID, executionContractID, executionContractNo, paymentTerms); updateErr != nil {
 				return head, updateErr
 			}
+			previousItems, err := q.PurchaseOrderItemsForUpdate(ctx, store.PurchaseOrderItemsForUpdateParams{TenantID: tenantID, PoID: head.ID})
+			if err != nil {
+				return head, err
+			}
+			for _, old := range previousItems {
+				line := want[old.RequirementID]
+				if old.ExecutionQuoteID != nil && line.executionQuoteID == *old.ExecutionQuoteID {
+					line.specificationRemark = old.SpecificationRemark
+					line.overallQuoteRemark = old.OverallQuoteRemark
+					want[old.RequirementID] = line
+				}
+			}
 			if updateErr = q.DeletePurchaseOrderItems(ctx, store.DeletePurchaseOrderItemsParams{TenantID: tenantID, PoID: head.ID}); updateErr != nil {
 				return head, updateErr
 			}
@@ -517,7 +532,7 @@ func (s *Service) createPreparedOrder(ctx context.Context, tx pgx.Tx, tenantID i
 			return head, err
 		}
 		if p.executionQuoteID > 0 {
-			if _, err = tx.Exec(ctx, `UPDATE purchase_order_items SET execution_quote_id=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, itemID, p.executionQuoteID); err != nil {
+			if _, err = tx.Exec(ctx, `UPDATE purchase_order_items SET execution_quote_id=$3,specification_remark=$4,overall_quote_remark=$5 WHERE tenant_id=$1 AND id=$2`, tenantID, itemID, p.executionQuoteID, p.specificationRemark, p.overallQuoteRemark); err != nil {
 				return head, err
 			}
 		}
@@ -690,6 +705,18 @@ func (s *Service) UpdateOrder(
 				return reqErr
 			}
 		}
+		// Editing a draft rebuilds its items. Restore the originally quoted line and
+		// its saved note only when the supplier and requirement are retained.
+		previous := map[int64]store.PurchaseOrderItemsForUpdateRow{}
+		if head.SupplierID == in.SupplierID {
+			items, err := q.PurchaseOrderItemsForUpdate(ctx, store.PurchaseOrderItemsForUpdateParams{TenantID: tenantID, PoID: id})
+			if err != nil {
+				return err
+			}
+			for _, item := range items {
+				previous[item.RequirementID] = item
+			}
+		}
 		if reqErr = q.DeletePurchaseOrderItems(ctx, store.DeletePurchaseOrderItemsParams{
 			TenantID: tenantID, PoID: id,
 		}); reqErr != nil {
@@ -708,8 +735,13 @@ func (s *Service) UpdateOrder(
 			if itemErr != nil {
 				return itemErr
 			}
-			if assignedQuote := assigned[requirement.ID].quoteID; assignedQuote > 0 {
-				if _, itemErr = tx.Exec(ctx, `UPDATE purchase_order_items SET execution_quote_id=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, itemID, assignedQuote); itemErr != nil {
+			old := previous[requirement.ID]
+			quoteID := assigned[requirement.ID].quoteID
+			if old.ExecutionQuoteID != nil {
+				quoteID = *old.ExecutionQuoteID
+			}
+			if quoteID > 0 {
+				if _, itemErr = tx.Exec(ctx, `UPDATE purchase_order_items SET execution_quote_id=$3,specification_remark=$4,overall_quote_remark=$5 WHERE tenant_id=$1 AND id=$2`, tenantID, itemID, quoteID, old.SpecificationRemark, old.OverallQuoteRemark); itemErr != nil {
 					return itemErr
 				}
 			}

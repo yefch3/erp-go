@@ -1006,7 +1006,7 @@ func (q *Queries) PurchaseOrderByInstance(ctx context.Context, arg PurchaseOrder
 }
 
 const purchaseOrderItems = `-- name: PurchaseOrderItems :many
-SELECT i.contract_item_remark, coalesce(a.remark, '')::text AS negotiation_remark,
+SELECT i.contract_item_remark, i.specification_remark, i.overall_quote_remark, coalesce(a.remark, '')::text AS negotiation_remark,
     i.id, i.requirement_id, i.product_id, coalesce(i.sku_id, 0)::bigint AS sku_id,
     i.product_code, i.product_name, i.spec, i.uom_id, i.uom_code,
     i.qty::text          AS qty,
@@ -1030,25 +1030,27 @@ type PurchaseOrderItemsParams struct {
 }
 
 type PurchaseOrderItemsRow struct {
-	ContractItemRemark string
-	NegotiationRemark  string
-	ID                 int64
-	RequirementID      int64
-	ProductID          int64
-	SkuID              int64
-	ProductCode        string
-	ProductName        string
-	Spec               string
-	UomID              int64
-	UomCode            string
-	Qty                string
-	UnitPrice          string
-	Amount             string
-	ReceivedQty        string
-	ContractNo         string
-	CustomerName       string
-	Source             string
-	ContractOwner      string
+	ContractItemRemark  string
+	SpecificationRemark string
+	OverallQuoteRemark  string
+	NegotiationRemark   string
+	ID                  int64
+	RequirementID       int64
+	ProductID           int64
+	SkuID               int64
+	ProductCode         string
+	ProductName         string
+	Spec                string
+	UomID               int64
+	UomCode             string
+	Qty                 string
+	UnitPrice           string
+	Amount              string
+	ReceivedQty         string
+	ContractNo          string
+	CustomerName        string
+	Source              string
+	ContractOwner       string
 }
 
 func (q *Queries) PurchaseOrderItems(ctx context.Context, arg PurchaseOrderItemsParams) ([]PurchaseOrderItemsRow, error) {
@@ -1062,6 +1064,8 @@ func (q *Queries) PurchaseOrderItems(ctx context.Context, arg PurchaseOrderItems
 		var i PurchaseOrderItemsRow
 		if err := rows.Scan(
 			&i.ContractItemRemark,
+			&i.SpecificationRemark,
+			&i.OverallQuoteRemark,
 			&i.NegotiationRemark,
 			&i.ID,
 			&i.RequirementID,
@@ -1092,7 +1096,7 @@ func (q *Queries) PurchaseOrderItems(ctx context.Context, arg PurchaseOrderItems
 }
 
 const purchaseOrderItemsForUpdate = `-- name: PurchaseOrderItemsForUpdate :many
-SELECT id, requirement_id, product_id, coalesce(sku_id, 0)::bigint AS sku_id,
+SELECT execution_quote_id, specification_remark, overall_quote_remark, id, requirement_id, product_id, coalesce(sku_id, 0)::bigint AS sku_id,
        product_code, product_name, uom_id, uom_code,
        qty::text          AS qty,
        unit_price::text   AS unit_price,
@@ -1109,17 +1113,20 @@ type PurchaseOrderItemsForUpdateParams struct {
 }
 
 type PurchaseOrderItemsForUpdateRow struct {
-	ID            int64
-	RequirementID int64
-	ProductID     int64
-	SkuID         int64
-	ProductCode   string
-	ProductName   string
-	UomID         int64
-	UomCode       string
-	Qty           string
-	UnitPrice     string
-	ReceivedQty   string
+	ExecutionQuoteID    *int64
+	SpecificationRemark string
+	OverallQuoteRemark  string
+	ID                  int64
+	RequirementID       int64
+	ProductID           int64
+	SkuID               int64
+	ProductCode         string
+	ProductName         string
+	UomID               int64
+	UomCode             string
+	Qty                 string
+	UnitPrice           string
+	ReceivedQty         string
 }
 
 func (q *Queries) PurchaseOrderItemsForUpdate(ctx context.Context, arg PurchaseOrderItemsForUpdateParams) ([]PurchaseOrderItemsForUpdateRow, error) {
@@ -1132,6 +1139,9 @@ func (q *Queries) PurchaseOrderItemsForUpdate(ctx context.Context, arg PurchaseO
 	for rows.Next() {
 		var i PurchaseOrderItemsForUpdateRow
 		if err := rows.Scan(
+			&i.ExecutionQuoteID,
+			&i.SpecificationRemark,
+			&i.OverallQuoteRemark,
 			&i.ID,
 			&i.RequirementID,
 			&i.ProductID,

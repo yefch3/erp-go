@@ -14,6 +14,7 @@ import (
 )
 
 type ExecutionAssignment struct {
+	SpecificationRemark, OverallQuoteRemark                                 string
 	ID, RequirementID, QuoteID, BuyerID, OrderID, AssignedBy, ChangedBy     int64
 	BuyerName, Quantity, Instructions, SupplierName, Currency, InitialPrice string
 	NegotiatedPrice, ExpectedDate, PaymentTerms, Remark, OrderStatus        string
@@ -179,11 +180,11 @@ func (s *Service) ManageExecutionAssignment(ctx context.Context, tenant int64, o
 		var task ExecutionAssignment
 		var supplierID int64
 		err := tx.QueryRow(ctx, `SELECT a.buyer_id,a.buyer_name,a.quote_id,a.quantity::text,coalesce(a.po_id,0),q.supplier_id,q.currency,
-		    coalesce(a.negotiated_price::text,''),coalesce(a.expected_date::text,''),a.payment_terms,a.remark
+		    coalesce(a.negotiated_price::text,''),coalesce(a.expected_date::text,''),a.payment_terms,a.remark,a.specification_remark,a.overall_quote_remark
 		    FROM purchase_execution_assignments a JOIN purchase_execution_supplier_quotes q ON q.id=a.quote_id AND q.tenant_id=a.tenant_id
 		    WHERE a.tenant_id=$1 AND a.requirement_id=$2 AND a.id=$3 AND NOT a.cancelled AND ($4 OR a.buyer_id=$5) FOR UPDATE OF a`,
 			tenant, in.RequirementID, in.ID, canActForOthers, op.ID).Scan(&task.BuyerID, &task.BuyerName, &task.QuoteID, &task.Quantity, &task.OrderID, &supplierID,
-			&task.Currency, &task.NegotiatedPrice, &task.ExpectedDate, &task.PaymentTerms, &task.Remark)
+			&task.Currency, &task.NegotiatedPrice, &task.ExpectedDate, &task.PaymentTerms, &task.Remark, &task.SpecificationRemark, &task.OverallQuoteRemark)
 		if errors.Is(err, pgx.ErrNoRows) {
 			return apierr.NotFound("ASSIGNMENT_NOT_FOUND", "议价任务不存在")
 		}
@@ -262,7 +263,8 @@ func (s *Service) assignExecutionQuote(ctx context.Context, tx pgx.Tx, tenant in
 		return 0, apierr.Internal("ASSIGNMENT_PEOPLE_UNAVAILABLE", "员工服务未配置")
 	}
 	var buyerID int64
-	err := tx.QueryRow(ctx, `SELECT created_by_id FROM purchase_execution_supplier_quotes WHERE tenant_id=$1 AND requirement_id=$2 AND id=$3`, tenant, in.RequirementID, in.QuoteID).Scan(&buyerID)
+	var specificationRemark, overallQuoteRemark string
+	err := tx.QueryRow(ctx, `SELECT created_by_id,specification_remark,remark FROM purchase_execution_supplier_quotes WHERE tenant_id=$1 AND requirement_id=$2 AND id=$3`, tenant, in.RequirementID, in.QuoteID).Scan(&buyerID, &specificationRemark, &overallQuoteRemark)
 	if errors.Is(err, pgx.ErrNoRows) || (err == nil && !allQuotes && buyerID != op.ID) {
 		return 0, apierr.NotFound("EXECUTION_QUOTE_NOT_FOUND", "实单报价不存在")
 	}
@@ -291,8 +293,8 @@ func (s *Service) assignExecutionQuote(ctx context.Context, tx pgx.Tx, tenant in
 		return 0, apierr.Conflict("ASSIGNMENT_EXCEEDS_REQUIREMENT", "该规格已分配或已采购，请刷新后查看")
 	}
 	var id int64
-	err = tx.QueryRow(ctx, `INSERT INTO purchase_execution_assignments(tenant_id,requirement_id,quote_id,buyer_id,buyer_name,quantity,instructions,assigned_by,changed_by)
-		VALUES($1,$2,$3,$4,$5,$6::numeric,$7,$8,$8) RETURNING id`, tenant, in.RequirementID, in.QuoteID, buyerID, person.Name, qty.String(), strings.TrimSpace(in.Instructions), op.ID).Scan(&id)
+	err = tx.QueryRow(ctx, `INSERT INTO purchase_execution_assignments(tenant_id,requirement_id,quote_id,buyer_id,buyer_name,quantity,instructions,assigned_by,changed_by,specification_remark,overall_quote_remark)
+		VALUES($1,$2,$3,$4,$5,$6::numeric,$7,$8,$8,$9,$10) RETURNING id`, tenant, in.RequirementID, in.QuoteID, buyerID, person.Name, qty.String(), strings.TrimSpace(in.Instructions), op.ID, specificationRemark, overallQuoteRemark).Scan(&id)
 	return id, err
 }
 
@@ -326,7 +328,7 @@ func (s *Service) createAssignmentDraft(ctx context.Context, tx pgx.Tx, tenant i
 	}
 	prepared, err := s.prepareOrder(ctx, CreateOrderInput{SupplierID: supplierID, Currency: task.Currency, ExpectedDate: task.ExpectedDate,
 		FulfillmentMode: "DIRECT_SHIP", DeliveryLocationType: "CUSTOM", DeliveryAddress: "按外销合同约定",
-		Lines: []OrderLine{{RequirementID: in.RequirementID, Qty: task.Quantity, UnitPrice: task.NegotiatedPrice, ExecutionQuoteID: task.QuoteID}}}, true)
+		Lines: []OrderLine{{RequirementID: in.RequirementID, Qty: task.Quantity, UnitPrice: task.NegotiatedPrice, ExecutionQuoteID: task.QuoteID, specificationRemark: task.SpecificationRemark, overallQuoteRemark: task.OverallQuoteRemark}}}, true)
 	if err != nil {
 		return 0, err
 	}
@@ -383,7 +385,7 @@ func (s *Service) listExecutionAssignments(ctx context.Context, tenant, buyer, r
 		r.product_name,r.uom_code,r.contract_no,CASE WHEN r.contract_id<>0 THEN 'CONTRACT-ID:' || r.contract_id WHEN btrim(r.contract_no)<>'' THEN 'CONTRACT-NO:' || btrim(r.contract_no)
 		WHEN r.quotation_id<>0 THEN 'QUOTATION-ID:' || r.quotation_id WHEN btrim(r.quotation_no)<>'' THEN 'QUOTATION-NO:' || btrim(r.quotation_no) ELSE 'MANUAL:' || r.id END,
 		a.assigned_by,a.changed_by,coalesce((SELECT json_agg(json_build_object('ID',f.id,'Name',f.file_name,'ContentType',f.content_type) ORDER BY f.id)
-		FROM purchase_execution_assignment_files f WHERE f.tenant_id=a.tenant_id AND f.assignment_id=a.id),'[]'),r.spec
+		FROM purchase_execution_assignment_files f WHERE f.tenant_id=a.tenant_id AND f.assignment_id=a.id),'[]'),r.spec,a.specification_remark
 		FROM purchase_execution_assignments a JOIN purchase_requirements r ON r.tenant_id=a.tenant_id AND r.id=a.requirement_id
 		JOIN purchase_execution_supplier_quotes q ON q.tenant_id=a.tenant_id AND q.id=a.quote_id
 		LEFT JOIN purchase_orders o ON o.tenant_id=a.tenant_id AND o.id=a.po_id
@@ -399,7 +401,7 @@ func (s *Service) listExecutionAssignments(ctx context.Context, tenant, buyer, r
 		var a ExecutionAssignment
 		var files []byte
 		if err := rows.Scan(&a.ID, &a.RequirementID, &a.QuoteID, &a.BuyerID, &a.BuyerName, &a.Quantity, &a.Instructions, &a.SupplierName, &a.Currency, &a.InitialPrice,
-			&a.NegotiatedPrice, &a.ExpectedDate, &a.PaymentTerms, &a.Remark, &a.OrderID, &a.OrderStatus, &a.ProductName, &a.UomCode, &a.ContractNo, &a.BatchKey, &a.AssignedBy, &a.ChangedBy, &files, &a.Specification); err != nil {
+			&a.NegotiatedPrice, &a.ExpectedDate, &a.PaymentTerms, &a.Remark, &a.OrderID, &a.OrderStatus, &a.ProductName, &a.UomCode, &a.ContractNo, &a.BatchKey, &a.AssignedBy, &a.ChangedBy, &files, &a.Specification, &a.SpecificationRemark); err != nil {
 			return nil, err
 		}
 		if err = json.Unmarshal(files, &a.Files); err != nil {

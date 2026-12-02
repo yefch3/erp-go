@@ -42,7 +42,7 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 	other := Operator{ID: 22, Name: "采购员乙"}
 	manager := Operator{ID: 23, Name: "领导"}
 	access := batchDraftTestAccess{assignmentTestAccess{allQuotes: map[int64]bool{manager.ID: true}, selectors: map[int64]bool{manager.ID: true}}}
-	svc := New(pool, Deps{Numbering: &sequenceNumbering{}, Suppliers: supplierMapDirectoryStub{6: {ID: 6, Code: "S6", Name: "工厂", Currency: "CNY", Status: "ACTIVE"}},
+	svc := New(pool, Deps{Numbering: &sequenceNumbering{}, Suppliers: supplierMapDirectoryStub{6: {ID: 6, Code: "S6", Name: "工厂", Currency: "CNY", Status: "ACTIVE"}, 7: {ID: 7, Code: "S7", Name: "另一工厂", Currency: "CNY", Status: "ACTIVE"}},
 		Scopes: access, Permissions: access, People: access})
 	run := func(actor Operator, in ExecutionAssignmentInput) ExecutionAssignmentResult {
 		t.Helper()
@@ -75,8 +75,15 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 		if index > 3 {
 			owner = other
 		}
+		selectedSupplier, alternateSupplier := int64(6), int64(7)
+		if owner == other {
+			selectedSupplier, alternateSupplier = alternateSupplier, selectedSupplier
+		}
+		if _, err := svc.SaveExecutionSupplierQuote(ctx, tenant, SaveExecutionSupplierQuoteInput{RequirementID: requirementID, SupplierID: alternateSupplier, Currency: "CNY", UnitPrice: "4", PaymentTerms: "T/T", SpecificationRemark: "未选中工厂的备注"}, owner); err != nil {
+			t.Fatal(err)
+		}
 		quote, err := svc.SaveExecutionSupplierQuote(ctx, tenant, SaveExecutionSupplierQuoteInput{
-			RequirementID: requirementID, SupplierID: 6, Currency: "CNY", UnitPrice: "3.8", PaymentTerms: "T/T",
+			RequirementID: requirementID, SupplierID: selectedSupplier, Currency: "CNY", UnitPrice: "3.8", PaymentTerms: "T/T", Remark: owner.Name + " 工厂共同条款", SpecificationRemark: fmt.Sprintf("包装要求 %d", requirementID),
 		}, owner)
 		if err != nil {
 			t.Fatal(err)
@@ -182,6 +189,9 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 		t.Fatalf("edited draft has %d items, expected %d, error = %v", len(items), len(orderLines), err)
 	}
 	for _, item := range items {
+		if want := fmt.Sprintf("包装要求 %d", item.RequirementID); item.SpecificationRemark != want {
+			t.Fatalf("specification remark %q, want %q", item.SpecificationRemark, want)
+		}
 		if want := remarksByRequirement[item.RequirementID]; item.NegotiationRemark != want {
 			t.Errorf("requirement %d remark = %q, expected %q", item.RequirementID, item.NegotiationRemark, want)
 		}
@@ -216,6 +226,9 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 		t.Fatalf("cancelled draft items = %+v, error = %v", items, err)
 	}
 	for _, item := range items {
+		if want := fmt.Sprintf("包装要求 %d", item.RequirementID); item.SpecificationRemark != want {
+			t.Fatalf("specification remark %q, want %q", item.SpecificationRemark, want)
+		}
 		if want := remarksByRequirement[item.RequirementID]; item.NegotiationRemark != want {
 			t.Errorf("cancelled draft requirement %d remark = %q, expected %q", item.RequirementID, item.NegotiationRemark, want)
 		}
@@ -226,6 +239,7 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 	}
 
 	otherOrderID := result.DraftGroups[1].OrderID
+	input.SupplierID = 7
 	input.Lines = []OrderLine{
 		{RequirementID: otherLine.RequirementID, Qty: "12", UnitPrice: "3.5"},
 		{RequirementID: result.DraftGroups[1].Lines[1].RequirementID, Qty: "20", UnitPrice: "3.5"},
@@ -240,6 +254,15 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 	}
 	if state, err := svc.ApplyApprovalDecision(ctx, tenant, otherOrderID, instance, "APPROVED", "", noopClaim); err != nil || state != "ORDERED" {
 		t.Fatalf("approval status=%q err=%v", state, err)
+	}
+	orderedItems, err := svc.OrderItems(ctx, tenant, otherOrderID)
+	if err != nil || len(orderedItems) != 2 {
+		t.Fatalf("ordered items %+v, err %v", orderedItems, err)
+	}
+	for _, item := range orderedItems {
+		if item.OverallQuoteRemark != other.Name+" 工厂共同条款" || item.SpecificationRemark != fmt.Sprintf("包装要求 %d", item.RequirementID) || item.NegotiationRemark != remarksByRequirement[item.RequirementID] {
+			t.Fatalf("ordered specification notes %+v", item)
+		}
 	}
 	checkExecutionLine := func(requirementID int64, wantStatus string, available decimal.Decimal) {
 		t.Helper()

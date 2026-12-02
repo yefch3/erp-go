@@ -1195,6 +1195,8 @@ message PurchaseOrderItem {
   string contract_owner = 16;
   string contract_item_remark = 17;
   string negotiation_remark = 18;
+  string specification_remark = 19;
+  string overall_quote_remark = 20;
 }
 
 message PurchaseReceipt {
@@ -3040,6 +3042,7 @@ message ExecutionSupplierQuote {
   string calculated_at = 24;
   int64 calculated_by_id = 25;
   string calculated_by_name = 26;
+  string specification_remark = 27;
 }
 message ListExecutionSupplierQuotesRequest { int64 requirement_id = 1; }
 message ListExecutionSupplierQuotesResponse { repeated ExecutionSupplierQuote quotes = 1; }
@@ -3057,6 +3060,7 @@ message SaveExecutionSupplierQuoteRequest {
   string incoterm = 11;
   string calculated_unit_price = 12;
   string calculation_input = 13;
+  string specification_remark = 14;
 }
 message SaveExecutionSupplierQuoteResponse { ExecutionSupplierQuote quote = 1; }
 message SelectExecutionSupplierQuoteRequest { int64 requirement_id = 1; int64 id = 2; }
@@ -3371,6 +3375,7 @@ message ExecutionAssignment {
   int64 changed_by = 22;
   repeated ExecutionAssignmentFile files = 23;
   string specification = 24;
+  string specification_remark = 25;
 }
 message ExecutionAssignmentFile {
   int64 id = 1;

@@ -94,7 +94,7 @@ func (h *Handler) ListRequirements(ctx context.Context, req *prv1.ListRequiremen
 }
 
 func executionQuoteProto(q app.ExecutionSupplierQuote) *prv1.ExecutionSupplierQuote {
-	return &prv1.ExecutionSupplierQuote{Id: q.ID, RequirementId: q.RequirementID, SupplierId: q.SupplierID, SupplierCode: q.SupplierCode, SupplierName: q.SupplierName, Currency: q.Currency, UnitPrice: q.UnitPrice, ExpectedDate: q.ExpectedDate, PaymentTerms: q.PaymentTerms, ValidUntil: q.ValidUntil, Remark: q.Remark, CreatedById: q.CreatedByID, CreatedByName: q.CreatedByName, CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Selected: q.Selected, SelectedById: q.SelectedByID, SelectedByName: q.SelectedByName, SelectedAt: q.SelectedAt, QuoteCategory: q.QuoteCategory, Incoterm: q.Incoterm, CalculatedUnitPrice: q.CalculatedUnitPrice, CalculationInput: q.CalculationInput, CalculatedAt: q.CalculatedAt, CalculatedById: q.CalculatedByID, CalculatedByName: q.CalculatedByName}
+	return &prv1.ExecutionSupplierQuote{SpecificationRemark: q.SpecificationRemark, Id: q.ID, RequirementId: q.RequirementID, SupplierId: q.SupplierID, SupplierCode: q.SupplierCode, SupplierName: q.SupplierName, Currency: q.Currency, UnitPrice: q.UnitPrice, ExpectedDate: q.ExpectedDate, PaymentTerms: q.PaymentTerms, ValidUntil: q.ValidUntil, Remark: q.Remark, CreatedById: q.CreatedByID, CreatedByName: q.CreatedByName, CreatedAt: q.CreatedAt, UpdatedAt: q.UpdatedAt, Selected: q.Selected, SelectedById: q.SelectedByID, SelectedByName: q.SelectedByName, SelectedAt: q.SelectedAt, QuoteCategory: q.QuoteCategory, Incoterm: q.Incoterm, CalculatedUnitPrice: q.CalculatedUnitPrice, CalculationInput: q.CalculationInput, CalculatedAt: q.CalculatedAt, CalculatedById: q.CalculatedByID, CalculatedByName: q.CalculatedByName}
 }
 
 func (h *Handler) ListExecutionSupplierQuotes(ctx context.Context, req *prv1.ListExecutionSupplierQuotesRequest) (*prv1.ListExecutionSupplierQuotesResponse, error) {
@@ -123,7 +123,7 @@ func (h *Handler) SaveExecutionSupplierQuote(ctx context.Context, req *prv1.Save
 			return nil, err
 		}
 	}
-	q, err := h.svc.SaveExecutionSupplierQuote(ctx, grpcx.TenantID(ctx), app.SaveExecutionSupplierQuoteInput{ID: req.GetId(), RequirementID: req.GetRequirementId(), SupplierID: req.GetSupplierId(), Currency: req.GetCurrency(), UnitPrice: req.GetUnitPrice(), ExpectedDate: req.GetExpectedDate(), PaymentTerms: req.GetPaymentTerms(), ValidUntil: req.GetValidUntil(), Remark: req.GetRemark(), QuoteCategory: req.GetQuoteCategory(), Incoterm: req.GetIncoterm(), CalculatedUnitPrice: req.GetCalculatedUnitPrice(), CalculationInput: req.GetCalculationInput()}, app.Operator{ID: op.EmployeeID, Name: op.Name})
+	q, err := h.svc.SaveExecutionSupplierQuote(ctx, grpcx.TenantID(ctx), app.SaveExecutionSupplierQuoteInput{SpecificationRemark: req.GetSpecificationRemark(), ID: req.GetId(), RequirementID: req.GetRequirementId(), SupplierID: req.GetSupplierId(), Currency: req.GetCurrency(), UnitPrice: req.GetUnitPrice(), ExpectedDate: req.GetExpectedDate(), PaymentTerms: req.GetPaymentTerms(), ValidUntil: req.GetValidUntil(), Remark: req.GetRemark(), QuoteCategory: req.GetQuoteCategory(), Incoterm: req.GetIncoterm(), CalculatedUnitPrice: req.GetCalculatedUnitPrice(), CalculationInput: req.GetCalculationInput()}, app.Operator{ID: op.EmployeeID, Name: op.Name})
 	if err != nil {
 		return nil, err
 	}
