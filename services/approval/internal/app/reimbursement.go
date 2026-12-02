@@ -11,7 +11,6 @@ import (
 const reimbursementBizType = "TRAVEL_REIMBURSEMENT"
 
 type reimbursementDirectoryResolver interface {
-	DirectReimbursementDepartment(context.Context, int64) (bool, error)
 	ReimbursementApprovers(context.Context) ([]int64, error)
 }
 
@@ -55,30 +54,18 @@ func (s *Service) reimbursementRoute(ctx context.Context, in SubmitInput) (bool,
 	if summary == nil {
 		summary = make(map[string]json.RawMessage)
 	}
-	delete(summary, "direct_finance_approval")
-	var direct bool
-	var members []int64
-	if dir, ok := s.dir.(reimbursementDirectoryResolver); ok {
-		var err error
-		direct, err = dir.DirectReimbursementDepartment(ctx, in.SubmitterID)
-		if err != nil {
-			return false, "", nil, err
-		}
-		if direct {
-			members, err = s.reimbursementApprovers(ctx)
-			if err != nil {
-				return false, "", nil, err
-			}
-			members, err = s.reimbursementCandidates(ctx, members, in.SubmitterID)
-			if err != nil {
-				return false, "", nil, err
-			}
-			if len(members) == 0 {
-				return false, "", nil, apierr.Invalid("AP_REIMBURSEMENT_APPROVER_MISSING", "没有可用的报销审批人，请联系超级管理员检查「财务 → 报销审批」权限")
-			}
-			summary["direct_finance_approval"] = json.RawMessage("true")
-		}
+	members, err := s.reimbursementApprovers(ctx)
+	if err != nil {
+		return false, "", nil, err
 	}
+	members, err = s.reimbursementCandidates(ctx, members, in.SubmitterID)
+	if err != nil {
+		return false, "", nil, err
+	}
+	if len(members) == 0 {
+		return false, "", nil, apierr.Invalid("AP_REIMBURSEMENT_APPROVER_MISSING", "没有可用的报销审批人，请联系超级管理员检查「财务 → 报销审批」权限")
+	}
+	summary["direct_finance_approval"] = json.RawMessage("true")
 	payload, err := json.Marshal(summary)
-	return direct, string(payload), members, err
+	return true, string(payload), members, err
 }
