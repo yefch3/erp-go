@@ -615,23 +615,22 @@
       <div v-if="contractOrder?.signedContractName" class="contract-state">当前文件：<a v-if="contractOrder.signedContractUrl" :href="contractOrder.signedContractUrl" target="_blank">{{contractOrder.signedContractName}}</a><span v-else>{{contractOrder.signedContractName}}</span></div>
       <template #footer><el-button @click="contractOpen=false">取消</el-button><el-button type="primary" :loading="saving" @click="saveContract">保存签署合同</el-button></template>
     </el-dialog>
-    <el-dialog v-model="qualityOpen" :title="t('quality.applyTitle')" width="920px">
-      <el-alert type="info" :closable="false" show-icon class="alert">{{t('quality.applyHint')}}</el-alert>
-      <el-form label-position="top">
+    <el-dialog v-model="qualityOpen" :title="t('quality.applyTitle')" width="min(800px, 94vw)" class="quality-application">
+      <el-form label-position="left" size="small" label-suffix="：" class="inspection-form">
         <div class="quality-apply-head">
           <el-form-item :label="t('quality.expectedDate')"><el-date-picker v-model="qualityForm.expectedDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
           <el-form-item :label="t('quality.location')"><el-input v-model="qualityForm.location" /></el-form-item>
           <el-form-item :label="t('quality.contactName')"><el-input v-model="qualityForm.contactName" /></el-form-item>
           <el-form-item :label="t('quality.contactPhone')"><el-input v-model="qualityForm.contactPhone" /></el-form-item>
         </div>
-        <el-table :data="qualityItems" border>
+        <p class="inspection-scope" :title="t('quality.applyHint')">{{ t('purchaseFulfillment.inspectionScope') }}</p>
+        <el-table :data="qualityItems" size="small">
           <el-table-column prop="productName" :label="t('quality.product')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
-          <el-table-column :label="t('quality.orderedQty')" width="160"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column label="本次送检" width="190"><template #default="{row}"><el-tag type="success" effect="plain">整单 {{trim(row.qty)}} {{row.uomCode}}</el-tag></template></el-table-column>
+          <el-table-column :label="t('quality.applyQty')" width="135" align="right"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
         </el-table>
-        <el-form-item :label="t('quality.remark')" style="margin-top:14px"><el-input v-model="qualityForm.remark" type="textarea" :rows="3" /></el-form-item>
+        <el-form-item :label="t('quality.remark')" class="inspection-remark"><el-input v-model="qualityForm.remark" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="qualityOpen=false">{{common('cancel')}}</el-button><el-button type="primary" :loading="saving" @click="submitQualityApplication">{{t('quality.submitApplication')}}</el-button></template>
+      <template #footer><el-button size="small" @click="qualityOpen=false">{{common('cancel')}}</el-button><el-button size="small" type="primary" :loading="saving" @click="submitQualityApplication">{{t('quality.submitApplication')}}</el-button></template>
     </el-dialog>
   </div>
 </template>
@@ -2270,4 +2269,10 @@ onMounted(async () => {
 .feedback-footer .el-button { margin:0; }
 .confirmation-history{margin-top:10px}.confirmation-history :deep(.el-collapse-item__header){height:34px;font-size:12px}.confirmation-section :deep(.el-table__cell){padding:6px 0}.confirmation-section :deep(.cell){line-height:22px}:global(.fulfillment-dialog .el-dialog__body){padding-top:4px}
 @media(max-width:750px){.confirmation-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.inspection-form :deep(.el-form-item) { margin-bottom:8px; min-width:0; }
+.inspection-form :deep(.el-form-item__label) { padding-right:4px; }
+.inspection-form :deep(.el-form-item__content) { min-width:0; }
+.inspection-scope { margin:4px 0; font-size:13px; color:var(--el-text-color-regular); }
+.inspection-remark { margin-top:10px; }
+@media (max-width:600px) { .quality-apply-head { grid-template-columns:1fr; } }
 </style>
