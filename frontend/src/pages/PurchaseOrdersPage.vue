@@ -404,7 +404,7 @@
       </Teleport>
       <FilePreviewDialog v-model="draftFilePreviewOpen" :source="draftFilePreviewSource" :title="draftFilePreviewTitle" :content-type="draftFilePreviewType" />
 
-      <PurchaseQualityPanel v-if="detailOpen && detail && !editableDraftDetail" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
+      <PurchaseQualityPanel compact v-if="detailOpen && detail && !editableDraftDetail" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
 
       <template v-if="!editableDraftDetail && detailReceipts.length">
         <div class="side-title">{{ t('orders.receipts') }}</div>
