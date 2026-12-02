@@ -1,16 +1,16 @@
 <template>
-  <div>
+  <div class="business-workspace business-list">
     <BasicDataEmployeeNav />
     <div class="page-head">
       <h2>{{ t('departments.title') }}</h2>
       <el-button v-if="canWrite" type="primary" @click="openCreate">{{ t('departments.create') }}</el-button>
     </div>
 
-    <el-card shadow="never">
-      <div class="filters">
+    <el-card class="business-list-panel" shadow="never">
+      <div class="business-list-toolbar filters">
         <el-input v-model="keyword" clearable :placeholder="t('departments.search')" style="width: 280px" />
       </div>
-      <el-table ref="departmentTable" v-loading="loading" :data="tree" row-key="id" :default-expand-all="Boolean(keyword)">
+      <el-table class="business-list-table" ref="departmentTable" v-loading="loading" :data="tree" row-key="id" :default-expand-all="Boolean(keyword)">
         <el-table-column prop="name" :label="t('departments.name')" min-width="220" />
         <el-table-column prop="code" :label="t('departments.code')" width="140" />
         <el-table-column :label="t('departments.leader')" width="160">

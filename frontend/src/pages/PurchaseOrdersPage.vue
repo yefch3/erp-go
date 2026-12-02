@@ -1,11 +1,11 @@
 <template>
-  <div class="purchase-orders-page">
+  <div class="business-workspace business-list purchase-orders-page">
     <WorkflowPageHeader :title="t('orders.title')" :description="t('orders.subtitle')"><template #actions><el-button v-if="canWrite" type="primary" @click="historyId='';historyOpen=true">补录历史采购单</el-button></template></WorkflowPageHeader>
 
     <HistoricalPurchaseOrderDialog v-model="historyOpen" :order-id="historyId" @saved="(s:string)=>{status=s;reload()}" />
     <HistoricalShippingContextDialog v-model="tradeContextOpen" :order="tradeContextOrder" @saved="reload" />
     <OrderBuyerDialog v-model="buyerOpen" :order="buyerOrder" @saved="reload" />
-    <el-card shadow="never">
+    <el-card class="business-list-panel" shadow="never">
       <el-radio-group v-model="status" class="tabs" @change="reload">
         <el-radio-button value="DRAFT">{{ t('orders.statuses.DRAFT') }}</el-radio-button>
         <el-radio-button value="PENDING_APPROVAL">{{ t('orders.statuses.PENDING_APPROVAL') }}</el-radio-button>
@@ -16,7 +16,7 @@
         <el-radio-button value="HISTORY">{{ t('orders.statuses.HISTORY') }}</el-radio-button>
       </el-radio-group>
 
-      <div class="filters">
+      <div class="business-list-toolbar filters">
         <el-input
           v-model="keyword"
           :placeholder="t('orders.searchPlaceholder')"
@@ -29,7 +29,7 @@
         <el-button v-if="orderColumns.customized.value" link @click="orderColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
 
-      <el-table :data="rows" v-loading="loading" class="orders-table">
+      <el-table :data="rows" v-loading="loading" class="business-list-table orders-table">
         <el-table-column v-for="column in orderColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="orderColumns.canMoveLeft(column.key)" :can-move-right="orderColumns.canMoveRight(column.key)" @move-left="orderColumns.moveBy(column.key,-1)" @move-right="orderColumns.moveBy(column.key,1)" /></template>
           <template #default="{ row }">

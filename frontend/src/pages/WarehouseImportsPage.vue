@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace page">
     <header class="hero">
       <div>
         <p class="eyebrow">{{ t('warehouse.imports.eyebrow') }}</p>

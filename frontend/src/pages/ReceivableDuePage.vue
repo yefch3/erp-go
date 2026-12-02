@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page">
     <WorkflowPageHeader :title="t('receivableDue.title')" :description="t('receivableDue.subtitle')">
       <template #actions><el-button v-if="canWrite" type="primary" @click="openManual">{{ t('receivableDue.addManual') }}</el-button></template>
     </WorkflowPageHeader>
@@ -61,8 +61,8 @@
       </div>
     </section>
 
-    <section class="panel">
-      <div class="filters">
+    <section class="business-list-panel panel">
+      <div class="business-list-toolbar filters">
         <!-- 主页签：客户对账下面的两个子页。状态放在地址的 query 里，
              这样前进/后退和分享链接都对，而菜单高亮看的是 route.path、
              不受 query 影响，仍然稳稳停在「客户对账」上。 -->
@@ -87,7 +87,7 @@
         <el-button type="primary" @click="reload">{{ t('common.query') }}</el-button>
       </div>
 
-      <el-table v-loading="loading" :data="rows" :row-class-name="rowClass" @expand-change="onExpand">
+      <el-table class="business-list-table" v-loading="loading" :data="rows" :row-class-name="rowClass" @expand-change="onExpand">
         <!-- 展开看这张合同收过哪几笔。明细按需加载：每行都预先拉一次，
              一页就是 50 次往返。 -->
         <el-table-column type="expand">

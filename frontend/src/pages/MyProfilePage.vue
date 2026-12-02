@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading" class="profile">
+  <div v-loading="loading" class="business-workspace profile">
     <BasicDataEmployeeNav />
 
     <!-- ── 顶部横幅：照片、姓名、岗位，以及几条一眼就想看到的事实。

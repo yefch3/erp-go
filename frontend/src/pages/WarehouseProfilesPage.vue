@@ -1,12 +1,12 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page">
     <header class="hero">
       <div><p class="eyebrow">WAREHOUSE DIRECTORY</p><h1>仓库档案</h1><p>维护公司自有仓、港口仓库和第三方仓库，以及联系人与库存核算方式。</p></div>
       <div><el-button @click="router.push('/warehouses')">返回工作台</el-button><el-button type="primary" @click="openCreate">新建仓库</el-button></div>
     </header>
-    <el-card shadow="never" v-loading="loading">
-      <div class="filters"><el-input v-model="keyword" clearable placeholder="搜索编码、名称或城市"/><el-select v-model="profileFilter"><el-option label="全部类型" value=""/><el-option v-for="item in profileOptions" :key="item.value" :label="item.label" :value="item.value"/></el-select></div>
-      <el-table :data="filteredWarehouses">
+    <el-card class="business-list-panel" shadow="never" v-loading="loading">
+      <div class="business-list-toolbar filters"><el-input v-model="keyword" clearable placeholder="搜索编码、名称或城市"/><el-select v-model="profileFilter"><el-option label="全部类型" value=""/><el-option v-for="item in profileOptions" :key="item.value" :label="item.label" :value="item.value"/></el-select></div>
+      <el-table class="business-list-table" :data="filteredWarehouses">
         <el-table-column label="仓库"><template #default="{row}"><strong>{{ row.name }}</strong><small>{{ row.code }}</small></template></el-table-column>
         <el-table-column label="类型"><template #default="{row}">{{ profileText(row.profileType) }}</template></el-table-column>
         <el-table-column label="地点"><template #default="{row}">{{ [row.city,row.countryCode].filter(Boolean).join(' · ') || '—' }}</template></el-table-column>

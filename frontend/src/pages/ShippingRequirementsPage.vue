@@ -1,5 +1,5 @@
 <template>
-  <div class="shipping-requirements-page">
+  <div class="business-workspace business-list shipping-requirements-page">
     <WorkflowPageHeader :title="mode === 'orders' ? t('shipping.ordersTitle') : t('shipping.executionInquiryTitle')" :description="mode === 'orders' ? t('shipping.ordersSubtitle') : t('shipping.d4Subtitle')"><template v-if="mode === 'orders' && auth.can('shipping:schedule:write')" #actions><el-button type="primary" @click="manualOrderId='';manualOpen=true">补录历史物流订单</el-button></template></WorkflowPageHeader>
     <el-alert v-if="entryError" :title="entryError" type="error" :closable="false" class="entry-error"/>
     <ManualShippingOrderDialog v-model="manualOpen" :order-id="manualOrderId" :forwarders="forwarders" :carriers="carriers" @saved="manualSaved" />
@@ -13,15 +13,15 @@
       <div><strong>{{ waitingCount }}</strong><span>{{ t('shipping.d4WaitingApproval') }}</span></div>
       <div><strong>{{ paymentCount }}</strong><span>{{ t('shipping.d4PaymentRequested') }}</span></div>
     </section>
-    <el-card shadow="never" class="workbench">
+    <el-card shadow="never" class="business-list-panel workbench">
       <el-radio-group v-if="mode === 'orders'" v-model="status" class="order-tabs" @change="load"><el-radio-button value="DRAFT">{{ t('shipping.orderTabs.draft') }}</el-radio-button><el-radio-button value="PENDING_APPROVAL">{{ t('shipping.orderTabs.approval') }}</el-radio-button><el-radio-button value="CONTRACT_AND_DELEGATED">{{ t('shipping.orderTabs.contractAndDelegated') }}</el-radio-button></el-radio-group>
-      <div class="filters">
+      <div class="business-list-toolbar filters">
         <el-input v-model="keyword" :placeholder="t('shipping.executionInquirySearch')" clearable @keyup.enter="page = 1" />
         <el-select v-model="status" :placeholder="t('common.status')" clearable @change="load"><el-option v-for="item in statuses" :key="item" :label="statusLabel(item)" :value="item" /></el-select>
         <el-button @click="load">{{ t('common.refresh') }}</el-button>
         <el-button v-if="handoffColumns.customized.value" link @click="handoffColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
-      <el-table :data="pagedRows" v-loading="loading" @row-click="openRowDetail">
+      <el-table class="business-list-table" :data="pagedRows" v-loading="loading" @row-click="openRowDetail">
         <el-table-column v-for="column in handoffColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="handoffColumns.canMoveLeft(column.key)" :can-move-right="handoffColumns.canMoveRight(column.key)" @move-left="handoffColumns.moveBy(column.key,-1)" @move-right="handoffColumns.moveBy(column.key,1)" /></template>
           <template #default="{ row }">

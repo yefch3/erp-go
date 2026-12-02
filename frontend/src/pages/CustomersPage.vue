@@ -1,8 +1,8 @@
 <template>
-  <div>
+  <div class="business-workspace business-list">
     <div class="customer-workspace">
-      <el-card class="customer-list" shadow="never">
-      <div class="customer-list-heading">
+      <el-card class="business-list-panel customer-list" shadow="never">
+      <div class="business-list-toolbar customer-list-heading">
         <div class="customer-heading-text">
           <h2>{{ t('customers.listTitle') }}</h2>
           <span v-if="!loading" class="muted">{{ t('customers.resultCount', { count: total }) }}</span>
@@ -60,7 +60,7 @@
         <el-button link @click="clearSelection">取消选择</el-button>
       </div>
 
-      <el-table ref="customerTable" class="customer-table" :data="customers" v-loading="loading" @selection-change="selectedCustomers=$event" @row-click="handleCustomerRowClick">
+      <el-table ref="customerTable" class="business-list-table customer-table" :data="customers" v-loading="loading" @selection-change="selectedCustomers=$event" @row-click="handleCustomerRowClick">
         <el-table-column v-if="canManageOwners" type="selection" width="48" class-name="customer-selection-column" label-class-name="customer-selection-column" />
         <el-table-column v-for="column in columnOrder.columns.value" :key="column.key" :min-width="column.minWidth">
 <template #header><ReorderableTableHeader :class="{ 'customer-name-heading': column.key === 'name' }" :label="column.label" hint="调整列顺序" move-left-label="左移" move-right-label="右移" :can-move-left="!!layoutTenant && columnOrder.canMoveLeft(column.key)" :can-move-right="!!layoutTenant && columnOrder.canMoveRight(column.key)" @move-left="columnOrder.moveBy(column.key, -1)" @move-right="columnOrder.moveBy(column.key, 1)" /></template>

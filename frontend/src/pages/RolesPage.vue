@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="business-workspace">
     <BasicDataEmployeeNav />
     <div class="page-head">
       <h2>{{ t('roles.title') }}</h2>

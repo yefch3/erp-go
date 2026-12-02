@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="business-workspace">
     <BasicDataEmployeeNav />
 
     <div class="page-head">

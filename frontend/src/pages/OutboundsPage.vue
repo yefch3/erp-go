@@ -1,12 +1,12 @@
 <template>
-  <div>
+  <div class="business-workspace business-list">
     <div class="page-head">
       <h2>{{ t('outbounds.title') }}</h2>
       <span class="head-note">{{ t('outbounds.subtitle') }}</span>
     </div>
     <p class="head-note">{{ t('quality.deliveryRequired') }}</p>
 
-    <el-card shadow="never">
+    <el-card class="business-list-panel" shadow="never">
       <el-radio-group v-model="tab" class="tabs" @change="reload">
         <el-radio-button value="pending">{{ t('outbounds.tabPending') }}</el-radio-button>
         <el-radio-button value="orders">{{ t('outbounds.tabOrders') }}</el-radio-button>
@@ -15,7 +15,7 @@
       <!-- Contracts with goods still owed. This is where a shortage is stated
            before anybody tries to ship and gets refused. -->
       <template v-if="tab === 'pending'">
-        <div class="filters">
+        <div class="business-list-toolbar filters">
           <el-input
             v-model="keyword"
             :placeholder="t('outbounds.searchContract')"
@@ -27,7 +27,7 @@
           <el-button @click="reload">{{ t('common.query') }}</el-button>
         </div>
 
-        <el-table :data="shippable" v-loading="loading">
+        <el-table class="business-list-table" :data="shippable" v-loading="loading">
           <el-table-column :label="t('outbounds.contract')" min-width="190">
             <template #default="{ row }">
               <div class="prod">{{ row.contractNo }}</div>
@@ -77,7 +77,7 @@
       </template>
 
       <template v-else>
-        <div class="filters">
+        <div class="business-list-toolbar filters">
           <el-select v-model="status" style="width: 150px" @change="reload">
             <el-option value="" :label="t('outbounds.allStatuses')" />
             <el-option value="DRAFT" :label="t('outbounds.statuses.DRAFT')" />
@@ -95,7 +95,7 @@
           <el-button @click="reload">{{ t('common.query') }}</el-button>
         </div>
 
-        <el-table :data="outbounds" v-loading="loading">
+        <el-table class="business-list-table" :data="outbounds" v-loading="loading">
           <el-table-column :label="t('outbounds.outboundNo')" width="160">
             <template #default="{ row }">
               <div class="prod">{{ row.outboundNo }}</div>
