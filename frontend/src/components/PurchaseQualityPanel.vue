@@ -1,9 +1,9 @@
 <template>
-  <section class="purchase-quality" v-loading="loading">
-    <div class="panel-head"><h3>{{t('purchaseFulfillment.qualityResults')}}</h3><div><el-button v-if="showRefresh" :loading="loading" link @click="load">刷新</el-button><el-button v-if="tasks.length" type="primary" plain @click="detailOpen=true">{{t('quality.viewProgress')}}</el-button><el-button v-else-if="canRequest&&!loading&&!failed" type="primary" plain @click="emit('request')">申请质检</el-button></div></div>
+  <section class="purchase-quality" :class="{ compact }" v-loading="loading">
+    <div class="panel-head"><h3>{{t('purchaseFulfillment.qualityResults')}}</h3><el-tooltip v-if="compact && !failed" content="交货以整单最终质检结论为准。"><span class="inline-state" tabindex="0">{{status}}</span></el-tooltip><div class="panel-actions"><el-button v-if="showRefresh" :loading="loading" link @click="load">刷新</el-button><el-button v-if="tasks.length" :size="compact ? 'small' : undefined" type="primary" plain @click="detailOpen=true">{{t('quality.viewProgress')}}</el-button><el-button v-else-if="canRequest&&!loading&&!failed" :size="compact ? 'small' : undefined" type="primary" plain @click="emit('request')">申请质检</el-button></div></div>
     <el-alert v-if="failed" type="error" :closable="false" title="质检结果加载失败，请刷新重试"/>
     <template v-else>
-      <div class="quality-state"><el-tag :type="passed?'success':'warning'">{{status}}</el-tag><el-tooltip content="报告上传不等于合格，交货以整单最终质检结论为准。"><span class="quality-explanation" tabindex="0" aria-label="交货须整单质检合格">ⓘ 交货条件</span></el-tooltip></div>
+      <div v-if="!compact" class="quality-state"><el-tag :type="passed?'success':'warning'">{{status}}</el-tag><el-tooltip content="报告上传不等于合格，交货以整单最终质检结论为准。"><span class="quality-explanation" tabindex="0" aria-label="交货须整单质检合格">ⓘ 交货条件</span></el-tooltip></div>
       <el-table v-if="lines.length" :data="lines" size="small" class="quality-summary-table">
         <el-table-column prop="productName" label="产品" min-width="230" show-overflow-tooltip/>
         <el-table-column label="送检数量" width="125" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
@@ -11,12 +11,12 @@
         <el-table-column label="尚未合格" width="125" align="right"><template #default="{row}">{{trim(Math.max(0,Number(row.requestedQty)-Number(row.qualifiedQty)))}} {{row.uomCode}}</template></el-table-column>
         <el-table-column label="待检 / 复检" width="135" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
       </el-table>
-      <p v-if="!tasks.length" class="muted">{{requestHint||'尚未申请整单质检。'}}</p>
+      <p v-if="!tasks.length && (!compact || requestHint)" class="muted">{{requestHint||'尚未申请整单质检。'}}</p>
     </template>
     <el-dialog v-model="detailOpen" title="质检结果与报告" width="min(1060px,94vw)" top="5vh" class="purchase-quality-dialog" append-to-body>
-      <el-alert title="采购可查看报告和记录供应商处理情况；检验结论和复检结果由质检部门确认。" type="info" :closable="false"/>
+      <p class="report-note">检验与复检结论由质检部门确认。</p>
       <section v-for="task in tasks" :key="task.id" class="task-section">
-        <div class="panel-head"><h3>{{task.taskNo}}</h3><el-tag :type="hasPassedDeliveryInspection([task])?'success':'warning'">{{taskStatus(task)}}</el-tag></div>
+        <div class="report-heading"><h3>{{task.taskNo}}</h3><el-tag size="small" :type="hasPassedDeliveryInspection([task])?'success':'warning'">{{taskStatus(task)}}</el-tag></div>
         <el-table :data="task.lines" size="small">
           <el-table-column prop="productName" label="产品" min-width="220"/>
           <el-table-column label="送检" width="105" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
@@ -25,14 +25,13 @@
           <el-table-column label="结论" width="95"><template #default="{row}">{{resultLabel(row.finalResult)}}</template></el-table-column>
           <el-table-column prop="issueDescription" label="问题说明" min-width="180"/>
         </el-table>
-        <h4>历次检验</h4>
-        <el-empty v-if="!task.rounds.length" description="尚无检验记录" :image-size="45"/>
+        <h4 class="report-section-title">历次检验 <span v-if="!task.rounds.length">尚无检验记录</span></h4>
         <article v-for="round in task.rounds" :key="round.id" class="round-record">
           <b>第 {{round.roundNo}} 次检验 · {{round.inspectorName}} · {{formatTime(round.inspectedAt)}}</b><p v-if="round.remark">{{round.remark}}</p>
           <div v-for="line in round.lines" :key="line.taskLineId" class="round-line">{{task.lines.find(item=>item.id===line.taskLineId)?.productName}}：{{resultLabel(line.result)}}，本次合格 {{trim(line.qualifiedQty)}}，不合格 {{trim(line.unqualifiedQty)}}<span v-if="line.issueDescription"> · {{line.issueDescription}}</span><span v-if="line.handlingSuggestion"> · 建议：{{line.handlingSuggestion}}</span></div>
         </article>
-        <h4>质检报告与附件</h4>
-        <el-table :data="task.files" size="small" empty-text="暂无报告或附件">
+        <h4 class="report-section-title">质检报告与附件 <span v-if="!task.files.length">暂无报告或附件</span></h4>
+        <el-table v-if="task.files.length" :data="task.files" size="small">
           <el-table-column prop="fileName" label="文件名" min-width="250"/>
           <el-table-column label="对应检验" width="130"><template #default="{row}">{{Number(row.roundId)?`第 ${task.rounds.find(r=>r.id===row.roundId)?.roundNo||'—'} 次检验`:'整单资料'}}</template></el-table-column>
           <el-table-column prop="uploadedByName" label="上传人" width="150"/>
@@ -58,7 +57,7 @@ import {RELAY_DOWNLOAD_TIMEOUT_MS,relayFailureReason} from '../lib/storageRelay'
 import {qualityAttachmentPath} from '../lib/qualityFiles'
 import {useAuthStore} from '../stores/auth'
 import FilePreviewDialog from './FilePreviewDialog.vue'
-const props=withDefaults(defineProps<{orderId:string;allowHandling?:boolean;canRequest?:boolean;requestHint?:string;autoRefresh?:boolean;showRefresh?:boolean}>(),{allowHandling:true,canRequest:false,autoRefresh:true,showRefresh:true})
+const props=withDefaults(defineProps<{orderId:string;allowHandling?:boolean;canRequest?:boolean;requestHint?:string;autoRefresh?:boolean;compact?:boolean;showRefresh?:boolean}>(),{allowHandling:true,canRequest:false,autoRefresh:true,showRefresh:true})
 const emit=defineEmits<{(event:'request'):void;(event:'release-change',allowed:boolean):void;(event:'state-change',state:{passed:boolean;status:string;failed:boolean;loading:boolean}):void}>(),{t}=useI18n(),auth=useAuthStore()
 type Line=DeliveryQualityTask['lines'][number]&{id:string;productName:string;uomCode:string;unresolvedQty:string;issueDescription:string}
 type Round={id:string;roundNo:number;inspectedAt:string;inspectorName:string;remark:string;lines:{taskLineId:string;result:string;qualifiedQty:string;unqualifiedQty:string;issueDescription:string;handlingSuggestion:string}[]}
@@ -97,7 +96,18 @@ const timer=setInterval(()=>{if(props.autoRefresh&&!loading.value)void load()},1
 onUnmounted(()=>{alive=false;generation++;clearInterval(timer)})
 </script>
 <style scoped>
-.purchase-quality{border:1px solid var(--el-border-color-light);border-radius:8px;padding:14px;margin:16px 0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-head h3{margin:0}.quality-state{display:flex;gap:12px;align-items:center;margin:14px 0;color:var(--el-text-color-secondary);font-size:13px}.quality-summary-line{display:flex;gap:20px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--el-border-color-lighter);font-size:13px}.quality-summary-line strong{flex:1;min-width:180px;font-weight:500}.muted{font-size:13px;color:var(--el-text-color-secondary)}.task-section{margin:16px 0 24px}.round-record{border-left:3px solid #d9edf7;padding:10px 14px;margin-bottom:10px;font-size:13px}.round-line{margin-top:7px}.handling{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.handling>.el-alert{width:100%}.handling>.el-select{width:150px}.handling>.el-input{flex:1;min-width:200px}:global(.purchase-quality-dialog .el-dialog__body){max-height:calc(100vh - 170px);overflow:auto}
+.purchase-quality{border:1px solid var(--el-border-color-light);border-radius:8px;padding:14px;margin:16px 0}.panel-head{display:flex;justify-content:space-between;align-items:center;gap:12px}.panel-head h3{margin:0}.quality-state{display:flex;gap:12px;align-items:center;margin:14px 0;color:var(--el-text-color-secondary);font-size:13px}.quality-summary-line{display:flex;gap:20px;flex-wrap:wrap;padding:10px 0;border-top:1px solid var(--el-border-color-lighter);font-size:13px}.quality-summary-line strong{flex:1;min-width:180px;font-weight:500}.muted{font-size:13px;color:var(--el-text-color-secondary)}.task-section{margin:8px 0 0}.round-record{border-left:3px solid #d9edf7;padding:10px 14px;margin-bottom:10px;font-size:13px}.round-line{margin-top:7px}.handling{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px}.handling>.el-alert{width:100%}.handling>.el-select{width:150px}.handling>.el-input{flex:1;min-width:200px}:global(.purchase-quality-dialog .el-dialog__body){max-height:calc(100vh - 170px);overflow:auto}
+.report-note { margin:0 0 8px; color:var(--el-text-color-secondary); font-size:13px; }
+.report-heading { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+.report-heading h3,.report-section-title { margin:0; font-size:14px; font-weight:600; }
+.report-section-title { display:flex; flex-wrap:wrap; align-items:baseline; gap:8px; padding:8px 0; border-bottom:1px solid var(--el-border-color-lighter); }
+.report-section-title span { color:var(--el-text-color-secondary); font-size:13px; font-weight:400; }
+.purchase-quality.compact { margin:0; padding:8px 0; border:0; border-bottom:1px solid var(--el-border-color-lighter); border-radius:0; }
+.compact > .panel-head { justify-content:flex-start; gap:8px; }
+.compact > .panel-head h3 { font-size:14px; }
+.compact .panel-actions { margin-inline-start:auto; }
+.inline-state { font-size:13px; color:var(--el-text-color-secondary); }
+.compact .muted { margin:4px 0 0; }
 </style>
 <style scoped>
 .purchase-quality{padding:14px;margin:14px 0}.panel-head h3{font-size:16px;color:var(--el-text-color-primary)}.quality-state{margin:10px 0}.quality-explanation{font-size:12px;cursor:help;color:var(--el-text-color-secondary)}.quality-summary-table :deep(.el-table__cell){padding:6px 0}.quality-summary-table :deep(.cell){line-height:22px}

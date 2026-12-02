@@ -404,7 +404,7 @@
       </Teleport>
       <FilePreviewDialog v-model="draftFilePreviewOpen" :source="draftFilePreviewSource" :title="draftFilePreviewTitle" :content-type="draftFilePreviewType" />
 
-      <PurchaseQualityPanel v-if="detailOpen && detail && !editableDraftDetail" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
+      <PurchaseQualityPanel compact v-if="detailOpen && detail && !editableDraftDetail" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
 
       <template v-if="!editableDraftDetail && detailReceipts.length">
         <div class="side-title">{{ t('orders.receipts') }}</div>
@@ -444,35 +444,37 @@
           <PurchaseFulfillmentProgress v-if="executionOpen && executing" :order-id="executing.id" :key="executing.id+':'+qualityRevision" :can-request="canRequestQuality(executing)" :request-hint="qualityRequestHint(executing)" @request="openQualityApplication(executing!)" @delivery-saved="refreshAfterDelivery">
           <template #supplier>
           <section class="confirmation-section">
-            <div class="execution-section-head">
+            <div class="feedback-heading">
               <h3>{{ t('purchaseFulfillment.feedback') }}</h3>
-              <el-button v-if="canEditConfirmation && latestConfirmation && !editingConfirmation" type="primary" plain @click="startConfirmationEdit">{{ t('purchaseFulfillment.editConfirmation') }}</el-button>
+              <span>{{ latestConfirmation ? confirmationStatusLabel(latestConfirmation.status) : t('orders.confirmTags.NONE') }}</span>
+              <el-button v-if="canEditConfirmation && latestConfirmation && !editingConfirmation" link type="primary" @click="startConfirmationEdit">{{ t('purchaseFulfillment.editConfirmation') }}</el-button>
             </div>
-            <div class="confirmation-facts">
-              <div><span>{{ t('purchaseFulfillment.requiredDate') }}</span><strong>{{ executing?.expectedDate || '—' }}</strong></div>
-              <div><span>{{ t('purchaseFulfillment.supplierDate') }}</span><strong :class="{ 'pending-date': !latestConfirmation?.confirmedExpectedDate }">{{ latestConfirmation?.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</strong></div>
-              <div><span>{{ t('common.status') }}</span><strong>{{ latestConfirmation ? confirmationStatusLabel(latestConfirmation.status) : t('orders.confirmTags.NONE') }}</strong></div>
-              <div v-if="latestConfirmation"><span>{{ t('orders.confirmedDate') }}</span><strong>{{ latestConfirmation.confirmedDate }}</strong></div>
-              <div v-if="latestConfirmation"><span>{{ t('orders.operator') }}</span><strong>{{ latestConfirmation.createdBy || '—' }}</strong></div>
+            <div class="feedback-dates">
+              <span>{{ t('purchaseFulfillment.requiredDate') }}：{{ executing?.expectedDate || '—' }}</span>
+              <div><span>{{ t('purchaseFulfillment.supplierDate') }}：</span>
+                <el-date-picker v-if="editingConfirmation" v-model="confirmationForm.expectedDate" size="small" :aria-label="t('purchaseFulfillment.supplierDate')" type="date" value-format="YYYY-MM-DD" clearable :placeholder="t('purchaseFulfillment.datePending')" />
+                <span v-else>{{ latestConfirmation?.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</span>
+              </div>
+              <div v-if="editingConfirmation || latestConfirmation"><span>{{ t('orders.confirmedDate') }}：</span>
+                <el-date-picker v-if="editingConfirmation" v-model="confirmationForm.confirmedDate" size="small" :aria-label="t('orders.confirmedDate')" type="date" value-format="YYYY-MM-DD" />
+                <span v-else>{{ latestConfirmation?.confirmedDate }}</span>
+              </div>
+              <span v-if="latestConfirmation">{{ t('orders.operator') }}：{{ latestConfirmation.createdBy || '—' }}</span>
             </div>
-            <el-alert v-if="!latestConfirmation" :title="t('purchaseFulfillment.unconfirmedHint')" type="info" :closable="false" class="alert" />
-            <el-form v-if="editingConfirmation" label-width="120px" inline>
-              <el-form-item :label="t('orders.confirmedDate')"><el-date-picker v-model="confirmationForm.confirmedDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
-              <el-form-item :label="t('purchaseFulfillment.supplierDate')"><el-date-picker v-model="confirmationForm.expectedDate" type="date" value-format="YYYY-MM-DD" clearable :placeholder="t('purchaseFulfillment.datePending')" /></el-form-item>
-            </el-form>
             <el-table :data="executionItems" size="small">
-              <el-table-column :label="t('inquiryWorkspace.list.productDetails')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
+              <el-table-column :label="t('purchaseFulfillment.productSpec')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
               <el-table-column :label="t('purchaseFulfillment.quantity')" width="115" align="right"><template #default="{row}">{{ trim(row.qty) }} {{ row.uomCode }}</template></el-table-column>
-              <el-table-column :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" size="small" /><span v-else>{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></template></el-table-column>
+              <el-table-column :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.qty, editingConfirmation ? confirmationQty[row.id] : confirmedLine(row)?.confirmedQty) }"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" :aria-label="t('orders.confirmedQty')" size="small" /><small v-if="editingConfirmation">{{ row.uomCode }}</small><span v-if="!editingConfirmation">{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></div></template></el-table-column>
               <el-table-column :label="`采购单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}">{{ confirmationMoney(row.unitPrice) }}</template></el-table-column>
-              <el-table-column :label="`确认单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" size="small" /><span v-else>{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></template></el-table-column>
+              <el-table-column :label="`确认单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.unitPrice, editingConfirmation ? confirmationPrice[row.id] : confirmedLine(row)?.confirmedUnitPrice) }"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" :aria-label="t('purchaseFulfillment.confirmedPrice')" size="small" /><span v-if="!editingConfirmation">{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></div></template></el-table-column>
             </el-table>
-            <template v-if="editingConfirmation">
-              <el-input v-model="confirmationForm.remark" type="textarea" :rows="2" :placeholder="t('orders.confirmRemark')" class="execution-note" />
-              <div class="confirmation-actions"><el-button type="primary" :loading="saving" @click="submitConfirmation">{{ t('orders.saveConfirmation') }}</el-button><el-button v-if="latestConfirmation" :disabled="saving" @click="editingConfirmation=false">{{ common('cancel') }}</el-button></div>
-            </template>
+            <div v-if="editingConfirmation" class="feedback-footer">
+              <el-input v-model="confirmationForm.remark" type="textarea" :autosize="{minRows:1, maxRows:4}" :aria-label="t('orders.confirmRemark')" :placeholder="t('orders.confirmRemark')" />
+              <el-button v-if="latestConfirmation" size="small" :disabled="saving" @click="editingConfirmation=false">{{ common('cancel') }}</el-button>
+              <el-button type="primary" size="small" :loading="saving" @click="submitConfirmation">{{ t('purchaseFulfillment.saveFeedback') }}</el-button>
+            </div>
             <p v-else-if="latestConfirmation?.remark" class="follow-up-text">{{ latestConfirmation.remark }}</p>
-            <el-collapse class="confirmation-history">
+            <el-collapse v-if="execution.confirmations.length" class="confirmation-history">
               <el-collapse-item :title="`${t('purchaseFulfillment.confirmationHistory')} (${execution.confirmations.length})`" name="confirmations">
                 <el-table :data="execution.confirmations" size="small">
                   <el-table-column prop="confirmedDate" :label="t('orders.confirmedDate')" width="120" />
@@ -486,9 +488,10 @@
           </section>
           </template>
           </PurchaseFulfillmentProgress>
-          <el-collapse class="legacy-history">
+          <el-collapse v-if="execution.milestones.length || execution.inspections.length || execution.exceptions.length" class="legacy-history">
             <el-collapse-item :title="t('purchaseFulfillment.historicalMaterials')" name="legacy">
           <el-alert :title="t('purchaseFulfillment.historyHint')" type="info" :closable="false" />
+          <template v-if="execution.milestones.length">
           <h3>{{t('purchaseFulfillment.productionHistory')}}</h3>
           <el-table :data="execution.milestones" size="small" class="history-table">
             <el-table-column :label="t('orders.productionNode')" width="150"><template #default="{row}">{{ productionNodeLabel(row.node) }}</template></el-table-column>
@@ -498,6 +501,8 @@
             <el-table-column prop="remark" :label="t('orders.remark')" min-width="160" />
             <el-table-column :label="t('orders.attachments')" min-width="160"><template #default="{row}"><a v-for="file in row.attachments" :key="file.fileUrl" :href="file.fileUrl" target="_blank">{{ file.fileName }}</a></template></el-table-column>
           </el-table>
+          </template>
+          <template v-if="execution.inspections.length">
           <h3>{{t('purchaseFulfillment.inspectionHistory')}}</h3>
           <el-table :data="execution.inspections" size="small" class="history-table">
             <el-table-column prop="receiptNo" :label="t('orders.receiptNo')" width="150" />
@@ -509,6 +514,8 @@
             <el-table-column :label="t('common.status')" width="90"><template #default="{row}">{{ t(`orders.inspectionStatuses.${row.status}`) }}</template></el-table-column>
             <el-table-column :label="t('orders.disposition')" min-width="140"><template #default="{row}"><template v-if="row.disposition">{{ t(`orders.dispositions.${row.disposition}`) }}<span v-if="row.dispositionNote" class="sub"> {{ row.dispositionNote }}</span></template><span v-else>—</span></template></el-table-column>
           </el-table>
+          </template>
+          <template v-if="execution.exceptions.length">
           <h3>{{ t('purchaseFulfillment.exceptionHistory') }}</h3>
           <el-table :data="execution.exceptions" size="small" class="history-table" :empty-text="t('purchaseFulfillment.noExceptionHistory')">
             <el-table-column :label="t('orders.exceptionType')" width="110"><template #default="{row}">{{ t(`orders.exceptionTypes.${row.exceptionType}`) }}</template></el-table-column>
@@ -525,6 +532,7 @@
             <el-table-column v-if="execution.exceptions.some(row => row.resolvedBy)" prop="resolvedBy" :label="t('purchaseFulfillment.resolvedBy')" width="150" />
             <el-table-column v-if="execution.exceptions.some(row => row.resolvedAt)" :label="t('purchaseFulfillment.resolvedAt')" width="185"><template #default="{row}">{{ formatFollowUpTime(row.resolvedAt) }}</template></el-table-column>
           </el-table>
+          </template>
             </el-collapse-item>
           </el-collapse>
         </el-tab-pane>
@@ -607,23 +615,22 @@
       <div v-if="contractOrder?.signedContractName" class="contract-state">当前文件：<a v-if="contractOrder.signedContractUrl" :href="contractOrder.signedContractUrl" target="_blank">{{contractOrder.signedContractName}}</a><span v-else>{{contractOrder.signedContractName}}</span></div>
       <template #footer><el-button @click="contractOpen=false">取消</el-button><el-button type="primary" :loading="saving" @click="saveContract">保存签署合同</el-button></template>
     </el-dialog>
-    <el-dialog v-model="qualityOpen" :title="t('quality.applyTitle')" width="920px">
-      <el-alert type="info" :closable="false" show-icon class="alert">{{t('quality.applyHint')}}</el-alert>
-      <el-form label-position="top">
+    <el-dialog v-model="qualityOpen" :title="t('quality.applyTitle')" width="min(800px, 94vw)" class="quality-application">
+      <el-form label-position="left" size="small" label-suffix="：" class="inspection-form">
         <div class="quality-apply-head">
           <el-form-item :label="t('quality.expectedDate')"><el-date-picker v-model="qualityForm.expectedDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
           <el-form-item :label="t('quality.location')"><el-input v-model="qualityForm.location" /></el-form-item>
           <el-form-item :label="t('quality.contactName')"><el-input v-model="qualityForm.contactName" /></el-form-item>
           <el-form-item :label="t('quality.contactPhone')"><el-input v-model="qualityForm.contactPhone" /></el-form-item>
         </div>
-        <el-table :data="qualityItems" border>
+        <p class="inspection-scope" :title="t('quality.applyHint')">{{ t('purchaseFulfillment.inspectionScope') }}</p>
+        <el-table :data="qualityItems" size="small">
           <el-table-column prop="productName" :label="t('quality.product')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
-          <el-table-column :label="t('quality.orderedQty')" width="160"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column label="本次送检" width="190"><template #default="{row}"><el-tag type="success" effect="plain">整单 {{trim(row.qty)}} {{row.uomCode}}</el-tag></template></el-table-column>
+          <el-table-column :label="t('quality.applyQty')" width="135" align="right"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
         </el-table>
-        <el-form-item :label="t('quality.remark')" style="margin-top:14px"><el-input v-model="qualityForm.remark" type="textarea" :rows="3" /></el-form-item>
+        <el-form-item :label="t('quality.remark')" class="inspection-remark"><el-input v-model="qualityForm.remark" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="qualityOpen=false">{{common('cancel')}}</el-button><el-button type="primary" :loading="saving" @click="submitQualityApplication">{{t('quality.submitApplication')}}</el-button></template>
+      <template #footer><el-button size="small" @click="qualityOpen=false">{{common('cancel')}}</el-button><el-button size="small" type="primary" :loading="saving" @click="submitQualityApplication">{{t('quality.submitApplication')}}</el-button></template>
     </el-dialog>
   </div>
 </template>
@@ -1662,6 +1669,11 @@ async function submitConfirmation() {
   } finally { saving.value = false }
 }
 
+function differentAmount(original: string, confirmed?: string) {
+  if (!confirmed?.trim()) return false
+  const value = Number(confirmed)
+  return Number.isFinite(value) && value !== Number(original)
+}
 function confirmationMoney(value:string){const n=Number(value);return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—'}
 
 function formatFollowUpTime(value:string){if(!value)return '—';const date=new Date(value.replace(' ','T').replace(/([+-]\d{2})$/,'$1:00'));return Number.isNaN(date.getTime())?value:date.toLocaleString()}
@@ -2241,6 +2253,26 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.confirmation-section{padding:14px;margin-bottom:0}.confirmation-section h3{font-size:16px;color:var(--el-text-color-primary)}.confirmation-facts{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 20px;margin:10px 0 12px;font-size:13px}.confirmation-facts>div{gap:10px}.execution-section-head{margin-bottom:10px}.confirmation-history{margin-top:10px}.confirmation-history :deep(.el-collapse-item__header){height:34px;font-size:12px}.confirmation-section :deep(.el-table__cell){padding:6px 0}.confirmation-section :deep(.cell){line-height:22px}:global(.fulfillment-dialog .el-dialog__body){padding-top:4px}
+.confirmation-section { border:0; padding:10px 0 0; margin:0; }
+.feedback-heading,.feedback-dates,.feedback-dates>div,.feedback-footer,.feedback-number { display:flex; align-items:center; }
+.feedback-heading { gap:10px; font-size:12px; color:var(--el-text-color-secondary); }
+.feedback-heading h3 { font-size:14px; color:var(--el-text-color-primary); }
+.feedback-heading .el-button { margin-inline-start:auto; }
+.feedback-dates { flex-wrap:wrap; gap:6px 18px; margin:8px 0; font-size:13px; }
+.feedback-dates :deep(.el-date-editor) { width:145px; }
+.feedback-number { justify-content:flex-end; gap:4px; font-variant-numeric:tabular-nums; }
+.feedback-number :deep(input) { text-align:right; }
+.feedback-number.changed { background:var(--el-color-warning-light-9); }
+.feedback-number.changed :deep(.el-input__wrapper) { background:transparent; }
+.feedback-footer { flex-wrap:wrap; gap:8px; margin:8px 0; }
+.feedback-footer .el-textarea { flex:1 1 240px; }
+.feedback-footer .el-button { margin:0; }
+.confirmation-history{margin-top:10px}.confirmation-history :deep(.el-collapse-item__header){height:34px;font-size:12px}.confirmation-section :deep(.el-table__cell){padding:6px 0}.confirmation-section :deep(.cell){line-height:22px}:global(.fulfillment-dialog .el-dialog__body){padding-top:4px}
 @media(max-width:750px){.confirmation-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.inspection-form :deep(.el-form-item) { margin-bottom:8px; min-width:0; }
+.inspection-form :deep(.el-form-item__label) { padding-right:4px; }
+.inspection-form :deep(.el-form-item__content) { min-width:0; }
+.inspection-scope { margin:4px 0; font-size:13px; color:var(--el-text-color-regular); }
+.inspection-remark { margin-top:10px; }
+@media (max-width:600px) { .quality-apply-head { grid-template-columns:1fr; } }
 </style>
