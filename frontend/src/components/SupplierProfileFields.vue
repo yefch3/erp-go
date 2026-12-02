@@ -41,8 +41,7 @@
       </el-checkbox-group>
     </el-form-item>
     <el-form-item class="field-mainProducts" :label="t('suppliers.mainProducts')"><el-input v-model="model.mainProducts" /></el-form-item>
-    <el-form-item class="field-registeredAddress" :label="t('suppliers.registeredAddress')"><el-input v-model="model.registeredAddress" /></el-form-item>
-    <el-form-item class="field-address" :label="t('suppliers.address')"><el-input v-model="model.address" type="textarea" :autosize="{ minRows: 2 }" /></el-form-item>
+    <el-form-item class="field-address" :label="t('suppliers.profileAddress')"><el-input v-model="model.address" type="textarea" :autosize="{ minRows: 2 }" /></el-form-item>
     <el-form-item class="field-remark" :label="t('suppliers.remark')"><el-input v-model="model.remark" type="textarea" :autosize="{ minRows: 2 }" /></el-form-item>
   </div>
 </template>
@@ -96,13 +95,13 @@ const roles = computed(() => {
 .field-credit :deep(.el-dropdown) { width: 100%; }
 .rating-field { width:100%; min-height:24px; display:flex; align-items:center; justify-content:space-between; border:1px solid var(--el-border-color); border-radius:4px; background:white; color:var(--el-text-color-regular); padding:0 8px; font:inherit; cursor:pointer; }
 .profile-grid :deep(.owner-picker) { height:24px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.field-mainProducts, .field-registeredAddress { grid-column: span 2; }
-.field-businessType, .field-address { grid-column: span 3; }
-.field-remark { grid-column: 1/-1; }
+.field-mainProducts { grid-column: span 2; }
+.field-businessType { grid-column: span 3; }
+.field-address, .field-remark { grid-column: 1/-1; }
 @media (max-width: 1000px) {
   .profile-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
   .profile-grid > * { grid-column: auto; }
-  .field-businessType, .field-remark { grid-column: 1/-1; }
+  .profile-grid > :is(.field-businessType, .field-address, .field-remark) { grid-column: 1/-1; }
 }
 @media (max-width: 560px) { .profile-grid { grid-template-columns: minmax(0,1fr); } }
 </style>

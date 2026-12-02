@@ -189,7 +189,7 @@ function formatTime(value: string) {
 
 function acceptProfile(value: Supplier) {
   supplier.value = value
-  baseline.value = supplierProfile(value)
+  baseline.value = supplierProfile({ ...value, address: value.address || value.registeredAddress })
   cancelProfile()
 }
 
@@ -220,6 +220,10 @@ async function persistProfile(value: SupplierProfile, current: Supplier) {
   try {
     return await put<{ supplier: Supplier }>(endpoint, {
       ...value,
+      // Preserve distinct legacy addresses when editing unrelated fields.
+      address: value.address === baseline.value.address ? current.address || '' : value.address,
+      registeredAddress: value.address === baseline.value.address || (current.address && current.address !== current.registeredAddress && value.address)
+        ? current.registeredAddress || '' : value.address,
       name: value.nameZh || value.nameEn,
       country: value.countryCode === current.countryCode ? current.country : value.countryCode,
       contactName: current.contactName || '',

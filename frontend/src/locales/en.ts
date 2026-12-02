@@ -591,6 +591,7 @@ basicsSaved: "Basic information saved",
     laterBatch: 'The entry is ready; business features will be added in a later batch.',
   },
   suppliers: {
+    profileAddress: 'Address',
     ratingHistory: 'Rating history',
     selectContact: 'Select', mainProducts: 'Main products / categories', editContact: 'Edit contact', generatedCode: 'Generated on save',
     currencyPlaceholder: 'Select or enter a currency code',
