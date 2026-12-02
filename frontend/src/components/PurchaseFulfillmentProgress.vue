@@ -8,26 +8,32 @@
    <el-button link type="primary" size="small" :loading="loading" :title="updated ? '更新于 ' + updated + ' · 15秒自动刷新' : undefined" @click="refreshAll">刷新进度</el-button>
   </section>
   <slot name="supplier" />
-  <PurchaseQualityPanel ref="qualityPanel" :order-id="orderId" :can-request="canRequest" :request-hint="requestHint" :auto-refresh="false" :show-refresh="false" @state-change="quality=$event" @request="emit('request')"/>
+  <PurchaseQualityPanel compact ref="qualityPanel" :order-id="orderId" :can-request="canRequest" :request-hint="requestHint" :auto-refresh="false" :show-refresh="false" @state-change="quality=$event" @request="emit('request')"/>
   <section class="progress-section delivery-section">
-   <div class="progress-heading"><h3>{{isWarehouse?'实际入库':'实际交货'}}</h3><div class="delivery-actions"><el-tag v-if="!deliveryError" :type="deliveryState==='fullyDelivered'?'success':'info'">{{deliveryStateLabel}}</el-tag><el-button v-if="canManageDelivery&&deliveryState!=='fullyDelivered'" type="primary" :disabled="!quality.passed||quality.failed||quality.loading" @click="deliveryOpen=true">登记交货</el-button></div></div>
+   <div class="delivery-heading">
+    <h3>{{isWarehouse?'实际入库':'实际交货'}}</h3>
+    <span v-if="!deliveryError">{{deliveryStateLabel}}</span>
+    <el-button v-if="canManageDelivery&&deliveryState!=='fullyDelivered'" size="small" type="primary" :disabled="!quality.passed||quality.failed||quality.loading" @click="deliveryOpen=true">登记交货</el-button>
+   </div>
    <el-alert v-if="deliveryError" title="交货进度加载失败，请刷新重试" type="error" :closable="false"/>
    <template v-else>
-    <p v-if="canManageDelivery&&deliveryState!=='fullyDelivered'&&!quality.passed" class="blocked-hint">{{quality.failed?'质检结果暂不可用，请刷新核对后再登记交货。':'整单质检尚未合格，暂不能登记交货。'}}</p>
+    <details v-if="goods.length" class="delivery-lines">
+     <summary>{{ isWarehouse ? '入库明细' : '交货明细' }}（{{goods.length}}）</summary>
     <el-table :data="goods" size="small">
      <el-table-column prop="productName" label="产品" min-width="230" show-overflow-tooltip/><el-table-column prop="spec" label="规格" min-width="140" show-overflow-tooltip/>
      <el-table-column label="采购数量" width="125" align="right"><template #default="{row}">{{number(row.qty)}} {{row.uomCode}}</template></el-table-column>
      <el-table-column :label="isWarehouse?'已入库':'已交货'" width="125" align="right"><template #default="{row}">{{number(row.receivedQty)}} {{row.uomCode}}</template></el-table-column>
      <el-table-column :label="isWarehouse?'待入库':'待交货'" width="125" align="right"><template #default="{row}">{{number(Math.max(0,Number(row.qty)-Number(row.receivedQty)))}} {{row.uomCode}}</template></el-table-column>
     </el-table>
-    <div class="records-title">{{isWarehouse?'入库批次':'交货批次'}} <span>{{receipts.length}} 笔</span></div>
-    <el-table :data="receipts" size="small" empty-text="尚未登记交货" class="receipt-history">
+    </details>
+    <div v-if="receipts.length" class="records-title">{{isWarehouse?'入库批次':'交货批次'}} <span>{{receipts.length}} 笔</span></div>
+    <el-table v-if="receipts.length" :data="receipts" size="small" empty-text="尚未登记交货" class="receipt-history">
      <el-table-column prop="receiptNo" label="交货记录" min-width="175" show-overflow-tooltip/><el-table-column label="实际日期" width="115"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt?.slice(0,10)||'—'}}</template></el-table-column>
      <el-table-column label="数量" width="130" align="right"><template #default="{row}">{{number(row.totalQty)}} {{totals.length===1?totals[0].unit:'（多单位合计）'}}</template></el-table-column>
      <el-table-column prop="operatorName" label="登记人" min-width="130" show-overflow-tooltip/><el-table-column prop="remark" label="交接说明" min-width="150" show-overflow-tooltip/>
      <el-table-column label="凭据" min-width="150"><template #default="{row}"><el-button v-for="file in row.proofFiles" :key="file.id" link type="primary" class="proof-link" @click="previewProof(file)">{{file.fileName}}</el-button><span v-if="!row.proofFiles?.length">—</span></template></el-table-column>
     </el-table>
-    <p class="progress-hint">{{isWarehouse?'由仓库实际收货记录更新。':'以采购登记的工厂实际交货数量为准。'}}</p>
+    <p v-if="isWarehouse" class="progress-hint">由仓库实际收货记录更新。</p>
    </template>
   </section>
   <PurchaseDeliveryDialog v-model="deliveryOpen" :order-id="orderId" @saved="deliverySaved"/>
@@ -102,4 +108,10 @@ onUnmounted(()=>{alive=false;generation++;clearInterval(timer)})
 .progress-heading,.delivery-actions { display:flex; align-items:center; gap:12px; }
 .progress-hint { font-size:12px; color:var(--el-text-color-secondary); }
 .progress-section{border:1px solid var(--el-border-color-light);border-radius:8px;padding:14px;margin-top:14px}.progress-heading{justify-content:space-between;margin-bottom:10px}.progress-heading h3{font-size:16px;margin:0;color:var(--el-text-color-primary)}.progress-hint{margin:10px 0 0;line-height:1.5}.blocked-hint{font-size:13px;color:var(--el-color-warning-dark-2);margin:0 0 10px}.records-title{margin:14px 0 6px;font-size:13px;font-weight:600}.records-title span{font-weight:400;color:var(--el-text-color-secondary);margin-left:8px}.proof-link{max-width:100%;height:auto;white-space:normal;overflow-wrap:anywhere;line-height:1.5}.fulfillment-progress :deep(.el-table .cell){line-height:22px}.fulfillment-progress :deep(.el-table__cell){padding:6px 0}.fulfillment-progress :deep(.el-table th.el-table__cell){color:#294551}
+.delivery-section { border:0; border-bottom:1px solid var(--el-border-color-lighter); border-radius:0; padding:8px 0; margin:0; }
+.delivery-heading { display:flex; align-items:center; gap:8px; font-size:13px; color:var(--el-text-color-secondary); }
+.delivery-heading h3 { margin:0; font-size:14px; color:var(--el-text-color-primary); }
+.delivery-heading .el-button { margin-inline-start:auto; }
+.delivery-lines { margin-top:5px; }
+.delivery-lines summary { cursor:pointer; width:fit-content; font-size:12px; color:var(--el-text-color-regular); }
 </style>

@@ -474,7 +474,7 @@
               <el-button type="primary" size="small" :loading="saving" @click="submitConfirmation">{{ t('purchaseFulfillment.saveFeedback') }}</el-button>
             </div>
             <p v-else-if="latestConfirmation?.remark" class="follow-up-text">{{ latestConfirmation.remark }}</p>
-            <el-collapse class="confirmation-history">
+            <el-collapse v-if="execution.confirmations.length" class="confirmation-history">
               <el-collapse-item :title="`${t('purchaseFulfillment.confirmationHistory')} (${execution.confirmations.length})`" name="confirmations">
                 <el-table :data="execution.confirmations" size="small">
                   <el-table-column prop="confirmedDate" :label="t('orders.confirmedDate')" width="120" />
@@ -488,9 +488,10 @@
           </section>
           </template>
           </PurchaseFulfillmentProgress>
-          <el-collapse class="legacy-history">
+          <el-collapse v-if="execution.milestones.length || execution.inspections.length || execution.exceptions.length" class="legacy-history">
             <el-collapse-item :title="t('purchaseFulfillment.historicalMaterials')" name="legacy">
           <el-alert :title="t('purchaseFulfillment.historyHint')" type="info" :closable="false" />
+          <template v-if="execution.milestones.length">
           <h3>{{t('purchaseFulfillment.productionHistory')}}</h3>
           <el-table :data="execution.milestones" size="small" class="history-table">
             <el-table-column :label="t('orders.productionNode')" width="150"><template #default="{row}">{{ productionNodeLabel(row.node) }}</template></el-table-column>
@@ -500,6 +501,8 @@
             <el-table-column prop="remark" :label="t('orders.remark')" min-width="160" />
             <el-table-column :label="t('orders.attachments')" min-width="160"><template #default="{row}"><a v-for="file in row.attachments" :key="file.fileUrl" :href="file.fileUrl" target="_blank">{{ file.fileName }}</a></template></el-table-column>
           </el-table>
+          </template>
+          <template v-if="execution.inspections.length">
           <h3>{{t('purchaseFulfillment.inspectionHistory')}}</h3>
           <el-table :data="execution.inspections" size="small" class="history-table">
             <el-table-column prop="receiptNo" :label="t('orders.receiptNo')" width="150" />
@@ -511,6 +514,8 @@
             <el-table-column :label="t('common.status')" width="90"><template #default="{row}">{{ t(`orders.inspectionStatuses.${row.status}`) }}</template></el-table-column>
             <el-table-column :label="t('orders.disposition')" min-width="140"><template #default="{row}"><template v-if="row.disposition">{{ t(`orders.dispositions.${row.disposition}`) }}<span v-if="row.dispositionNote" class="sub"> {{ row.dispositionNote }}</span></template><span v-else>—</span></template></el-table-column>
           </el-table>
+          </template>
+          <template v-if="execution.exceptions.length">
           <h3>{{ t('purchaseFulfillment.exceptionHistory') }}</h3>
           <el-table :data="execution.exceptions" size="small" class="history-table" :empty-text="t('purchaseFulfillment.noExceptionHistory')">
             <el-table-column :label="t('orders.exceptionType')" width="110"><template #default="{row}">{{ t(`orders.exceptionTypes.${row.exceptionType}`) }}</template></el-table-column>
@@ -527,6 +532,7 @@
             <el-table-column v-if="execution.exceptions.some(row => row.resolvedBy)" prop="resolvedBy" :label="t('purchaseFulfillment.resolvedBy')" width="150" />
             <el-table-column v-if="execution.exceptions.some(row => row.resolvedAt)" :label="t('purchaseFulfillment.resolvedAt')" width="185"><template #default="{row}">{{ formatFollowUpTime(row.resolvedAt) }}</template></el-table-column>
           </el-table>
+          </template>
             </el-collapse-item>
           </el-collapse>
         </el-tab-pane>
