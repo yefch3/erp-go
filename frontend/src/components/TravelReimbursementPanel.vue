@@ -26,11 +26,11 @@
       </el-table-column>
       <el-table-column prop="claimNo" label="报销单号" width="150" align="left" class-name="claim-number" />
       <el-table-column prop="claimantName" label="报销人" min-width="128" align="left" show-overflow-tooltip />
-      <el-table-column prop="departmentName" label="部门" min-width="76" align="left" show-overflow-tooltip />
+      <el-table-column prop="departmentName" label="部门" width="88" align="left" show-overflow-tooltip />
       <el-table-column :label="t('reimbursementExpense.type')" width="78" align="left">
         <template #default="{ row }">{{ expenseLabel(row.expenseType) }}</template>
       </el-table-column>
-      <el-table-column :label="t('reimbursementExpense.purpose')" min-width="172" align="left">
+      <el-table-column :label="t('reimbursementExpense.purpose')" min-width="250" align="left">
         <template #default="{ row }">
           <div class="claim-purpose">{{ row.purpose }}</div>
           <div class="sub">{{ claimExpenseType(row.expenseType) === 'TRAVEL' ? row.destination : row.expenseDate }}</div>
@@ -74,23 +74,48 @@
     </el-table>
   </section>
 
-  <el-dialog v-model="formOpen" :title="t(editing?'reimbursementExpense.edit':'reimbursementExpense.create')" class="expense-dialog" top="5vh" width="min(720px,95vw)" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
-    <el-form label-position="top" :disabled="saving">
-      <el-form-item :label="t('reimbursementExpense.type')" required><el-select v-model="form.expenseType" style="width:100%"><el-option v-for="kind in expenseTypes" :key="kind" :value="kind" :label="expenseLabel(kind)" /></el-select></el-form-item>
-      <p class="sub">{{t('reimbursementExpense.hint')}}</p>
-      <div v-if="form.expenseType==='TRAVEL'" class="grid">
-      <el-form-item label="出差开始" required><el-date-picker v-model="form.tripStart" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
-      <el-form-item label="出差结束" required><el-date-picker v-model="form.tripEnd" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
-      <el-form-item label="出发地" required><el-input v-model="form.origin" /></el-form-item><el-form-item label="目的地" required><el-input v-model="form.destination" /></el-form-item>
-    </div><el-form-item v-else :label="t('reimbursementExpense.date')" required><el-date-picker v-model="form.expenseDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
-    <el-form-item :label="t('reimbursementExpense.purpose')" required><el-input v-model="form.purpose" /></el-form-item><div class="grid">
-      <el-form-item label="报销金额" required><el-input v-model="form.amount"><template #prepend><el-select v-model="form.currency" style="width:90px"><el-option v-for="c in currencies" :key="c" :value="c" /></el-select></template></el-input></el-form-item>
-      <el-form-item label="收款账户" required><el-input v-model="form.paymentAccount" placeholder="银行卡或公司付款账户说明" /></el-form-item>
-    </div><el-form-item label="备注"><el-input v-model="form.note" type="textarea" :rows="2" /></el-form-item>
-    <el-form-item label="报销凭证（发票、收据、行程单等；提交审批前至少一份）"><div class="claim-files">
-      <div v-if="editing?.files?.length" class="uploaded-files"><span>已上传 {{editing.files.length}} 份：</span><a v-for="f in editing.files" :key="f.id" href="#" @click.prevent="openFile(f)">{{fileType[f.category]||f.category}} · {{f.fileName}}</a></div>
-      <PendingUploadList v-model="picked" :categories="fileType" default-category="INVOICE" :taken-names="uploadedNames" :disabled="saving" />
-    </div></el-form-item></el-form>
+  <el-dialog v-model="formOpen" :title="t(editing?'reimbursementExpense.edit':'reimbursementExpense.create')" class="expense-dialog" top="5vh" width="min(1120px, 96vw)" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
+    <el-form class="expense-form" label-position="left" label-width="auto" :disabled="saving">
+      <div class="expense-row" :class="{ 'travel-dates': form.expenseType === 'TRAVEL' }">
+        <el-form-item :label="t('reimbursementExpense.type')" required>
+          <el-select v-model="form.expenseType">
+            <el-option v-for="kind in expenseTypes" :key="kind" :value="kind" :label="expenseLabel(kind)" />
+          </el-select>
+        </el-form-item>
+        <template v-if="form.expenseType === 'TRAVEL'">
+          <el-form-item label="出差开始" required><el-date-picker v-model="form.tripStart" type="date" value-format="YYYY-MM-DD" /></el-form-item>
+          <el-form-item label="出差结束" required><el-date-picker v-model="form.tripEnd" type="date" value-format="YYYY-MM-DD" /></el-form-item>
+        </template>
+        <el-form-item v-else :label="t('reimbursementExpense.date')" required>
+          <el-date-picker v-model="form.expenseDate" type="date" value-format="YYYY-MM-DD" />
+        </el-form-item>
+      </div>
+      <div v-if="form.expenseType === 'TRAVEL'" class="expense-row">
+        <el-form-item label="出发地" required><el-input v-model="form.origin" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
+        <el-form-item label="目的地" required><el-input v-model="form.destination" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
+      </div>
+      <el-form-item :label="t('reimbursementExpense.purpose')" required><el-input v-model="form.purpose" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
+      <div class="expense-row">
+        <el-form-item label="报销金额" required>
+          <el-input v-model="form.amount">
+            <template #prepend><el-select v-model="form.currency" style="width:80px"><el-option v-for="c in currencies" :key="c" :value="c" /></el-select></template>
+          </el-input>
+        </el-form-item>
+        <el-form-item label="收款账户" required><el-input v-model="form.paymentAccount" type="textarea" :autosize="{ minRows: 1 }" placeholder="银行卡或公司付款账户说明" /></el-form-item>
+      </div>
+      <el-form-item label="备注"><el-input v-model="form.note" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
+      <el-form-item label="报销凭证">
+        <div class="claim-files">
+          <PendingUploadList v-model="picked" :categories="fileType" default-category="INVOICE" :taken-names="uploadedNames" :disabled="saving">
+            <template #hint>{{ t('reimbursementExpense.hint') }} · </template>
+          </PendingUploadList>
+          <div v-if="editing?.files?.length" class="uploaded-files">
+            <span>已上传 {{ editing.files.length }} 份</span>
+            <a v-for="f in editing.files" :key="f.id" href="#" @click.prevent="openFile(f)">{{ fileType[f.category] || f.category }} · {{ f.fileName }}</a>
+          </div>
+        </div>
+      </el-form-item>
+    </el-form>
     <template #footer>
       <el-button :disabled="saving" @click="formOpen=false">取消</el-button>
       <el-button :loading="saving" @click="save(false)">保存草稿</el-button>
@@ -215,7 +240,25 @@ const stopListening = onLive((event) => {
 onUnmounted(stopListening)
 </script>
 <style scoped>
-:global(.expense-dialog .el-dialog__body){max-height:calc(90vh - 140px);overflow-y:auto}
+:global(.expense-dialog.el-dialog) {
+  display: flex;
+  flex-direction: column;
+  max-height: 90dvh;
+  margin-bottom: 5vh;
+}
+:global(.expense-dialog .el-dialog__body) { min-height: 0; overflow-y: auto; }
+:global(.expense-dialog .el-dialog__title) { font-size: 18px; }
+.expense-form { display: grid; gap: 10px; padding: 2px; }
+.expense-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
+.travel-dates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.expense-form :deep(.el-form-item) { min-width: 0; margin-bottom: 0; }
+.expense-form :deep(.el-form-item__label) { font-size: 13px; padding-right: 8px; }
+.expense-form :deep(.el-textarea__inner) { overflow-wrap: anywhere; }
+.expense-form :deep(.el-date-editor.el-input) { width: 100%; }
+.claim-files :deep(.pending-add) { grid-row: 1; }
+@media (max-width: 760px) {
+  .expense-row, .travel-dates { grid-template-columns: minmax(0, 1fr); }
+}
 .claim-table :deep(:is(.el-table__header, .el-table__body) .el-table__cell.is-left > .cell) {
   text-align: left;
 }
@@ -223,8 +266,9 @@ onUnmounted(stopListening)
   text-align: right;
 }
 .claim-table :deep(.el-table__body td.el-table__cell:not(.el-table__expanded-cell)) {
-  padding: 6px 0;
+  padding: 3px 0;
 }
+.claim-table .claim-purpose + .sub { line-height: 16px; }
 .claim-table :deep(.el-table__body :is(.claim-number, .claim-amount) > .cell) {
   font-variant-numeric: tabular-nums;
 }
@@ -262,6 +306,6 @@ onUnmounted(stopListening)
 .details h4 { margin: 12px 0 6px; }
 .files { display: flex; gap: 8px 14px; flex-wrap: wrap; }
 .files a { color: #08769d; overflow-wrap: anywhere; }
-.sub{font-size:12px;color:#80909f}.grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}.claim-files{display:grid;gap:8px;width:100%}.uploaded-files{display:flex;flex-wrap:wrap;gap:2px 12px;color:#52646f;font-size:13px;line-height:1.7}.uploaded-files a{color:#159fdc}
-@media(max-width:700px){.grid,.detail-grid{grid-template-columns:1fr}}
+.sub{font-size:12px;color:#80909f}.claim-files{display:grid;gap:8px;width:100%}.uploaded-files{display:flex;flex-wrap:wrap;gap:2px 12px;color:#52646f;font-size:13px;line-height:1.7}.uploaded-files a{color:#159fdc}
+@media(max-width:700px){.detail-grid{grid-template-columns:1fr}}
 </style>

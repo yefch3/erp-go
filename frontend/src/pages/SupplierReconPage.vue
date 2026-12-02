@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="page" :class="{ 'reimbursement-page': isReimbursement }">
     <WorkflowPageHeader :title="isReimbursement ? t('supplierRecon.travelTitle') : t('supplierRecon.title')" :description="isReimbursement ? t('supplierRecon.travelSubtitle') : t('supplierRecon.subtitle')">
       <template #actions><el-button v-if="!isReimbursement && canWrite" type="primary" @click="openManual">{{ t('supplierRecon.addManual') }}</el-button></template>
     </WorkflowPageHeader>
@@ -1017,15 +1017,19 @@ onMounted(reload)
   padding-bottom: 10px;
   border-bottom: 1px solid #dce8ed;
 }
-.reimbursement-workspace {
-  min-width: 0;
-  padding: 14px 16px 16px;
-  border: 1px solid #dceaf0;
-  border-radius: 12px;
+:global(.el-main.content:has(> .reimbursement-page)) {
   background: #fff;
+  padding: 8px;
 }
+.page.reimbursement-page { max-width: none; gap: 6px; }
+:global(.content.compact-module-lists > .page.reimbursement-page > .procurement-page-header) {
+  min-height: 0;
+  margin-bottom: 0;
+  padding: 4px 12px;
+}
+.reimbursement-workspace { min-width: 0; }
 .reimbursement-toolbar {
-  margin-bottom: 12px;
+  margin-bottom: 6px;
   padding-bottom: 0;
   border-bottom: 0;
 }

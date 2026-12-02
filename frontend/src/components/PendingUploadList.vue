@@ -36,7 +36,7 @@
         <el-icon aria-hidden="true"><Plus /></el-icon>
         <span>{{ modelValue.length ? t('uploadList.addMore') : t('uploadList.add') }}</span>
       </label>
-      <span class="pending-hint">{{ t('uploadList.hint', { max: maxMb }) }}</span>
+      <span class="pending-hint"><slot name="hint" />{{ t('uploadList.hint', { max: maxMb }) }}</span>
     </div>
   </div>
 </template>
