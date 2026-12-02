@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace page">
     <header class="hero"><div><p class="eyebrow">{{ t('warehouse.settings.eyebrow') }}</p><h1>{{ t('warehouse.settings.title') }}</h1><p>{{ t('warehouse.settings.subtitle') }}</p></div><el-button @click="router.push('/warehouses')">{{ t('warehouse.backWorkbench') }}</el-button></header>
     <el-card shadow="never" v-loading="loading">
       <h2>{{ t('warehouse.settings.deliveryPolicy') }}</h2>

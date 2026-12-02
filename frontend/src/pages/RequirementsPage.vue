@@ -1,10 +1,10 @@
 <template>
-  <div class="requirements-page">
+  <div class="business-workspace business-list requirements-page">
     <WorkflowPageHeader v-if="!detailBatchKey" title="实单询价" description="财务放行后的采购任务，需要重新取得工厂报价并选定最终方案。" />
 
     <template v-if="!detailBatchKey">
-    <el-card shadow="never">
-      <div class="filters">
+    <el-card class="business-list-panel" shadow="never">
+      <div class="business-list-toolbar filters">
         <el-input
           v-model="keyword"
           :placeholder="t('requirements.searchPlaceholder')"
@@ -21,7 +21,7 @@
         <el-button v-if="requirementColumns.customized.value" link @click="requirementColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
 
-      <el-table class="batch-hierarchy-table" :data="purchaseBatches" row-key="key" :expand-row-keys="expandedBatchKeys" v-loading="loading" @row-dblclick="openBatchReview">
+      <el-table class="business-list-table batch-hierarchy-table" :data="purchaseBatches" row-key="key" :expand-row-keys="expandedBatchKeys" v-loading="loading" @row-dblclick="openBatchReview">
         <el-table-column type="expand" width="1" class-name="hidden-native-expander">
           <template #default="{ row }">
             <div class="batch-product-hierarchy" @dblclick.stop>

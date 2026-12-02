@@ -1,7 +1,7 @@
 <template>
-  <div class="ports-page">
-    <el-card class="port-list" shadow="never">
-      <div class="port-toolbar">
+  <div class="business-workspace business-list ports-page">
+    <el-card class="business-list-panel port-list" shadow="never">
+      <div class="business-list-toolbar port-toolbar">
         <div class="port-heading">
           <h1>{{ t('ports.portCategory') }}</h1>
           <span>{{ total }}</span>
@@ -27,7 +27,7 @@
           <MasterDataBulkDelete entity="PORT" @deleted="reloadAll" />
         </div>
       </div>
-      <el-table :data="ports" v-loading="loading" size="small" stripe>
+      <el-table class="business-list-table" :data="ports" v-loading="loading" size="small" stripe>
         <el-table-column prop="unlocode" label="UN/LOCODE" width="105" />
         <el-table-column :label="t('ports.portName')" min-width="220">
           <template #header><span class="port-name-heading">{{ t('ports.portName') }}</span></template>

@@ -1,5 +1,5 @@
 <template>
-  <div class="fx-page">
+  <div class="business-workspace fx-page">
     <WorkflowPageHeader :title="t('fx.referenceTitle')" :description="t('fx.referenceDescription')">
       <template #actions>
         <el-button v-if="auth.can('fx:rate:write')" @click="watchOpen=true">{{ t('fx.watch') }}</el-button>

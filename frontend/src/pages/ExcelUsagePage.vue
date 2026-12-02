@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page">
     <div class="month-strip">
       <strong>{{ t('excelUsage.title') }}</strong>
       <el-date-picker
@@ -63,10 +63,10 @@
       />
     </el-alert>
 
-    <section class="panel">
+    <section class="business-list-panel panel">
       <el-alert type="info" show-icon :closable="false" class="alert" :title="t('excelUsage.note')" />
 
-      <el-table v-loading="loading" :data="rows">
+      <el-table class="business-list-table" v-loading="loading" :data="rows">
         <el-table-column :label="t('excelUsage.who')" min-width="160">
           <template #default="{ row }">
             <div>{{ row.ownerName || t('excelUsage.unknownPerson', { id: row.ownerId }) }}</div>

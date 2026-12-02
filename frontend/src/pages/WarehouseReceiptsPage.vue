@@ -1,16 +1,16 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page">
     <header class="hero">
       <div><p class="eyebrow">{{ t('warehouse.receipts.eyebrow') }}</p><h1>{{ t('warehouse.receipts.title') }}</h1><p>{{ t('warehouse.receipts.subtitle') }}</p></div>
       <div><el-button @click="router.push('/warehouses/arrivals')">{{ t('warehouse.receipts.arrivals') }}</el-button><el-button @click="router.push('/warehouses')">{{ t('warehouse.backWorkbench') }}</el-button></div>
     </header>
-    <el-card shadow="never" class="filters">
+    <el-card shadow="never" class="business-list-panel business-list-toolbar filters">
       <el-input v-model="keyword" clearable :placeholder="t('warehouse.receipts.search')" @keyup.enter="applyFilters" @clear="applyFilters" />
       <el-select v-model="deliveryType" @change="applyFilters"><el-option :label="t('warehouse.receipts.allTypes')" value="ALL"/><el-option :label="t('warehouse.receipts.direct')" value="DIRECT"/><el-option :label="t('warehouse.receipts.warehouse')" value="WAREHOUSE"/></el-select>
       <el-button type="primary" @click="applyFilters">{{ t('warehouse.query') }}</el-button>
     </el-card>
-    <el-card shadow="never">
-      <el-table :data="pagedRows" v-loading="loading" row-key="id">
+    <el-card class="business-list-panel" shadow="never">
+      <el-table class="business-list-table" :data="pagedRows" v-loading="loading" row-key="id">
         <el-table-column :label="t('warehouse.receipts.receiptNo')" min-width="170"><template #default="{row}"><strong>{{row.receiptNo}}</strong><div class="sub">{{formatTime(row.receivedAt)}}</div></template></el-table-column>
         <el-table-column :label="t('purchaseFulfillment.actualHandoffDate')" width="125"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt.slice(0,10)}}</template></el-table-column>
         <el-table-column :label="t('warehouse.receipts.purchaseOrder')" min-width="150" prop="poNo"/>

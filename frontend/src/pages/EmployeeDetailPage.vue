@@ -1,5 +1,5 @@
 <template>
-  <div v-loading="loading" class="detail">
+  <div v-loading="loading" class="business-workspace detail">
     <!-- 返回键在最上面，和邮件详情页同一个位置。浏览器的后退键也能用——
          这正是把抽屉换成页面换来的东西之一。 -->
     <el-button link class="back" @click="back">← {{ t('employees.backToList') }}</el-button>

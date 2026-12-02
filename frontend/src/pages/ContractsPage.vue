@@ -1,11 +1,11 @@
 <template>
-  <div class="contracts-page">
+  <div class="business-workspace business-list contracts-page">
     <WorkflowPageHeader :title="t('contracts.title')" :description="t('contracts.listSubtitle')">
       <template #actions><ContractOperationButton v-if="canWrite" label="新建合同" description="手工填写客户成交资料，之后与报价生成的合同一样，经上级确认、签署和财务放行后进入实单流程。" type="primary" @click="entryHistory=false;entryOpen=true"/><ContractOperationButton v-if="canWrite" label="补录历史合同" description="填写原合同基本资料并上传附件，无需产品明细；供查询和关联，不自动生成采购、物流或应收款。" @click="entryHistory=true;entryOpen=true"/></template>
     </WorkflowPageHeader>
 
-    <el-card shadow="never">
-      <div class="filters">
+    <el-card class="business-list-panel" shadow="never">
+      <div class="business-list-toolbar filters">
         <el-input
           v-model="keyword"
           :placeholder="t('contracts.searchPlaceholder')"
@@ -22,7 +22,7 @@
         <el-button v-if="contractColumns.customized.value" link @click="contractColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
 
-      <el-table :data="contracts" v-loading="loading" class="contract-list-table">
+      <el-table :data="contracts" v-loading="loading" class="business-list-table contract-list-table">
         <el-table-column v-for="column in contractColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :class-name="column.key==='amount'?'contract-list-amount':''" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="contractColumns.canMoveLeft(column.key)" :can-move-right="contractColumns.canMoveRight(column.key)" @move-left="contractColumns.moveBy(column.key,-1)" @move-right="contractColumns.moveBy(column.key,1)" /></template>
           <template #default="{row}">

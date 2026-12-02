@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page">
     <WorkflowPageHeader :title="t('inquiryTemplates.title')" :description="t('inquiryTemplates.subtitle')">
       <template #actions><div class="head-actions">
         <el-button @click="router.push('/sales/inquiries')">← {{ t('salesNav.inquiries') }}</el-button>
@@ -7,8 +7,8 @@
       </div></template>
     </WorkflowPageHeader>
 
-    <section class="panel">
-      <el-table v-loading="loading" :data="rows">
+    <section class="business-list-panel panel">
+      <el-table class="business-list-table" v-loading="loading" :data="rows">
         <el-table-column :label="t('inquiryTemplates.colName')" min-width="200">
           <template #default="{ row }">
             {{ row.name }}
