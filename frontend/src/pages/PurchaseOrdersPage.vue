@@ -221,7 +221,9 @@
         <el-table-column label="产品规格" min-width="220">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name />
-            <div v-if="row.negotiationRemark" class="sub specification-remark">规格备注：{{ row.negotiationRemark }}</div>
+            <div v-if="row.overallQuoteRemark" class="sub specification-remark">整份报价备注：{{ row.overallQuoteRemark }}</div>
+            <div v-if="row.specificationRemark" class="sub specification-remark">工厂规格备注：{{ row.specificationRemark }}</div>
+            <div v-if="row.negotiationRemark" class="sub specification-remark">议价备注：{{ row.negotiationRemark }}</div>
           </template>
         </el-table-column>
         <el-table-column label="数量 / 单位" width="155">
@@ -296,12 +298,22 @@
 
     <el-dialog
       v-model="detailOpen" :title="detail?.poNo"
-      :width="detail?.historical ? 'min(1040px,94vw)' : compactDraftDetail ? 'min(1120px, calc(100vw - 32px))' : '820px'"
-      :top="detail?.historical || compactDraftDetail ? '5vh' : '15vh'"
+      :width="detail?.historical ? 'min(1040px,94vw)' : wideOrderDetail ? 'min(1120px, calc(100vw - 32px))' : '820px'"
+      :top="detail?.historical || wideOrderDetail ? '5vh' : '15vh'"
       :class="{ 'historical-order-detail': detail?.historical, 'compact-draft-detail': compactDraftDetail }"
     >
+      <template v-if="approvalDetail && detail" #header="{ titleId, titleClass }">
+        <div class="approval-detail-header">
+          <span :id="titleId" :class="titleClass">{{ detail.poNo }}</span>
+          <el-tag size="small">{{ orderStatusLabel(detail) }}</el-tag>
+          <div v-if="approvalTaskFor(detail)" class="approval-detail-actions">
+            <el-button size="small" type="success" @click="actOnOrderApproval(detail, 'APPROVE')">{{ t('todos.approve') }}</el-button>
+            <el-button size="small" type="danger" @click="actOnOrderApproval(detail, 'REJECT')">{{ t('todos.reject') }}</el-button>
+          </div>
+        </div>
+      </template>
       <!-- B5 尾巴：看完单子不用回列表找按钮——下一步就在眼前。 -->
-      <div v-if="detail && approvalTaskFor(detail)" class="next-step">
+      <div v-if="!approvalDetail && detail && approvalTaskFor(detail)" class="next-step">
         <span class="next-step-label">{{ t('orders.approvalDecision') }}</span>
         <el-button size="small" type="success" @click="actOnOrderApproval(detail, 'APPROVE')">{{ t('todos.approve') }}</el-button>
         <el-button size="small" type="danger" @click="actOnOrderApproval(detail, 'REJECT')">{{ t('todos.reject') }}</el-button>
@@ -327,18 +339,20 @@
       <el-descriptions v-else :column="detail?.historical ? 2 : 3" :label-width="detail?.historical ? 110 : undefined" border size="small" class="desc">
         <el-descriptions-item :label="t('orders.supplier')">{{ detail?.supplierName || (detail?.historical ? '待补充供应商' : '—') }}</el-descriptions-item>
         <el-descriptions-item :label="t('orders.amount')">
-          {{ detail?.currency }} {{ detail?.totalAmount }}
+          {{ detail?.currency }} {{ approvalDetail && detail ? draftTotalFormat.format(Number(detail.totalAmount)) : detail?.totalAmount }}
         </el-descriptions-item>
-        <el-descriptions-item :label="t('common.status')">
+        <el-descriptions-item v-if="!approvalDetail" :label="t('common.status')">
           {{ detail ? orderStatusLabel(detail) : '' }}
         </el-descriptions-item>
         <el-descriptions-item :label="t('orders.buyer')">{{ detail?.buyerName || '—' }}</el-descriptions-item>
         <el-descriptions-item :label="t('orders.expected')">{{ detail?.expectedDate || '—' }}</el-descriptions-item>
-        <el-descriptions-item :label="t('orders.payableDue')">{{ detail?.payableDueDate || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="!approvalDetail || detail?.payableDueDate" :label="t('orders.payableDue')">{{ detail?.payableDueDate || '—' }}</el-descriptions-item>
         <el-descriptions-item :label="t('orders.paymentTerms')">{{ detail?.paymentTerms || '—' }}</el-descriptions-item>
         <template v-if="detail?.historical"><el-descriptions-item :label="t('historicalShipping.contract')">{{ detail.exportContractNo || '—' }}</el-descriptions-item><el-descriptions-item :label="t('historicalShipping.port')">{{ detail.destinationPort || '—' }}</el-descriptions-item></template>
-        <template v-if="detail?.historical"><el-descriptions-item label="来源">历史补录</el-descriptions-item><el-descriptions-item label="原下单日期">{{detail.originalDate}}</el-descriptions-item><el-descriptions-item label="录入人 / 时间">{{detail.recordedBy}} / {{formatTime(detail.recordedAt||'')}}</el-descriptions-item></template><el-descriptions-item :label="t('orders.remark')">{{ detail?.remark || '—' }}</el-descriptions-item>
-        <el-descriptions-item :label="t('orders.confirmations')">
+        <template v-if="detail?.historical"><el-descriptions-item label="来源">历史补录</el-descriptions-item><el-descriptions-item label="原下单日期">{{detail.originalDate}}</el-descriptions-item><el-descriptions-item label="录入人 / 时间">{{detail.recordedBy}} / {{formatTime(detail.recordedAt||'')}}</el-descriptions-item></template>
+        <el-descriptions-item v-if="detail?.status === 'PENDING_APPROVAL' && commonQuoteRemark" label="整份报价备注" :span="2"><span class="specification-remark">{{ commonQuoteRemark }}</span></el-descriptions-item>
+        <el-descriptions-item v-if="detail?.status !== 'PENDING_APPROVAL' || detail.remark" :label="detail?.status === 'PENDING_APPROVAL' ? '采购单备注' : t('orders.remark')">{{ detail?.remark || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="detail?.status !== 'PENDING_APPROVAL'" :label="t('orders.confirmations')">
           <template v-if="detail && confirmTag(detail)">{{ confirmTag(detail)!.label }}</template>
           <template v-else>—</template>
         </el-descriptions-item>
@@ -359,28 +373,43 @@
       </section>
       <div id="purchase-order-detail-attachments"></div>
 
+      <section v-if="commonQuoteRemark && detail?.status !== 'PENDING_APPROVAL'" class="draft-detail-remark">
+        <strong>整份报价备注</strong>
+        <div class="specification-remark">{{ commonQuoteRemark }}</div>
+      </section>
       <div v-if="compactDraftDetail" class="side-title draft-detail-table-heading">采购明细</div>
-      <el-table :data="detailItems" size="small">
+      <div v-if="approvalDetail" class="sub approval-table-context">
+        <span v-if="commonApprovalSource">{{ commonApprovalSource }}</span>
+        <span v-if="detail?.currency" class="approval-currency">报价币种：{{ detail.currency }}</span>
+      </div>
+      <el-table :data="detailItems" size="small" :class="{ 'approval-detail-lines': approvalDetail }">
         <el-table-column :label="compactDraftDetail ? '产品规格' : t('orders.product')" min-width="180">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/>
-            <div v-if="!compactDraftDetail || row.source === 'MANUAL' || row.contractNo || row.customerName || row.contractOwner" class="sub">
+            <div v-if="!commonApprovalSource && (!compactDraftDetail || row.source === 'MANUAL' || row.contractNo || row.customerName || row.contractOwner)" class="sub">
               <template v-if="row.source === 'MANUAL'">{{ t('orders.manual') }}</template>
               <template v-else>{{ row.contractNo }} · {{ row.customerName }}<template v-if="row.contractOwner"> · {{ t('orders.contractOwner') }} {{ row.contractOwner }}</template></template>
             </div>
-            <div v-if="row.negotiationRemark" class="sub specification-remark">规格备注：{{ row.negotiationRemark }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="备注" min-width="190" align="left">
+          <template #default="{ row }">
+            <div v-if="row.overallQuoteRemark && !commonQuoteRemark" class="sub specification-remark"><span>整份报价备注：</span>{{ row.overallQuoteRemark }}</div>
+            <div v-if="row.specificationRemark" class="sub specification-remark"><span>工厂规格备注：</span>{{ row.specificationRemark }}</div>
+            <div v-if="row.negotiationRemark" class="sub specification-remark"><span>议价备注：</span>{{ row.negotiationRemark }}</div>
+            <span v-if="!row.specificationRemark && !row.negotiationRemark && (!row.overallQuoteRemark || commonQuoteRemark)" class="sub">—</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('orders.orderQty')" width="100" align="right">
-          <template #default="{ row }"><span class="num">{{ compactDraftDetail && row.uomCode ? `${trim(row.qty)} ${row.uomCode}` : trim(row.qty) }}</span></template>
+          <template #default="{ row }"><span class="num">{{ (compactDraftDetail || approvalDetail) && row.uomCode ? `${trim(row.qty)} ${row.uomCode}` : trim(row.qty) }}</span></template>
         </el-table-column>
         <el-table-column :label="t('orders.unitPrice')" width="100" align="right">
-          <template #default="{ row }"><span class="num">{{ compactDraftDetail && row.unitPrice ? draftUnitPriceFormat.format(Number(row.unitPrice)) : trim(row.unitPrice) }}</span></template>
+          <template #default="{ row }"><span class="num">{{ approvalDetail ? approvalPriceFormat.format(Number(row.unitPrice)) : compactDraftDetail && row.unitPrice ? draftUnitPriceFormat.format(Number(row.unitPrice)) : trim(row.unitPrice) }}</span></template>
         </el-table-column>
         <el-table-column :label="t('orders.amount')" width="110" align="right">
-          <template #default="{ row }"><span class="num">{{ compactDraftDetail && row.amount ? draftTotalFormat.format(Number(row.amount)) : row.amount }}</span></template>
+          <template #default="{ row }"><span class="num">{{ (compactDraftDetail || approvalDetail) && row.amount ? draftTotalFormat.format(Number(row.amount)) : row.amount }}</span></template>
         </el-table-column>
-        <el-table-column v-if="!editableDraftDetail" :label="t(detail?.fulfillmentMode==='WAREHOUSE'?'purchaseFulfillment.completeWarehouse':'purchaseFulfillment.completeDelivery')" width="100" align="right">
+        <el-table-column v-if="!editableDraftDetail && detail?.status !== 'PENDING_APPROVAL'" :label="t(detail?.fulfillmentMode==='WAREHOUSE'?'purchaseFulfillment.completeWarehouse':'purchaseFulfillment.completeDelivery')" width="100" align="right">
           <template #default="{ row }">
             <span class="num" :class="{ dim: Number(row.receivedQty) === 0 }">{{ trim(row.receivedQty) }}</span>
           </template>
@@ -404,7 +433,7 @@
       </Teleport>
       <FilePreviewDialog v-model="draftFilePreviewOpen" :source="draftFilePreviewSource" :title="draftFilePreviewTitle" :content-type="draftFilePreviewType" />
 
-      <PurchaseQualityPanel compact v-if="detailOpen && detail && !editableDraftDetail" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
+      <PurchaseQualityPanel compact v-if="detailOpen && detail && !editableDraftDetail && detail.status !== 'PENDING_APPROVAL'" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
 
       <template v-if="!editableDraftDetail && detailReceipts.length">
         <div class="side-title">{{ t('orders.receipts') }}</div>
@@ -741,6 +770,8 @@ interface OrderItem {
   customerName: string
   source: string
   contractItemRemark?:string
+  overallQuoteRemark?: string
+  specificationRemark?: string
   negotiationRemark?: string
   contractOwner: string
 }
@@ -889,10 +920,24 @@ const deliveryPorts = ref<{ id: string; unLocode: string; nameZh: string; nameEn
 const detailOpen = ref(false)
 const detail = ref<Order | null>(null)
 const detailItems = ref<OrderItem[]>([])
+const approvalPriceFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+const approvalDetail = computed(() => detail.value?.status === 'PENDING_APPROVAL')
+const commonApprovalSource = computed(() => {
+  const items = detailItems.value
+  const first = items[0]
+  if (!approvalDetail.value || !first || first.source === 'MANUAL' || items.length < 2) return ''
+  if (!items.every(item => item.source === first.source && item.contractNo === first.contractNo && item.customerName === first.customerName && item.contractOwner === first.contractOwner)) return ''
+  return [first.contractNo, first.customerName, first.contractOwner && t('orders.contractOwner') + ' ' + first.contractOwner].filter(Boolean).join(' · ')
+})
+const commonQuoteRemark = computed(() => {
+  const first = detailItems.value[0]?.overallQuoteRemark
+  return first && detailItems.value.every(item => item.overallQuoteRemark === first) ? first : ''
+})
 const detailReceipts = ref<Receipt[]>([])
 const detailDraftFiles = ref<OrderDraftFile[]>([])
 const editableDraftDetail = computed(() => ['DRAFT', 'REJECTED'].includes(detail.value?.status ?? ''))
 const compactDraftDetail = computed(() => editableDraftDetail.value && !detail.value?.historical)
+const wideOrderDetail = computed(() => compactDraftDetail.value || detail.value?.status === 'PENDING_APPROVAL')
 const draftFilePreviewOpen = ref(false)
 const draftFilePreviewSource = ref<Blob | null>(null)
 const draftFilePreviewTitle = ref('')
@@ -1926,6 +1971,12 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.approval-detail-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-right: 26px; }
+.approval-detail-actions { margin-left: auto; }
+.approval-table-context { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 8px 0; }
+.approval-currency { margin-inline-start: auto; white-space: nowrap; }
+.approval-detail-lines .specification-remark { color: #273e50; }
+.approval-detail-lines .specification-remark span { color: #617485; }
 .specification-remark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;

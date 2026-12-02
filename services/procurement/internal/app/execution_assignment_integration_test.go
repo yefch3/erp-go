@@ -89,7 +89,7 @@ func TestExecutionAssignmentDispatchAndDraft(t *testing.T) {
 		Scopes: access, Permissions: access, People: access, Approvals: approval})
 	save := func(op Operator, price string) ExecutionSupplierQuote {
 		t.Helper()
-		q, err := svc.SaveExecutionSupplierQuote(ctx, tenant, SaveExecutionSupplierQuoteInput{RequirementID: requirement, SupplierID: 6, Currency: "CNY", UnitPrice: price, PaymentTerms: "T/T"}, op)
+		q, err := svc.SaveExecutionSupplierQuote(ctx, tenant, SaveExecutionSupplierQuoteInput{RequirementID: requirement, SupplierID: 6, Currency: "CNY", UnitPrice: price, PaymentTerms: "T/T", Remark: "统一条款", SpecificationRemark: op.Name + " 包装要求"}, op)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -144,7 +144,7 @@ func TestExecutionAssignmentDispatchAndDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := run(other, assign).ID
-	if got := run(other, ExecutionAssignmentInput{Action: "list", RequirementID: requirement}).Assignments; len(got) != 1 || got[0].QuoteID != mine.ID {
+	if got := run(other, ExecutionAssignmentInput{Action: "list", RequirementID: requirement}).Assignments; len(got) != 1 || got[0].QuoteID != mine.ID || got[0].SpecificationRemark != buyer.Name+" 包装要求" {
 		t.Fatalf("selection-only user cannot see their selection: %+v", got)
 	}
 	access.selectors[manager.ID] = true
@@ -163,6 +163,9 @@ func TestExecutionAssignmentDispatchAndDraft(t *testing.T) {
 	}
 	if tasks := run(other, ExecutionAssignmentInput{Action: "inbox"}).Assignments; len(tasks) != 0 {
 		t.Fatalf("peer inbox: %+v", tasks)
+	}
+	if _, err := svc.SaveExecutionSupplierQuote(ctx, tenant, SaveExecutionSupplierQuoteInput{ID: mine.ID, RequirementID: requirement, SupplierID: 6, Currency: "CNY", UnitPrice: "3.8", PaymentTerms: "T/T", SpecificationRemark: "指派后修订"}, buyer); err != nil {
+		t.Fatal(err)
 	}
 	negotiate := ExecutionAssignmentInput{ID: id, RequirementID: requirement, Action: "negotiate", Price: "3.5", Date: "2027-01-01", Terms: "T/T", Remark: "议价备注"}
 	if _, err := svc.ManageExecutionAssignment(ctx, tenant, other, negotiate); err == nil {
@@ -186,7 +189,7 @@ func TestExecutionAssignmentDispatchAndDraft(t *testing.T) {
 		t.Fatalf("owner=%d remark=%q err=%v", head.BuyerID, head.Remark, err)
 	}
 	items, err := svc.OrderItems(ctx, tenant, po)
-	if err != nil || len(items) != 1 || items[0].NegotiationRemark != "议价备注" {
+	if err != nil || len(items) != 1 || items[0].OverallQuoteRemark != "统一条款" || items[0].NegotiationRemark != "议价备注" || items[0].SpecificationRemark != buyer.Name+" 包装要求" {
 		t.Fatalf("specification remarks = %+v, error = %v", items, err)
 	}
 	var terms string

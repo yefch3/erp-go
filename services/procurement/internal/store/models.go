@@ -444,23 +444,25 @@ type ProcurementReworkRequest struct {
 }
 
 type PurchaseExecutionAssignment struct {
-	ID              int64
-	TenantID        int64
-	RequirementID   int64
-	QuoteID         int64
-	BuyerID         int64
-	BuyerName       string
-	Quantity        pgtype.Numeric
-	Instructions    string
-	AssignedBy      int64
-	ChangedBy       int64
-	NegotiatedPrice pgtype.Numeric
-	ExpectedDate    pgtype.Date
-	PaymentTerms    string
-	Remark          string
-	PoID            *int64
-	Cancelled       bool
-	UpdatedAt       pgtype.Timestamptz
+	ID                  int64
+	TenantID            int64
+	RequirementID       int64
+	QuoteID             int64
+	BuyerID             int64
+	BuyerName           string
+	Quantity            pgtype.Numeric
+	Instructions        string
+	AssignedBy          int64
+	ChangedBy           int64
+	NegotiatedPrice     pgtype.Numeric
+	ExpectedDate        pgtype.Date
+	PaymentTerms        string
+	Remark              string
+	PoID                *int64
+	Cancelled           bool
+	UpdatedAt           pgtype.Timestamptz
+	SpecificationRemark string
+	OverallQuoteRemark  string
 }
 
 type PurchaseExecutionAssignmentFile struct {
@@ -515,6 +517,7 @@ type PurchaseExecutionSupplierQuote struct {
 	CalculatedAt        pgtype.Timestamptz
 	CalculatedByID      int64
 	CalculatedByName    string
+	SpecificationRemark string
 }
 
 type PurchaseInspection struct {
@@ -681,24 +684,26 @@ type PurchaseOrderImport struct {
 }
 
 type PurchaseOrderItem struct {
-	ID                 int64
-	TenantID           int64
-	PoID               int64
-	RequirementID      int64
-	ProductID          int64
-	SkuID              *int64
-	ProductCode        string
-	ProductName        string
-	Spec               string
-	UomID              int64
-	UomCode            string
-	Qty                pgtype.Numeric
-	UnitPrice          pgtype.Numeric
-	Amount             pgtype.Numeric
-	ReceivedQty        pgtype.Numeric
-	ExecutionQuoteID   *int64
-	PriceMissing       bool
-	ContractItemRemark string
+	ID                  int64
+	TenantID            int64
+	PoID                int64
+	RequirementID       int64
+	ProductID           int64
+	SkuID               *int64
+	ProductCode         string
+	ProductName         string
+	Spec                string
+	UomID               int64
+	UomCode             string
+	Qty                 pgtype.Numeric
+	UnitPrice           pgtype.Numeric
+	Amount              pgtype.Numeric
+	ReceivedQty         pgtype.Numeric
+	ExecutionQuoteID    *int64
+	PriceMissing        bool
+	ContractItemRemark  string
+	SpecificationRemark string
+	OverallQuoteRemark  string
 }
 
 type PurchaseOrderPaymentClosure struct {

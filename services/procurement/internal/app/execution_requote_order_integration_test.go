@@ -92,12 +92,18 @@ func TestExecutionRequoteReusesEditableSupplierDraft(t *testing.T) {
 		t.Fatalf("clicking cleared quote should select it again, got %#v", selectedAgain)
 	}
 
+	if _, err = pool.Exec(ctx, `UPDATE purchase_execution_supplier_quotes SET specification_remark='逐卷贴标' WHERE tenant_id=$1 AND id=$2`, tenantID, revisedQuoteID); err != nil {
+		t.Fatal(err)
+	}
 	revised, err := svc.CreateOrder(ctx, tenantID, input("55", revisedQuoteID), op)
 	if err != nil {
 		t.Fatalf("rejected final requote should be reusable: %v", err)
 	}
 	if revised.ID != first.ID || revised.PoNo != "CT-REQUOTE-RETRY" || revised.Status != "DRAFT" {
 		t.Fatalf("revised order=%#v, first=%#v", revised, first)
+	}
+	if _, err = pool.Exec(ctx, `UPDATE purchase_execution_supplier_quotes SET specification_remark='新条款' WHERE tenant_id=$1 AND id=$2`, tenantID, revisedQuoteID); err != nil {
+		t.Fatal(err)
 	}
 	retried, err := svc.CreateOrder(ctx, tenantID, input("55", revisedQuoteID), op)
 	if err != nil || retried.ID != first.ID {
@@ -113,6 +119,10 @@ func TestExecutionRequoteReusesEditableSupplierDraft(t *testing.T) {
 	}
 	if orderCount != 1 || lineCount != 1 || storedPrice != "55.0000" {
 		t.Fatalf("orders=%d lines=%d price=%s", orderCount, lineCount, storedPrice)
+	}
+	items, err := svc.OrderItems(ctx, tenantID, revised.ID)
+	if err != nil || len(items) != 1 || items[0].SpecificationRemark != "逐卷贴标" {
+		t.Fatalf("draft snapshot %+v, err %v", items, err)
 	}
 	var storedQuoteID int64
 	if err = pool.QueryRow(ctx, `SELECT execution_quote_id FROM purchase_order_items WHERE tenant_id=$1 AND po_id=$2`, tenantID, revised.ID).Scan(&storedQuoteID); err != nil || storedQuoteID != revisedQuoteID {

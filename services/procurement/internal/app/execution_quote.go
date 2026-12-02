@@ -13,6 +13,7 @@ import (
 )
 
 type ExecutionSupplierQuote struct {
+	SpecificationRemark                             string
 	ID, RequirementID, SupplierID, CreatedByID      int64
 	SupplierCode, SupplierName, Currency, UnitPrice string
 	ExpectedDate, PaymentTerms, ValidUntil, Remark  string
@@ -27,6 +28,7 @@ type ExecutionSupplierQuote struct {
 }
 
 type SaveExecutionSupplierQuoteInput struct {
+	SpecificationRemark                                                 string
 	ID, RequirementID, SupplierID                                       int64
 	Currency, UnitPrice, ExpectedDate, PaymentTerms, ValidUntil, Remark string
 	QuoteCategory, Incoterm, CalculatedUnitPrice, CalculationInput      string
@@ -34,7 +36,7 @@ type SaveExecutionSupplierQuoteInput struct {
 
 func (s *Service) ListExecutionSupplierQuotes(ctx context.Context, tenantID, requirementID int64) ([]ExecutionSupplierQuote, error) {
 	rows, err := s.pool.Query(ctx, `SELECT id,requirement_id,supplier_id,supplier_code,supplier_name,currency,unit_price::text,
-		coalesce(expected_date::text,''),payment_terms,coalesce(valid_until::text,''),remark,created_by_id,created_by_name,
+		coalesce(expected_date::text,''),payment_terms,coalesce(valid_until::text,''),remark,specification_remark,created_by_id,created_by_name,
 		created_at::text,updated_at::text,selected,selected_by_id,selected_by_name,coalesce(selected_at::text,''),quote_category,incoterm,
 		coalesce(calculated_unit_price::text,''),calculation_input::text,coalesce(calculated_at::text,''),calculated_by_id,calculated_by_name FROM purchase_execution_supplier_quotes
 		WHERE tenant_id=$1 AND requirement_id=$2 ORDER BY updated_at DESC,id DESC`, tenantID, requirementID)
@@ -46,7 +48,7 @@ func (s *Service) ListExecutionSupplierQuotes(ctx context.Context, tenantID, req
 	for rows.Next() {
 		var q ExecutionSupplierQuote
 		if err := rows.Scan(&q.ID, &q.RequirementID, &q.SupplierID, &q.SupplierCode, &q.SupplierName, &q.Currency, &q.UnitPrice,
-			&q.ExpectedDate, &q.PaymentTerms, &q.ValidUntil, &q.Remark, &q.CreatedByID, &q.CreatedByName, &q.CreatedAt, &q.UpdatedAt,
+			&q.ExpectedDate, &q.PaymentTerms, &q.ValidUntil, &q.Remark, &q.SpecificationRemark, &q.CreatedByID, &q.CreatedByName, &q.CreatedAt, &q.UpdatedAt,
 			&q.Selected, &q.SelectedByID, &q.SelectedByName, &q.SelectedAt, &q.QuoteCategory, &q.Incoterm, &q.CalculatedUnitPrice, &q.CalculationInput, &q.CalculatedAt, &q.CalculatedByID, &q.CalculatedByName); err != nil {
 			return nil, err
 		}
@@ -144,9 +146,9 @@ func (s *Service) SaveExecutionSupplierQuote(ctx context.Context, tenantID int64
 		}
 		if in.ID == 0 {
 			return tx.QueryRow(ctx, `INSERT INTO purchase_execution_supplier_quotes
-			(tenant_id,requirement_id,supplier_id,supplier_code,supplier_name,currency,unit_price,expected_date,payment_terms,valid_until,remark,created_by_id,created_by_name,quote_category,incoterm)
-			VALUES($1,$2,$3,$4,$5,$6,$7::numeric,nullif($8,'')::date,$9,nullif($10,'')::date,$11,$12,$13,$14,$15) RETURNING id`,
-				tenantID, in.RequirementID, supplier.ID, supplier.Code, supplier.Name, in.Currency, price.String(), in.ExpectedDate, strings.TrimSpace(in.PaymentTerms), in.ValidUntil, strings.TrimSpace(in.Remark), op.ID, op.Name, in.QuoteCategory, strings.TrimSpace(in.Incoterm)).Scan(&id)
+			(tenant_id,requirement_id,supplier_id,supplier_code,supplier_name,currency,unit_price,expected_date,payment_terms,valid_until,remark,created_by_id,created_by_name,quote_category,incoterm,specification_remark)
+			VALUES($1,$2,$3,$4,$5,$6,$7::numeric,nullif($8,'')::date,$9,nullif($10,'')::date,$11,$12,$13,$14,$15,$16) RETURNING id`,
+				tenantID, in.RequirementID, supplier.ID, supplier.Code, supplier.Name, in.Currency, price.String(), in.ExpectedDate, strings.TrimSpace(in.PaymentTerms), in.ValidUntil, strings.TrimSpace(in.Remark), op.ID, op.Name, in.QuoteCategory, strings.TrimSpace(in.Incoterm), strings.TrimSpace(in.SpecificationRemark)).Scan(&id)
 		}
 		var supplierID int64
 		var currency string
@@ -165,9 +167,9 @@ func (s *Service) SaveExecutionSupplierQuote(ctx context.Context, tenantID int64
 			return apierr.Conflict("EXECUTION_QUOTE_ASSIGNED", "已选定的报价不可更换工厂或币种")
 		}
 		_, err = tx.Exec(ctx, `UPDATE purchase_execution_supplier_quotes SET supplier_id=$4,supplier_code=$5,supplier_name=$6,currency=$7,unit_price=$8::numeric,
-			expected_date=nullif($9,'')::date,payment_terms=$10,valid_until=nullif($11,'')::date,remark=$12,quote_category=$13,incoterm=$14,
+			expected_date=nullif($9,'')::date,payment_terms=$10,valid_until=nullif($11,'')::date,remark=$12,quote_category=$13,incoterm=$14,specification_remark=$15,
 			calculated_unit_price=NULL,calculation_input='{}',calculated_at=NULL,calculated_by_id=0,calculated_by_name='',updated_at=now()
-			WHERE tenant_id=$1 AND id=$2 AND requirement_id=$3`, tenantID, in.ID, in.RequirementID, supplier.ID, supplier.Code, supplier.Name, in.Currency, price.String(), in.ExpectedDate, strings.TrimSpace(in.PaymentTerms), in.ValidUntil, strings.TrimSpace(in.Remark), in.QuoteCategory, strings.TrimSpace(in.Incoterm))
+			WHERE tenant_id=$1 AND id=$2 AND requirement_id=$3`, tenantID, in.ID, in.RequirementID, supplier.ID, supplier.Code, supplier.Name, in.Currency, price.String(), in.ExpectedDate, strings.TrimSpace(in.PaymentTerms), in.ValidUntil, strings.TrimSpace(in.Remark), in.QuoteCategory, strings.TrimSpace(in.Incoterm), strings.TrimSpace(in.SpecificationRemark))
 		id = in.ID
 		return err
 	})
@@ -215,9 +217,9 @@ func (s *Service) DeleteExecutionSupplierQuote(ctx context.Context, tenantID, re
 func (s *Service) executionSupplierQuoteByID(ctx context.Context, tenantID, id int64) (ExecutionSupplierQuote, error) {
 	var q ExecutionSupplierQuote
 	err := s.pool.QueryRow(ctx, `SELECT id,requirement_id,supplier_id,supplier_code,supplier_name,currency,unit_price::text,
-		coalesce(expected_date::text,''),payment_terms,coalesce(valid_until::text,''),remark,created_by_id,created_by_name,created_at::text,updated_at::text,
+		coalesce(expected_date::text,''),payment_terms,coalesce(valid_until::text,''),remark,specification_remark,created_by_id,created_by_name,created_at::text,updated_at::text,
 		selected,selected_by_id,selected_by_name,coalesce(selected_at::text,''),quote_category,incoterm,coalesce(calculated_unit_price::text,''),calculation_input::text,coalesce(calculated_at::text,''),calculated_by_id,calculated_by_name
-		FROM purchase_execution_supplier_quotes WHERE tenant_id=$1 AND id=$2`, tenantID, id).Scan(&q.ID, &q.RequirementID, &q.SupplierID, &q.SupplierCode, &q.SupplierName, &q.Currency, &q.UnitPrice, &q.ExpectedDate, &q.PaymentTerms, &q.ValidUntil, &q.Remark, &q.CreatedByID, &q.CreatedByName, &q.CreatedAt, &q.UpdatedAt, &q.Selected, &q.SelectedByID, &q.SelectedByName, &q.SelectedAt, &q.QuoteCategory, &q.Incoterm, &q.CalculatedUnitPrice, &q.CalculationInput, &q.CalculatedAt, &q.CalculatedByID, &q.CalculatedByName)
+		FROM purchase_execution_supplier_quotes WHERE tenant_id=$1 AND id=$2`, tenantID, id).Scan(&q.ID, &q.RequirementID, &q.SupplierID, &q.SupplierCode, &q.SupplierName, &q.Currency, &q.UnitPrice, &q.ExpectedDate, &q.PaymentTerms, &q.ValidUntil, &q.Remark, &q.SpecificationRemark, &q.CreatedByID, &q.CreatedByName, &q.CreatedAt, &q.UpdatedAt, &q.Selected, &q.SelectedByID, &q.SelectedByName, &q.SelectedAt, &q.QuoteCategory, &q.Incoterm, &q.CalculatedUnitPrice, &q.CalculationInput, &q.CalculatedAt, &q.CalculatedByID, &q.CalculatedByName)
 	if err == pgx.ErrNoRows {
 		return q, apierr.NotFound("EXECUTION_QUOTE_NOT_FOUND", "实单报价不存在")
 	}
