@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="business-workspace business-list">
     <div class="page-head">
       <h2>{{ t('products.title') }}</h2>
       <div class="head-actions">
@@ -8,8 +8,8 @@
       </div>
     </div>
 
-    <el-card shadow="never">
-      <div class="filters">
+    <el-card class="business-list-panel" shadow="never">
+      <div class="business-list-toolbar filters">
         <el-input
           v-model="keyword"
           :placeholder="t('products.searchPlaceholder')"
@@ -25,7 +25,7 @@
         <el-checkbox v-model="showInactive" @change="reload">{{ t('products.showInactive') }}</el-checkbox>
       </div>
 
-      <el-table :data="products" v-loading="loading">
+      <el-table class="business-list-table" :data="products" v-loading="loading">
         <el-table-column prop="code" :label="t('products.code')" width="110" />
         <el-table-column :label="t('products.name')" min-width="200">
           <template #default="{ row }">

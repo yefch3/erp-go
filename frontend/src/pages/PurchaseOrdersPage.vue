@@ -1,11 +1,11 @@
 <template>
-  <div class="purchase-orders-page">
+  <div class="business-workspace business-list purchase-orders-page">
     <WorkflowPageHeader :title="t('orders.title')" :description="t('orders.subtitle')"><template #actions><el-button v-if="canWrite" type="primary" @click="historyId='';historyOpen=true">补录历史采购单</el-button></template></WorkflowPageHeader>
 
     <HistoricalPurchaseOrderDialog v-model="historyOpen" :order-id="historyId" @saved="(s:string)=>{status=s;reload()}" />
     <HistoricalShippingContextDialog v-model="tradeContextOpen" :order="tradeContextOrder" @saved="reload" />
     <OrderBuyerDialog v-model="buyerOpen" :order="buyerOrder" @saved="reload" />
-    <el-card shadow="never">
+    <el-card class="business-list-panel" shadow="never">
       <el-radio-group v-model="status" class="tabs" @change="reload">
         <el-radio-button value="DRAFT">{{ t('orders.statuses.DRAFT') }}</el-radio-button>
         <el-radio-button value="PENDING_APPROVAL">{{ t('orders.statuses.PENDING_APPROVAL') }}</el-radio-button>
@@ -16,7 +16,7 @@
         <el-radio-button value="HISTORY">{{ t('orders.statuses.HISTORY') }}</el-radio-button>
       </el-radio-group>
 
-      <div class="filters">
+      <div class="business-list-toolbar filters">
         <el-input
           v-model="keyword"
           :placeholder="t('orders.searchPlaceholder')"
@@ -29,7 +29,7 @@
         <el-button v-if="orderColumns.customized.value" link @click="orderColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
 
-      <el-table :data="rows" v-loading="loading" class="orders-table">
+      <el-table :data="rows" v-loading="loading" class="business-list-table orders-table">
         <el-table-column v-for="column in orderColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="orderColumns.canMoveLeft(column.key)" :can-move-right="orderColumns.canMoveRight(column.key)" @move-left="orderColumns.moveBy(column.key,-1)" @move-right="orderColumns.moveBy(column.key,1)" /></template>
           <template #default="{ row }">
@@ -50,10 +50,17 @@
            </template>
            <template v-else-if="column.key==='expectedDate'">{{ row.expectedDate || '—' }}</template>
            <template v-else-if="column.key==='status'">
-            <el-tag v-if="showOrderStage(row)" size="small" :type="statusType(row.status)" effect="plain">
+            <el-tag v-if="status === 'PENDING_CONTRACT'" size="small" :type="row.signedContractUploadedAt ? 'primary' : 'warning'" effect="light">
+              {{ row.signedContractUploadedAt ? '待财务核验合同' : '待上传签署合同' }}
+            </el-tag>
+            <template v-else-if="status === 'ORDERED' && row.businessType === 'PROCUREMENT'">
+              <el-tag v-if="inspectionTags[row.id]" size="small" :type="inspectionTags[row.id].type" effect="light">{{ inspectionTags[row.id].label }}</el-tag>
+              <span v-else class="sub">读取中…</span>
+            </template>
+            <el-tag v-else-if="status === 'ORDERED' || showOrderStage(row)" size="small" :type="statusType(row.status)" effect="plain">
               {{ orderStatusLabel(row) }}
             </el-tag>
-            <el-tag v-if="confirmTag(row)" size="small" effect="plain" :type="confirmTag(row)!.type" style="margin-left: 4px">
+            <el-tag v-if="status !== 'PENDING_CONTRACT' && status !== 'ORDERED' && confirmTag(row)" size="small" effect="plain" :type="confirmTag(row)!.type" style="margin-left: 4px">
               {{ confirmTag(row)!.label }}
             </el-tag>
             <el-tag v-if="row.closedAt" size="small" type="success" style="margin-left: 4px">
@@ -221,7 +228,9 @@
         <el-table-column label="产品规格" min-width="220">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name />
-            <div v-if="row.negotiationRemark" class="sub specification-remark">规格备注：{{ row.negotiationRemark }}</div>
+            <div v-if="row.overallQuoteRemark" class="sub specification-remark">整份报价备注：{{ row.overallQuoteRemark }}</div>
+            <div v-if="row.specificationRemark" class="sub specification-remark">工厂规格备注：{{ row.specificationRemark }}</div>
+            <div v-if="row.negotiationRemark" class="sub specification-remark">议价备注：{{ row.negotiationRemark }}</div>
           </template>
         </el-table-column>
         <el-table-column label="数量 / 单位" width="155">
@@ -296,93 +305,117 @@
 
     <el-dialog
       v-model="detailOpen" :title="detail?.poNo"
-      :width="detail?.historical ? 'min(1040px,94vw)' : compactDraftDetail ? 'min(1120px, calc(100vw - 32px))' : '820px'"
-      :top="detail?.historical || compactDraftDetail ? '5vh' : '15vh'"
+      :width="detail?.historical ? 'min(1040px,94vw)' : wideOrderDetail ? 'min(1120px, calc(100vw - 32px))' : '820px'"
+      :top="detail?.historical || wideOrderDetail ? '5vh' : '15vh'"
       :class="{ 'historical-order-detail': detail?.historical, 'compact-draft-detail': compactDraftDetail }"
     >
+      <template v-if="wideOrderDetail && detail" #header="{ titleId, titleClass }">
+        <div class="approval-detail-header">
+          <span :id="titleId" :class="titleClass">{{ detail.poNo }}</span>
+          <el-tag size="small" :type="compactDraftDetail ? (detail.status === 'REJECTED' ? 'danger' : 'info') : 'primary'">{{ contractDetail && detail.signedContractUploadedAt ? '待财务核验合同' : orderStatusLabel(detail) }}</el-tag>
+          <div v-if="approvalTaskFor(detail)" class="approval-detail-actions">
+            <el-button size="small" type="success" @click="actOnOrderApproval(detail, 'APPROVE')">{{ t('todos.approve') }}</el-button>
+            <el-button size="small" type="danger" @click="actOnOrderApproval(detail, 'REJECT')">{{ t('todos.reject') }}</el-button>
+          </div>
+          <el-button v-else-if="(contractDetail || compactDraftDetail || orderedDetail) && detailNext && detailNext.key !== 'detail'" class="approval-detail-actions" size="small" :type="detailNext.tone" @click="runDetailNext">{{ detailNext.label }}</el-button>
+        </div>
+      </template>
       <!-- B5 尾巴：看完单子不用回列表找按钮——下一步就在眼前。 -->
-      <div v-if="detail && approvalTaskFor(detail)" class="next-step">
+      <div v-if="!wideOrderDetail && detail && approvalTaskFor(detail)" class="next-step">
         <span class="next-step-label">{{ t('orders.approvalDecision') }}</span>
         <el-button size="small" type="success" @click="actOnOrderApproval(detail, 'APPROVE')">{{ t('todos.approve') }}</el-button>
         <el-button size="small" type="danger" @click="actOnOrderApproval(detail, 'REJECT')">{{ t('todos.reject') }}</el-button>
       </div>
-      <div v-else-if="detailNext && !compactDraftDetail" class="next-step">
+      <div v-else-if="detailNext && !compactDraftDetail && !contractDetail && !orderedDetail" class="next-step">
         <span class="next-step-label">{{ t('orders.nextStep') }}</span>
         <el-button size="small" :type="detailNext.tone" @click="runDetailNext">{{ detailNext.label }}</el-button>
       </div>
-      <section v-if="compactDraftDetail && detail" class="draft-detail-summary">
-        <header class="draft-detail-heading">
-          <el-tag size="small" :type="detail.status === 'REJECTED' ? 'danger' : 'info'">{{ orderStatusLabel(detail) }}</el-tag>
-          <el-button v-if="detailNext" size="small" :type="detailNext.tone" @click="runDetailNext">{{ detailNext.label }}</el-button>
-        </header>
-        <dl class="draft-detail-facts">
-          <div><dt>{{ t('orders.supplier') }}</dt><dd>{{ detail.supplierName || '—' }}</dd></div>
-          <div><dt>{{ t('orders.buyer') }}</dt><dd>{{ detail.buyerName || '—' }}</dd></div>
-          <div><dt>{{ t('orders.expected') }}</dt><dd>{{ detail.expectedDate || '—' }}</dd></div>
-          <div><dt>{{ t('orders.payableDue') }}</dt><dd>{{ detail.payableDueDate || '—' }}</dd></div>
-          <div><dt>{{ t('orders.amount') }}</dt><dd class="num">{{ draftTotalFormat.format(Number(detail.totalAmount)) }} {{ detail.currency }}</dd></div>
-          <div class="draft-payment-terms"><dt>{{ t('orders.paymentTerms') }}</dt><dd>{{ detail.paymentTerms || '—' }}</dd></div>
-        </dl>
-      </section>
-      <el-descriptions v-else :column="detail?.historical ? 2 : 3" :label-width="detail?.historical ? 110 : undefined" border size="small" class="desc">
+      <el-descriptions :column="detail?.historical ? 2 : 3" :label-width="detail?.historical ? 110 : undefined" border size="small" class="desc">
         <el-descriptions-item :label="t('orders.supplier')">{{ detail?.supplierName || (detail?.historical ? '待补充供应商' : '—') }}</el-descriptions-item>
         <el-descriptions-item :label="t('orders.amount')">
-          {{ detail?.currency }} {{ detail?.totalAmount }}
+          {{ detail?.currency }} {{ wideOrderDetail && detail ? draftTotalFormat.format(Number(detail.totalAmount)) : detail?.totalAmount }}
         </el-descriptions-item>
-        <el-descriptions-item :label="t('common.status')">
+        <el-descriptions-item v-if="!wideOrderDetail" :label="t('common.status')">
           {{ detail ? orderStatusLabel(detail) : '' }}
         </el-descriptions-item>
         <el-descriptions-item :label="t('orders.buyer')">{{ detail?.buyerName || '—' }}</el-descriptions-item>
         <el-descriptions-item :label="t('orders.expected')">{{ detail?.expectedDate || '—' }}</el-descriptions-item>
-        <el-descriptions-item :label="t('orders.payableDue')">{{ detail?.payableDueDate || '—' }}</el-descriptions-item>
-        <el-descriptions-item :label="t('orders.paymentTerms')">{{ detail?.paymentTerms || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="!wideOrderDetail || ((contractDetail || orderedDetail) && detail?.payableDueDate)" :label="t('orders.payableDue')">{{ detail?.payableDueDate || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="!orderedDetail || detail?.paymentTerms" :span="(compactDraftDetail || approvalDetail) && !detail?.payableDueDate ? 2 : 1" :label="t('orders.paymentTerms')">{{ detail?.paymentTerms || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="(compactDraftDetail || approvalDetail) && detail?.payableDueDate" :label="t('orders.payableDue')">{{ detail?.payableDueDate || '—' }}</el-descriptions-item>
         <template v-if="detail?.historical"><el-descriptions-item :label="t('historicalShipping.contract')">{{ detail.exportContractNo || '—' }}</el-descriptions-item><el-descriptions-item :label="t('historicalShipping.port')">{{ detail.destinationPort || '—' }}</el-descriptions-item></template>
-        <template v-if="detail?.historical"><el-descriptions-item label="来源">历史补录</el-descriptions-item><el-descriptions-item label="原下单日期">{{detail.originalDate}}</el-descriptions-item><el-descriptions-item label="录入人 / 时间">{{detail.recordedBy}} / {{formatTime(detail.recordedAt||'')}}</el-descriptions-item></template><el-descriptions-item :label="t('orders.remark')">{{ detail?.remark || '—' }}</el-descriptions-item>
-        <el-descriptions-item :label="t('orders.confirmations')">
+        <template v-if="detail?.historical"><el-descriptions-item label="来源">历史补录</el-descriptions-item><el-descriptions-item label="原下单日期">{{detail.originalDate}}</el-descriptions-item><el-descriptions-item label="录入人 / 时间">{{detail.recordedBy}} / {{formatTime(detail.recordedAt||'')}}</el-descriptions-item></template>
+        <el-descriptions-item v-if="!wideOrderDetail || detail?.remark" :span="compactDraftDetail || approvalDetail || orderedDetail ? 3 : 1" :label="wideOrderDetail ? '采购单备注' : t('orders.remark')">{{ detail?.remark || '—' }}</el-descriptions-item>
+        <el-descriptions-item v-if="contractDetail" label="签署合同">
+          {{ detail?.signedContractUploadedAt ? '双方签署合同已上传' : '待上传双方签署合同' }}
+        </el-descriptions-item>
+        <el-descriptions-item v-if="!compactDraftDetail && detail?.status !== 'PENDING_APPROVAL' && (!(contractDetail || orderedDetail) || (detail && confirmTag(detail)?.type !== 'info'))" :label="contractDetail || orderedDetail ? '供应商履约反馈' : t('orders.confirmations')">
           <template v-if="detail && confirmTag(detail)">{{ confirmTag(detail)!.label }}</template>
           <template v-else>—</template>
         </el-descriptions-item>
+        <el-descriptions-item v-if="wideOrderDetail && commonQuoteRemark" label="整份报价备注" :span="3"><div class="specification-remark">{{ commonQuoteRemark }}</div></el-descriptions-item>
+        <el-descriptions-item v-for="[remark, products] in groupedQuoteRemarks" :key="remark" label="整份报价备注" :span="3">
+          <div class="sub">{{ products.join('；') }}</div>
+          <div class="specification-remark">{{ remark }}</div>
+        </el-descriptions-item>
       </el-descriptions>
 
-      <section v-if="detail?.signedContractUploadedAt" class="order-draft-files">
+      <section v-if="contractDetail && detail?.signedContractUploadedAt" class="signed-contract-row">
+        <strong>双方签署的采购合同</strong>
+        <a v-if="detail.signedContractUrl" :href="detail.signedContractUrl" target="_blank" rel="noopener noreferrer">{{ detail.signedContractName || '查看签署合同' }}</a>
+        <span v-else>{{ detail.signedContractName }}（附件链接暂不可用，请刷新）</span>
+        <small>财务核验入口：出账 → 待合同核验</small>
+      </section>
+      <section v-else-if="detail?.signedContractUploadedAt" class="order-draft-files">
         <div class="side-title">双方签署的采购合同</div>
         <p><a v-if="detail.signedContractUrl" :href="detail.signedContractUrl" target="_blank" rel="noopener noreferrer">{{detail.signedContractName}} · 查看合同附件</a><span v-else>{{detail.signedContractName}}（附件链接暂不可用，请刷新）</span></p>
-        <p v-if="detail.remark && detail.remark !== detail.paymentTerms" class="sub">{{ t('orders.remark') }}：{{ detail.remark }}</p>
+        <p v-if="!contractDetail && detail.remark && detail.remark !== detail.paymentTerms" class="sub">{{ t('orders.remark') }}：{{ detail.remark }}</p>
         <p class="sub">{{detail.contractVerifiedAt?'已完成财务核验':'等待财务在“出账 → 待合同核验”中核验签署合同。'}}</p>
         <p v-if="detail.contractVerifiedAt" class="sub">核验人：{{detail.contractVerifiedByName||'—'}}；核验时间：{{formatTime(detail.contractVerifiedAt)}}</p>
       </section>
 
       <el-alert v-if="detail?.status === 'REJECTED' && detail.rejectReason" :title="detail.rejectReason" type="error" :closable="false" show-icon />
-      <section v-if="compactDraftDetail && detail?.remark" class="draft-detail-remark">
-        <h3 class="side-title">{{ t('orders.remark') }}</h3>
-        <p>{{ detail.remark }}</p>
-      </section>
       <div id="purchase-order-detail-attachments"></div>
 
-      <div v-if="compactDraftDetail" class="side-title draft-detail-table-heading">采购明细</div>
-      <el-table :data="detailItems" size="small">
-        <el-table-column :label="compactDraftDetail ? '产品规格' : t('orders.product')" min-width="180">
+      <section v-if="commonQuoteRemark && !wideOrderDetail" class="draft-detail-remark">
+        <strong>整份报价备注</strong>
+        <div class="specification-remark">{{ commonQuoteRemark }}</div>
+      </section>
+      <div v-if="wideOrderDetail" class="sub approval-table-context">
+        <span v-if="commonDetailSource">{{ commonDetailSource }}</span>
+        <span v-if="detail?.currency" class="approval-currency">报价币种：{{ detail.currency }}</span>
+      </div>
+      <el-table :data="detailItems" size="small" :class="{ 'approval-detail-lines': wideOrderDetail }">
+        <el-table-column :label="wideOrderDetail ? '产品规格' : t('orders.product')" min-width="180">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/>
-            <div v-if="!compactDraftDetail || row.source === 'MANUAL' || row.contractNo || row.customerName || row.contractOwner" class="sub">
+            <div v-if="!commonDetailSource && (!compactDraftDetail || row.source === 'MANUAL' || row.contractNo || row.customerName || row.contractOwner)" class="sub">
               <template v-if="row.source === 'MANUAL'">{{ t('orders.manual') }}</template>
+              <template v-else-if="wideOrderDetail">{{ contractSourceLabel(row) }}</template>
               <template v-else>{{ row.contractNo }} · {{ row.customerName }}<template v-if="row.contractOwner"> · {{ t('orders.contractOwner') }} {{ row.contractOwner }}</template></template>
             </div>
-            <div v-if="row.negotiationRemark" class="sub specification-remark">规格备注：{{ row.negotiationRemark }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column label="备注" min-width="190" align="left">
+          <template #default="{ row }">
+            <div v-if="row.overallQuoteRemark && !commonQuoteRemark && !groupedQuoteRemarks.size" class="sub specification-remark"><span>整份报价备注：</span>{{ row.overallQuoteRemark }}</div>
+            <div v-if="row.specificationRemark" class="sub specification-remark"><span>工厂规格备注：</span>{{ row.specificationRemark }}</div>
+            <div v-if="row.negotiationRemark" class="sub specification-remark"><span>议价备注：</span>{{ row.negotiationRemark }}</div>
+            <span v-if="!row.specificationRemark && !row.negotiationRemark && (!row.overallQuoteRemark || commonQuoteRemark || groupedQuoteRemarks.size)" class="sub">—</span>
           </template>
         </el-table-column>
         <el-table-column :label="t('orders.orderQty')" width="100" align="right">
-          <template #default="{ row }"><span class="num">{{ compactDraftDetail && row.uomCode ? `${trim(row.qty)} ${row.uomCode}` : trim(row.qty) }}</span></template>
+          <template #default="{ row }"><span class="num">{{ wideOrderDetail && row.uomCode ? `${trim(row.qty)} ${row.uomCode}` : trim(row.qty) }}</span></template>
         </el-table-column>
         <el-table-column :label="t('orders.unitPrice')" width="100" align="right">
-          <template #default="{ row }"><span class="num">{{ compactDraftDetail && row.unitPrice ? draftUnitPriceFormat.format(Number(row.unitPrice)) : trim(row.unitPrice) }}</span></template>
+          <template #default="{ row }"><span class="num">{{ approvalOrContractDetail || orderedDetail ? approvalPriceFormat.format(Number(row.unitPrice)) : compactDraftDetail && row.unitPrice ? draftUnitPriceFormat.format(Number(row.unitPrice)) : trim(row.unitPrice) }}</span></template>
         </el-table-column>
         <el-table-column :label="t('orders.amount')" width="110" align="right">
-          <template #default="{ row }"><span class="num">{{ compactDraftDetail && row.amount ? draftTotalFormat.format(Number(row.amount)) : row.amount }}</span></template>
+          <template #default="{ row }"><span class="num">{{ wideOrderDetail && row.amount ? draftTotalFormat.format(Number(row.amount)) : row.amount }}</span></template>
         </el-table-column>
-        <el-table-column v-if="!editableDraftDetail" :label="t(detail?.fulfillmentMode==='WAREHOUSE'?'purchaseFulfillment.completeWarehouse':'purchaseFulfillment.completeDelivery')" width="100" align="right">
+        <el-table-column v-if="!editableDraftDetail && !approvalDetail && (!contractDetail || detailItems.some(item => Number(item.receivedQty) > 0))" :label="t(detail?.fulfillmentMode==='WAREHOUSE'?'purchaseFulfillment.completeWarehouse':'purchaseFulfillment.completeDelivery')" width="100" align="right">
           <template #default="{ row }">
-            <span class="num" :class="{ dim: Number(row.receivedQty) === 0 }">{{ trim(row.receivedQty) }}</span>
+            <span class="num" :class="{ dim: Number(row.receivedQty) === 0 }">{{ trim(row.receivedQty) }}{{ (contractDetail || orderedDetail) && row.uomCode ? ' ' + row.uomCode : '' }}</span>
           </template>
         </el-table-column>
       </el-table>
@@ -404,7 +437,7 @@
       </Teleport>
       <FilePreviewDialog v-model="draftFilePreviewOpen" :source="draftFilePreviewSource" :title="draftFilePreviewTitle" :content-type="draftFilePreviewType" />
 
-      <PurchaseQualityPanel v-if="detailOpen && detail && !editableDraftDetail" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
+      <PurchaseQualityPanel compact v-if="detailOpen && detail && !editableDraftDetail && !approvalOrContractDetail" :order-id="detail.id" :key="detail.id+':'+qualityRevision" :can-request="canRequestQuality(detail)" :request-hint="qualityRequestHint(detail)" @request="openQualityApplication(detail!)" />
 
       <template v-if="!editableDraftDetail && detailReceipts.length">
         <div class="side-title">{{ t('orders.receipts') }}</div>
@@ -444,35 +477,37 @@
           <PurchaseFulfillmentProgress v-if="executionOpen && executing" :order-id="executing.id" :key="executing.id+':'+qualityRevision" :can-request="canRequestQuality(executing)" :request-hint="qualityRequestHint(executing)" @request="openQualityApplication(executing!)" @delivery-saved="refreshAfterDelivery">
           <template #supplier>
           <section class="confirmation-section">
-            <div class="execution-section-head">
+            <div class="feedback-heading">
               <h3>{{ t('purchaseFulfillment.feedback') }}</h3>
-              <el-button v-if="canEditConfirmation && latestConfirmation && !editingConfirmation" type="primary" plain @click="startConfirmationEdit">{{ t('purchaseFulfillment.editConfirmation') }}</el-button>
+              <span>{{ latestConfirmation ? confirmationStatusLabel(latestConfirmation.status) : t('orders.confirmTags.NONE') }}</span>
+              <el-button v-if="canEditConfirmation && latestConfirmation && !editingConfirmation" link type="primary" @click="startConfirmationEdit">{{ t('purchaseFulfillment.editConfirmation') }}</el-button>
             </div>
-            <div class="confirmation-facts">
-              <div><span>{{ t('purchaseFulfillment.requiredDate') }}</span><strong>{{ executing?.expectedDate || '—' }}</strong></div>
-              <div><span>{{ t('purchaseFulfillment.supplierDate') }}</span><strong :class="{ 'pending-date': !latestConfirmation?.confirmedExpectedDate }">{{ latestConfirmation?.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</strong></div>
-              <div><span>{{ t('common.status') }}</span><strong>{{ latestConfirmation ? confirmationStatusLabel(latestConfirmation.status) : t('orders.confirmTags.NONE') }}</strong></div>
-              <div v-if="latestConfirmation"><span>{{ t('orders.confirmedDate') }}</span><strong>{{ latestConfirmation.confirmedDate }}</strong></div>
-              <div v-if="latestConfirmation"><span>{{ t('orders.operator') }}</span><strong>{{ latestConfirmation.createdBy || '—' }}</strong></div>
+            <div class="feedback-dates">
+              <span>{{ t('purchaseFulfillment.requiredDate') }}：{{ executing?.expectedDate || '—' }}</span>
+              <div><span>{{ t('purchaseFulfillment.supplierDate') }}：</span>
+                <el-date-picker v-if="editingConfirmation" v-model="confirmationForm.expectedDate" size="small" :aria-label="t('purchaseFulfillment.supplierDate')" type="date" value-format="YYYY-MM-DD" clearable :placeholder="t('purchaseFulfillment.datePending')" />
+                <span v-else>{{ latestConfirmation?.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</span>
+              </div>
+              <div v-if="editingConfirmation || latestConfirmation"><span>{{ t('orders.confirmedDate') }}：</span>
+                <el-date-picker v-if="editingConfirmation" v-model="confirmationForm.confirmedDate" size="small" :aria-label="t('orders.confirmedDate')" type="date" value-format="YYYY-MM-DD" />
+                <span v-else>{{ latestConfirmation?.confirmedDate }}</span>
+              </div>
+              <span v-if="latestConfirmation">{{ t('orders.operator') }}：{{ latestConfirmation.createdBy || '—' }}</span>
             </div>
-            <el-alert v-if="!latestConfirmation" :title="t('purchaseFulfillment.unconfirmedHint')" type="info" :closable="false" class="alert" />
-            <el-form v-if="editingConfirmation" label-width="120px" inline>
-              <el-form-item :label="t('orders.confirmedDate')"><el-date-picker v-model="confirmationForm.confirmedDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
-              <el-form-item :label="t('purchaseFulfillment.supplierDate')"><el-date-picker v-model="confirmationForm.expectedDate" type="date" value-format="YYYY-MM-DD" clearable :placeholder="t('purchaseFulfillment.datePending')" /></el-form-item>
-            </el-form>
             <el-table :data="executionItems" size="small">
-              <el-table-column :label="t('inquiryWorkspace.list.productDetails')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
+              <el-table-column :label="t('purchaseFulfillment.productSpec')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
               <el-table-column :label="t('purchaseFulfillment.quantity')" width="115" align="right"><template #default="{row}">{{ trim(row.qty) }} {{ row.uomCode }}</template></el-table-column>
-              <el-table-column :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" size="small" /><span v-else>{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></template></el-table-column>
+              <el-table-column :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.qty, editingConfirmation ? confirmationQty[row.id] : confirmedLine(row)?.confirmedQty) }"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" :aria-label="t('orders.confirmedQty')" size="small" /><small v-if="editingConfirmation">{{ row.uomCode }}</small><span v-if="!editingConfirmation">{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></div></template></el-table-column>
               <el-table-column :label="`采购单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}">{{ confirmationMoney(row.unitPrice) }}</template></el-table-column>
-              <el-table-column :label="`确认单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" size="small" /><span v-else>{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></template></el-table-column>
+              <el-table-column :label="`确认单价 (${executing?.currency || '—'})`" width="155" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.unitPrice, editingConfirmation ? confirmationPrice[row.id] : confirmedLine(row)?.confirmedUnitPrice) }"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" :aria-label="t('purchaseFulfillment.confirmedPrice')" size="small" /><span v-if="!editingConfirmation">{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></div></template></el-table-column>
             </el-table>
-            <template v-if="editingConfirmation">
-              <el-input v-model="confirmationForm.remark" type="textarea" :rows="2" :placeholder="t('orders.confirmRemark')" class="execution-note" />
-              <div class="confirmation-actions"><el-button type="primary" :loading="saving" @click="submitConfirmation">{{ t('orders.saveConfirmation') }}</el-button><el-button v-if="latestConfirmation" :disabled="saving" @click="editingConfirmation=false">{{ common('cancel') }}</el-button></div>
-            </template>
+            <div v-if="editingConfirmation" class="feedback-footer">
+              <el-input v-model="confirmationForm.remark" type="textarea" :autosize="{minRows:1, maxRows:4}" :aria-label="t('orders.confirmRemark')" :placeholder="t('orders.confirmRemark')" />
+              <el-button v-if="latestConfirmation" size="small" :disabled="saving" @click="editingConfirmation=false">{{ common('cancel') }}</el-button>
+              <el-button type="primary" size="small" :loading="saving" @click="submitConfirmation">{{ t('purchaseFulfillment.saveFeedback') }}</el-button>
+            </div>
             <p v-else-if="latestConfirmation?.remark" class="follow-up-text">{{ latestConfirmation.remark }}</p>
-            <el-collapse class="confirmation-history">
+            <el-collapse v-if="execution.confirmations.length" class="confirmation-history">
               <el-collapse-item :title="`${t('purchaseFulfillment.confirmationHistory')} (${execution.confirmations.length})`" name="confirmations">
                 <el-table :data="execution.confirmations" size="small">
                   <el-table-column prop="confirmedDate" :label="t('orders.confirmedDate')" width="120" />
@@ -486,9 +521,10 @@
           </section>
           </template>
           </PurchaseFulfillmentProgress>
-          <el-collapse class="legacy-history">
+          <el-collapse v-if="execution.milestones.length || execution.inspections.length || execution.exceptions.length" class="legacy-history">
             <el-collapse-item :title="t('purchaseFulfillment.historicalMaterials')" name="legacy">
           <el-alert :title="t('purchaseFulfillment.historyHint')" type="info" :closable="false" />
+          <template v-if="execution.milestones.length">
           <h3>{{t('purchaseFulfillment.productionHistory')}}</h3>
           <el-table :data="execution.milestones" size="small" class="history-table">
             <el-table-column :label="t('orders.productionNode')" width="150"><template #default="{row}">{{ productionNodeLabel(row.node) }}</template></el-table-column>
@@ -498,6 +534,8 @@
             <el-table-column prop="remark" :label="t('orders.remark')" min-width="160" />
             <el-table-column :label="t('orders.attachments')" min-width="160"><template #default="{row}"><a v-for="file in row.attachments" :key="file.fileUrl" :href="file.fileUrl" target="_blank">{{ file.fileName }}</a></template></el-table-column>
           </el-table>
+          </template>
+          <template v-if="execution.inspections.length">
           <h3>{{t('purchaseFulfillment.inspectionHistory')}}</h3>
           <el-table :data="execution.inspections" size="small" class="history-table">
             <el-table-column prop="receiptNo" :label="t('orders.receiptNo')" width="150" />
@@ -509,6 +547,8 @@
             <el-table-column :label="t('common.status')" width="90"><template #default="{row}">{{ t(`orders.inspectionStatuses.${row.status}`) }}</template></el-table-column>
             <el-table-column :label="t('orders.disposition')" min-width="140"><template #default="{row}"><template v-if="row.disposition">{{ t(`orders.dispositions.${row.disposition}`) }}<span v-if="row.dispositionNote" class="sub"> {{ row.dispositionNote }}</span></template><span v-else>—</span></template></el-table-column>
           </el-table>
+          </template>
+          <template v-if="execution.exceptions.length">
           <h3>{{ t('purchaseFulfillment.exceptionHistory') }}</h3>
           <el-table :data="execution.exceptions" size="small" class="history-table" :empty-text="t('purchaseFulfillment.noExceptionHistory')">
             <el-table-column :label="t('orders.exceptionType')" width="110"><template #default="{row}">{{ t(`orders.exceptionTypes.${row.exceptionType}`) }}</template></el-table-column>
@@ -525,6 +565,7 @@
             <el-table-column v-if="execution.exceptions.some(row => row.resolvedBy)" prop="resolvedBy" :label="t('purchaseFulfillment.resolvedBy')" width="150" />
             <el-table-column v-if="execution.exceptions.some(row => row.resolvedAt)" :label="t('purchaseFulfillment.resolvedAt')" width="185"><template #default="{row}">{{ formatFollowUpTime(row.resolvedAt) }}</template></el-table-column>
           </el-table>
+          </template>
             </el-collapse-item>
           </el-collapse>
         </el-tab-pane>
@@ -607,23 +648,22 @@
       <div v-if="contractOrder?.signedContractName" class="contract-state">当前文件：<a v-if="contractOrder.signedContractUrl" :href="contractOrder.signedContractUrl" target="_blank">{{contractOrder.signedContractName}}</a><span v-else>{{contractOrder.signedContractName}}</span></div>
       <template #footer><el-button @click="contractOpen=false">取消</el-button><el-button type="primary" :loading="saving" @click="saveContract">保存签署合同</el-button></template>
     </el-dialog>
-    <el-dialog v-model="qualityOpen" :title="t('quality.applyTitle')" width="920px">
-      <el-alert type="info" :closable="false" show-icon class="alert">{{t('quality.applyHint')}}</el-alert>
-      <el-form label-position="top">
+    <el-dialog v-model="qualityOpen" :title="t('quality.applyTitle')" width="min(800px, 94vw)" class="quality-application">
+      <el-form label-position="left" size="small" label-suffix="：" class="inspection-form">
         <div class="quality-apply-head">
           <el-form-item :label="t('quality.expectedDate')"><el-date-picker v-model="qualityForm.expectedDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
           <el-form-item :label="t('quality.location')"><el-input v-model="qualityForm.location" /></el-form-item>
           <el-form-item :label="t('quality.contactName')"><el-input v-model="qualityForm.contactName" /></el-form-item>
           <el-form-item :label="t('quality.contactPhone')"><el-input v-model="qualityForm.contactPhone" /></el-form-item>
         </div>
-        <el-table :data="qualityItems" border>
+        <p class="inspection-scope" :title="t('quality.applyHint')">{{ t('purchaseFulfillment.inspectionScope') }}</p>
+        <el-table :data="qualityItems" size="small">
           <el-table-column prop="productName" :label="t('quality.product')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
-          <el-table-column :label="t('quality.orderedQty')" width="160"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column label="本次送检" width="190"><template #default="{row}"><el-tag type="success" effect="plain">整单 {{trim(row.qty)}} {{row.uomCode}}</el-tag></template></el-table-column>
+          <el-table-column :label="t('quality.applyQty')" width="135" align="right"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
         </el-table>
-        <el-form-item :label="t('quality.remark')" style="margin-top:14px"><el-input v-model="qualityForm.remark" type="textarea" :rows="3" /></el-form-item>
+        <el-form-item :label="t('quality.remark')" class="inspection-remark"><el-input v-model="qualityForm.remark" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="qualityOpen=false">{{common('cancel')}}</el-button><el-button type="primary" :loading="saving" @click="submitQualityApplication">{{t('quality.submitApplication')}}</el-button></template>
+      <template #footer><el-button size="small" @click="qualityOpen=false">{{common('cancel')}}</el-button><el-button size="small" type="primary" :loading="saving" @click="submitQualityApplication">{{t('quality.submitApplication')}}</el-button></template>
     </el-dialog>
   </div>
 </template>
@@ -632,7 +672,7 @@
 import ComparisonSpecification from '../components/ComparisonSpecification.vue'
 import {formatProductDescription} from '../lib/productDescription'
 
-import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -643,7 +683,7 @@ import { buildConfirmationLines } from '../lib/purchaseExecution'
 import PurchaseQualityPanel from '../components/PurchaseQualityPanel.vue'
 import {deliveryStatusKey} from '../lib/purchaseDelivery'
 import PurchaseFulfillmentProgress from '../components/PurchaseFulfillmentProgress.vue'
-import { hasPassedDeliveryInspection } from '../lib/deliveryQuality'
+import { orderInspectionTag } from '../lib/deliveryQuality'
 import { getPurchaseOrderApprovalActions } from '../lib/approvalAction'
 import { useAuthStore } from '../stores/auth'
 import HistoricalPurchaseOrderDialog from '../components/HistoricalPurchaseOrderDialog.vue'
@@ -734,6 +774,8 @@ interface OrderItem {
   customerName: string
   source: string
   contractItemRemark?:string
+  overallQuoteRemark?: string
+  specificationRemark?: string
   negotiationRemark?: string
   contractOwner: string
 }
@@ -882,10 +924,47 @@ const deliveryPorts = ref<{ id: string; unLocode: string; nameZh: string; nameEn
 const detailOpen = ref(false)
 const detail = ref<Order | null>(null)
 const detailItems = ref<OrderItem[]>([])
+const approvalPriceFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 4 })
+const approvalDetail = computed(() => detail.value?.status === 'PENDING_APPROVAL')
+const contractDetail = computed(() => {
+  const order = detail.value
+  return order?.status === 'ORDERED' && Number(order.sourceBusinessId) > 0 && !order.contractVerifiedAt && !order.closedAt && !order.historical
+})
+const approvalOrContractDetail = computed(() => approvalDetail.value || contractDetail.value)
+function contractSourceLabel(item: OrderItem) {
+  return [item.contractNo && '来源合同：' + item.contractNo, item.customerName && '客户：' + item.customerName, item.contractOwner && '负责人：' + item.contractOwner].filter(Boolean).join('　')
+}
+const commonDetailSource = computed(() => {
+  const items = detailItems.value
+  const first = items[0]
+  if (!wideOrderDetail.value || !first || first.source === 'MANUAL') return ''
+  if (!items.every(item => item.source === first.source && item.contractNo === first.contractNo && item.customerName === first.customerName && item.contractOwner === first.contractOwner)) return ''
+  return contractSourceLabel(first)
+})
+const commonQuoteRemark = computed(() => {
+  const first = detailItems.value[0]?.overallQuoteRemark
+  return first && detailItems.value.every(item => item.overallQuoteRemark === first) ? first : ''
+})
+const groupedQuoteRemarks = computed(() => {
+  const groups = new Map<string, string[]>()
+  if ((!compactDraftDetail.value && !approvalDetail.value) || commonQuoteRemark.value) return groups
+  for (const item of detailItems.value) {
+    if (!item.overallQuoteRemark) continue
+    const products = groups.get(item.overallQuoteRemark) ?? []
+    products.push(orderProductDescription(item) || item.productName)
+    groups.set(item.overallQuoteRemark, products)
+  }
+  return groups
+})
 const detailReceipts = ref<Receipt[]>([])
 const detailDraftFiles = ref<OrderDraftFile[]>([])
 const editableDraftDetail = computed(() => ['DRAFT', 'REJECTED'].includes(detail.value?.status ?? ''))
 const compactDraftDetail = computed(() => editableDraftDetail.value && !detail.value?.historical)
+const orderedDetail = computed(() => {
+  const order = detail.value
+  return order?.status === 'ORDERED' && !order.closedAt && (!Number(order.sourceBusinessId) || !!order.contractVerifiedAt)
+})
+const wideOrderDetail = computed(() => compactDraftDetail.value || approvalOrContractDetail.value || orderedDetail.value)
 const draftFilePreviewOpen = ref(false)
 const draftFilePreviewSource = ref<Blob | null>(null)
 const draftFilePreviewTitle = ref('')
@@ -925,6 +1004,24 @@ const contractFile = ref<File | null>(null)
 const contractFiles = ref<any[]>([])
 const contractForm = reactive({ contractNo: '', paymentTerms: '' })
 const qualityRevision=ref(0)
+const inspectionTags = ref<Record<string, ReturnType<typeof orderInspectionTag> | { label: '读取失败'; type: 'info' }>>({})
+watch([rows, status, qualityRevision], async ([orders, tab], _, onCleanup) => {
+  let active = true
+  onCleanup(() => { active = false })
+  inspectionTags.value = {}
+  if (tab !== 'ORDERED') return
+  const applicable = orders.filter(order => order.status === 'ORDERED' && order.businessType === 'PROCUREMENT')
+  for (let offset = 0; active && offset < applicable.length; offset += 6) {
+    await Promise.all(applicable.slice(offset, offset + 6).map(async order => {
+      try {
+        const result = await get<{ tasks: QualityDetail[] }>(`/purchase-orders/${order.id}/quality-inspections`, {}, quietErrors)
+        if (active) inspectionTags.value[order.id] = orderInspectionTag(result.tasks ?? [])
+      } catch {
+        if (active) inspectionTags.value[order.id] = { label: '读取失败', type: 'info' }
+      }
+    }))
+  }
+})
 const qualityOpen = ref(false)
 const qualityOrder = ref<Order | null>(null)
 const qualityItems = ref<OrderItem[]>([])
@@ -1030,7 +1127,7 @@ function primaryAction(row: Order): RowAction | null {
     return { key: 'edit', label: t('orders.editAndResubmit'), tone: 'warning', run: () => void openEdit(row) }
 	if (Number(row.sourceBusinessId) > 0 && row.status === 'ORDERED') {
 		if (!row.signedContractUploadedAt && canWrite) return { key:'contract', label:'上传签署合同', tone:'primary', run:()=>openContract(row) }
-		if (!row.contractVerifiedAt) return { key:'detail', label:'查看合同状态', tone:'primary', run:()=>void openDetail(row) }
+		if (!row.contractVerifiedAt) return null
 	}
   // 收满、还没结案——当前该做的就是宣布这单到此为止（A3）。
   if (row.status === 'RECEIVED' && !row.closedAt && canClose)
@@ -1095,7 +1192,9 @@ function moreActions(row: Order): { key: string; label: string }[] {
   add('submit', t('orders.submit'), canSubmit && ['DRAFT', 'REJECTED'].includes(row.status))
   add('withdrawApproval', t('orders.withdrawApproval'), canWithdrawApproval(row))
   if(qualityMenuTasks[row.id]===true)add('quality',t('quality.viewProgress'),true)
-  else if(qualityMenuTasks[row.id]===false)add('quality',t('quality.apply'),canRequestQuality(row))
+  else if (qualityMenuTasks[row.id] === false && status.value !== 'PENDING_CONTRACT') {
+    add('quality', t('quality.apply'), canRequestQuality(row))
+  }
 	if (Number(row.sourceBusinessId)>0 && row.status==='ORDERED') {
 		add('contract','上传/更换签署合同',canWrite&&!row.paymentRequestedAt)
 		if (!row.contractVerifiedAt) return out
@@ -1662,6 +1761,11 @@ async function submitConfirmation() {
   } finally { saving.value = false }
 }
 
+function differentAmount(original: string, confirmed?: string) {
+  if (!confirmed?.trim()) return false
+  const value = Number(confirmed)
+  return Number.isFinite(value) && value !== Number(original)
+}
 function confirmationMoney(value:string){const n=Number(value);return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:4}):'—'}
 
 function formatFollowUpTime(value:string){if(!value)return '—';const date=new Date(value.replace(' ','T').replace(/([+-]\d{2})$/,'$1:00'));return Number.isNaN(date.getTime())?value:date.toLocaleString()}
@@ -1914,6 +2018,16 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.approval-detail-header { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding-right: 26px; }
+.approval-detail-actions { margin-left: auto; }
+.signed-contract-row { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 14px; margin: 10px 0; padding: 8px 0; border-bottom: 1px solid var(--el-border-color-light); font-size: 14px; }
+.signed-contract-row a, .signed-contract-row span { min-width: 0; overflow-wrap: anywhere; }
+.signed-contract-row a { color: var(--el-color-primary); text-underline-offset: 3px; }
+.signed-contract-row small { margin-inline-start: auto; color: var(--el-text-color-secondary); }
+.approval-table-context { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 16px; margin: 8px 0; }
+.approval-currency { margin-inline-start: auto; white-space: nowrap; }
+.approval-detail-lines .specification-remark { color: #273e50; }
+.approval-detail-lines .specification-remark span { color: #617485; }
 .specification-remark {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -2158,32 +2272,11 @@ onMounted(async () => {
   max-height: calc(90dvh - 64px);
   overflow-y: auto;
 }
-.draft-detail-summary { padding-bottom: 10px; }
 .draft-detail-heading {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-}
-.draft-detail-facts {
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) repeat(4, minmax(0, 1fr));
-  gap: 8px 16px;
-  margin: 8px 0 0;
-}
-.draft-detail-facts dt {
-  color: var(--el-text-color-secondary);
-  font-size: 12px;
-}
-.draft-detail-facts dd {
-  margin: 2px 0 0;
-  color: var(--el-text-color-primary);
-  overflow-wrap: anywhere;
-}
-.draft-payment-terms {
-  grid-column: 1 / -1;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
 }
 .draft-detail-remark,
 .order-draft-files.draft-detail-files {
@@ -2202,18 +2295,6 @@ onMounted(async () => {
   overflow-wrap: anywhere;
 }
 .draft-detail-heading .side-title { margin: 0; }
-.draft-detail-table-heading {
-  margin-top: 0;
-  padding-top: 10px;
-  border-top: 1px solid var(--el-border-color-lighter);
-  color: #173d50;
-}
-@media (max-width: 760px) {
-  .draft-detail-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-}
-@media (max-width: 560px) {
-  .draft-detail-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-}
 .pager {
   margin-top: 14px;
   justify-content: flex-end;
@@ -2241,6 +2322,26 @@ onMounted(async () => {
 </style>
 
 <style scoped>
-.confirmation-section{padding:14px;margin-bottom:0}.confirmation-section h3{font-size:16px;color:var(--el-text-color-primary)}.confirmation-facts{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 20px;margin:10px 0 12px;font-size:13px}.confirmation-facts>div{gap:10px}.execution-section-head{margin-bottom:10px}.confirmation-history{margin-top:10px}.confirmation-history :deep(.el-collapse-item__header){height:34px;font-size:12px}.confirmation-section :deep(.el-table__cell){padding:6px 0}.confirmation-section :deep(.cell){line-height:22px}:global(.fulfillment-dialog .el-dialog__body){padding-top:4px}
+.confirmation-section { border:0; padding:10px 0 0; margin:0; }
+.feedback-heading,.feedback-dates,.feedback-dates>div,.feedback-footer,.feedback-number { display:flex; align-items:center; }
+.feedback-heading { gap:10px; font-size:12px; color:var(--el-text-color-secondary); }
+.feedback-heading h3 { font-size:14px; color:var(--el-text-color-primary); }
+.feedback-heading .el-button { margin-inline-start:auto; }
+.feedback-dates { flex-wrap:wrap; gap:6px 18px; margin:8px 0; font-size:13px; }
+.feedback-dates :deep(.el-date-editor) { width:145px; }
+.feedback-number { justify-content:flex-end; gap:4px; font-variant-numeric:tabular-nums; }
+.feedback-number :deep(input) { text-align:right; }
+.feedback-number.changed { background:var(--el-color-warning-light-9); }
+.feedback-number.changed :deep(.el-input__wrapper) { background:transparent; }
+.feedback-footer { flex-wrap:wrap; gap:8px; margin:8px 0; }
+.feedback-footer .el-textarea { flex:1 1 240px; }
+.feedback-footer .el-button { margin:0; }
+.confirmation-history{margin-top:10px}.confirmation-history :deep(.el-collapse-item__header){height:34px;font-size:12px}.confirmation-section :deep(.el-table__cell){padding:6px 0}.confirmation-section :deep(.cell){line-height:22px}:global(.fulfillment-dialog .el-dialog__body){padding-top:4px}
 @media(max-width:750px){.confirmation-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.inspection-form :deep(.el-form-item) { margin-bottom:8px; min-width:0; }
+.inspection-form :deep(.el-form-item__label) { padding-right:4px; }
+.inspection-form :deep(.el-form-item__content) { min-width:0; }
+.inspection-scope { margin:4px 0; font-size:13px; color:var(--el-text-color-regular); }
+.inspection-remark { margin-top:10px; }
+@media (max-width:600px) { .quality-apply-head { grid-template-columns:1fr; } }
 </style>

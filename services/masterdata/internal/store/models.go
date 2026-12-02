@@ -405,6 +405,7 @@ type Supplier struct {
 	CreditGrade       string
 	CreditGradedAt    pgtype.Timestamptz
 	PaymentDays       int32
+	MainProducts      string
 }
 
 type SupplierChangeLog struct {

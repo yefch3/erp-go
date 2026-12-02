@@ -107,6 +107,28 @@ func TestCustomerTemplateImportIntegration(t *testing.T) {
 	if basic.CompanyEmail != row.CompanyEmail || basic.ShortName != "Updated" {
 		t.Fatalf("blank overwrite %#v", basic)
 	}
+	if _, err := time.Parse(time.RFC3339, basic.CustomFields["建档时间"]); err != nil {
+		t.Fatalf("missing archive timestamp: %v", err)
+	}
+	archive := map[string]string{"备用邮箱": "backup@example.com", "其他方式": "Tel", "感兴趣产品": "A", "经济性质": "Private", "客户信用等级": "AA", "开户行": "Test Bank", "银行账户": "001023", "助记符": "TEST"}
+	basic.CustomFields = archive
+	if _, err := svc.SaveCustomerBasic(sales, tenant, id, basic, 11, "Sales A"); err != nil {
+		t.Fatal(err)
+	}
+	basic, err = svc.GetCustomerBasic(sales, tenant, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for key, value := range archive {
+		if basic.CustomFields[key] != value {
+			t.Fatalf("archive round-trip for %s", key)
+		}
+	}
+	basic.CustomFields = map[string]string{"开户行": ""}
+	basic, err = svc.SaveCustomerBasic(sales, tenant, id, basic, 11, "Sales A")
+	if err != nil || basic.CustomFields["开户行"] != "" || basic.CustomFields["银行账户"] != "001023" {
+		t.Fatalf("archive partial clear: %v", err)
+	}
 	var phone, mobile string
 	if err = pool.QueryRow(ctx, "SELECT phone,mobile FROM customer_contacts WHERE tenant_id=$1 AND customer_id=$2 AND email='amy@example.com'", tenant, id).Scan(&phone, &mobile); err != nil || phone != row.ContactPhone || mobile != "13800138000" {
 		t.Fatalf("contact update phone=%s mobile=%s err=%v", phone, mobile, err)

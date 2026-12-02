@@ -1,5 +1,5 @@
 <template>
-  <div class="home-page">
+  <div class="business-workspace home-page">
     <section class="home-head">
       <div class="head-copy">
         <h1>{{ t('todos.title') }}</h1>

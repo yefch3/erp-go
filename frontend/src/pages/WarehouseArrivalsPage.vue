@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page">
     <header class="hero">
       <div>
         <p class="eyebrow">{{t('purchaseFulfillment.warehouseHeading')}}</p>
@@ -9,15 +9,15 @@
       <el-button @click="router.push('/warehouses')">{{ t('warehouse.backWorkbench') }}</el-button>
     </header>
 
-    <el-card shadow="never" class="filters">
+    <el-card shadow="never" class="business-list-panel business-list-toolbar filters">
       <el-input v-model="keyword" clearable :placeholder="t('warehouse.arrivals.search')" @keyup.enter="applyFilters" @clear="applyFilters" />
 
       <el-date-picker v-model="expectedDate" type="date" value-format="YYYY-MM-DD" clearable :placeholder="t('warehouse.arrivals.expectedDate')" @change="applyFilters" />
       <el-button type="primary" @click="applyFilters">{{ t('warehouse.query') }}</el-button>
     </el-card>
 
-    <el-card shadow="never">
-      <el-table :data="pagedRows" v-loading="loading" row-key="id">
+    <el-card class="business-list-panel" shadow="never">
+      <el-table class="business-list-table" :data="pagedRows" v-loading="loading" row-key="id">
         <el-table-column :label="t('warehouse.arrivals.purchaseOrder')" min-width="155">
           <template #default="{ row }"><strong>{{ row.poNo }}</strong><div class="sub">{{ row.buyerName || t('warehouse.arrivals.buyerUnset') }}</div></template>
         </el-table-column>

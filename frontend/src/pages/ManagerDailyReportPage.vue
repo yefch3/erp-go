@@ -1,5 +1,5 @@
 <template>
-  <main>
+  <main class="business-workspace">
     <WorkflowPageHeader :title="t(`managerReport.${period}Title`)" :description="t('managerReport.subtitle')">
       <template #actions>
         <el-radio-group v-model="period" size="small" :aria-label="t('managerReport.period')" @change="loadReport">

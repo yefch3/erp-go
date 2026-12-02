@@ -1,5 +1,5 @@
 <template>
-  <main class="daily-page">
+  <main class="business-workspace daily-page">
     <section v-loading="loading" class="sheet panel">
       <div class="sheet-toolbar">
         <div class="date-control"><span>{{ t('dailyPrice.date') }}</span><el-date-picker v-model="selectedDate" type="date" value-format="YYYY-MM-DD" :clearable="false" :aria-label="t('dailyPrice.date')" /><span v-if="demoDataPresent" class="demo-tag">{{ t('dailyPrice.demoData') }}</span></div>

@@ -1,5 +1,5 @@
 <template>
-  <div class="shipping-workspace">
+  <div class="business-workspace business-list shipping-workspace">
     <WorkflowPageHeader :title="t('presalesShipping.scheduleTitle')" :description="t('presalesShipping.scheduleHint')">
       <template #actions>
         <el-button v-if="auth.can('shipping:schedule:write')" type="primary" @click="dialogOpen = true">{{ t('shipping.create') }}</el-button>
@@ -16,8 +16,8 @@
             </el-col>
           </el-row>
 
-          <el-card shadow="never" class="schedule-card">
-            <div class="filters">
+          <el-card shadow="never" class="business-list-panel schedule-card">
+            <div class="business-list-toolbar filters">
               <el-input v-model="filter.keyword" clearable :placeholder="t('shipping.searchPlaceholder')" @keyup.enter="search" @clear="search" />
               <el-select v-model="filter.status" :placeholder="t('shipping.allStatuses')">
                 <el-option value="ACTIVE" label="进行中" />
@@ -36,7 +36,7 @@
               <span>预计到港（ETA）</span><el-date-picker v-model="filter.etaRange" type="daterange" value-format="YYYY-MM-DD" range-separator="—" />
             </div>
             <div class="table-scroll">
-              <el-table :data="rows" v-loading="loading" @row-dblclick="detail">
+              <el-table class="business-list-table" :data="rows" v-loading="loading" @row-dblclick="detail">
                 <el-table-column v-for="column in scheduleColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
                   <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="scheduleColumns.canMoveLeft(column.key)" :can-move-right="scheduleColumns.canMoveRight(column.key)" @move-left="scheduleColumns.moveBy(column.key,-1)" @move-right="scheduleColumns.moveBy(column.key,1)" /></template>
                   <template #default="{ row }">

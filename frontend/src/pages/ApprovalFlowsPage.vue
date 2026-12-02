@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="business-workspace">
     <div class="page-head">
       <h2>{{ t('flows.title') }}</h2>
     </div>

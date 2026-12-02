@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page" :class="{ 'reimbursement-page': isReimbursement }">
     <WorkflowPageHeader :title="isReimbursement ? t('supplierRecon.travelTitle') : t('supplierRecon.title')" :description="isReimbursement ? t('supplierRecon.travelSubtitle') : t('supplierRecon.subtitle')">
       <template #actions><el-button v-if="!isReimbursement && canWrite" type="primary" @click="openManual">{{ t('supplierRecon.addManual') }}</el-button></template>
     </WorkflowPageHeader>
@@ -54,7 +54,7 @@
       <template #footer><el-button @click="manualOpen = false">{{ t('common.cancel') }}</el-button><el-button type="primary" :loading="manualBusy" @click="saveManual">{{ t('common.save') }}</el-button></template>
     </el-dialog>
 
-    <section class="panel">
+    <section class="business-list-panel panel">
       <el-radio-group v-if="!isDone" v-model="view" :aria-label="t('supplierRecon.dueDate')" class="due-filters" @change="reloadList">
         <el-radio-button value="">{{ t('supplierRecon.viewAll') }}</el-radio-button>
         <el-radio-button value="overdue">
@@ -67,7 +67,7 @@
           {{ t('supplierRecon.unsetCount') }} <strong class="due-count due-count-unset">{{ dueCounts?.unset ?? '—' }}</strong>
         </el-radio-button>
       </el-radio-group>
-      <div class="filters">
+      <div class="business-list-toolbar filters">
         <div class="payment-search">
           <el-input
             v-model="keyword"
@@ -87,7 +87,7 @@
         </el-select>
       </div>
 
-      <el-table v-loading="loading" :data="rows" class="supplier-payments-table" @expand-change="onExpand">
+      <el-table v-loading="loading" :data="rows" class="business-list-table supplier-payments-table" @expand-change="onExpand">
         <!-- 展开看这张采购单付过哪几笔。明细按需加载：每行都预先拉一次，
              一页就是 20 次往返。 -->
         <el-table-column type="expand" width="44">
@@ -1017,15 +1017,19 @@ onMounted(reload)
   padding-bottom: 10px;
   border-bottom: 1px solid #dce8ed;
 }
-.reimbursement-workspace {
-  min-width: 0;
-  padding: 14px 16px 16px;
-  border: 1px solid #dceaf0;
-  border-radius: 12px;
+:global(.el-main.content:has(> .reimbursement-page)) {
   background: #fff;
+  padding: 8px;
 }
+.page.reimbursement-page { max-width: none; gap: 6px; }
+:global(.content.compact-module-lists > .page.reimbursement-page > .procurement-page-header) {
+  min-height: 0;
+  margin-bottom: 0;
+  padding: 4px 12px;
+}
+.reimbursement-workspace { min-width: 0; }
 .reimbursement-toolbar {
-  margin-bottom: 12px;
+  margin-bottom: 6px;
   padding-bottom: 0;
   border-bottom: 0;
 }

@@ -1,8 +1,8 @@
 <template>
-  <div>
+  <div class="business-workspace business-list">
     <BasicDataEmployeeNav />
-    <el-card shadow="never" class="employee-card">
-      <div class="filters">
+    <el-card shadow="never" class="business-list-panel employee-card">
+      <div class="business-list-toolbar filters">
         <div class="filter-toolbar">
           <div class="filter-fields">
             <el-input
@@ -57,7 +57,7 @@
         :data="employees"
         v-loading="loading"
         :row-key="(row: Employee) => row.id"
-        class="employee-table"
+        class="business-list-table employee-table"
         stripe
         @selection-change="onSelect"
       >

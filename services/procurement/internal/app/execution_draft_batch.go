@@ -23,6 +23,7 @@ type ExecutionDraftInput struct {
 }
 
 type ExecutionDraftLine struct {
+	SpecificationRemark, OverallQuoteRemark string
 	ExecutionDraftInput
 	RequirementID, QuoteID, BuyerID, SupplierID              int64
 	BuyerName, SupplierName, Currency, ContractNo            string
@@ -115,7 +116,7 @@ func (s *Service) manageExecutionDraftBatch(ctx context.Context, tenant int64, o
 
 func executionDraftTasks(ctx context.Context, tx pgx.Tx, tenant, buyerID int64, requirements []int64, canActForOthers bool) ([]ExecutionDraftLine, error) {
 	rows, err := tx.Query(ctx, `SELECT a.id,a.requirement_id,a.quote_id,a.buyer_id,q.supplier_id,a.buyer_name,
-		q.supplier_name,q.currency,r.contract_no,r.product_name,r.spec,a.quantity::text,r.uom_code,a.updated_at::text
+		q.supplier_name,q.currency,r.contract_no,r.product_name,r.spec,a.quantity::text,r.uom_code,a.updated_at::text,a.specification_remark,a.overall_quote_remark
 		FROM purchase_execution_assignments a
 		JOIN purchase_execution_supplier_quotes q ON q.tenant_id=a.tenant_id AND q.id=a.quote_id AND q.requirement_id=a.requirement_id
 		JOIN purchase_requirements r ON r.tenant_id=a.tenant_id AND r.id=a.requirement_id
@@ -130,7 +131,7 @@ func executionDraftTasks(ctx context.Context, tx pgx.Tx, tenant, buyerID int64, 
 	for rows.Next() {
 		var task ExecutionDraftLine
 		if err := rows.Scan(&task.AssignmentID, &task.RequirementID, &task.QuoteID, &task.BuyerID, &task.SupplierID, &task.BuyerName,
-			&task.SupplierName, &task.Currency, &task.ContractNo, &task.ProductName, &task.Specification, &task.Quantity, &task.UomCode, &task.UpdatedAt); err != nil {
+			&task.SupplierName, &task.Currency, &task.ContractNo, &task.ProductName, &task.Specification, &task.Quantity, &task.UomCode, &task.UpdatedAt, &task.SpecificationRemark, &task.OverallQuoteRemark); err != nil {
 			return nil, err
 		}
 		tasks = append(tasks, task)
@@ -204,7 +205,7 @@ func groupExecutionDraftLines(tasks []ExecutionDraftLine) []ExecutionDraftGroup 
 func (s *Service) createExecutionDraftGroup(ctx context.Context, tx pgx.Tx, tenant int64, op Operator, group ExecutionDraftGroup) (int64, error) {
 	lines := make([]OrderLine, 0, len(group.Lines))
 	for _, task := range group.Lines {
-		lines = append(lines, OrderLine{RequirementID: task.RequirementID, Qty: task.Quantity, UnitPrice: task.Price, ExecutionQuoteID: task.QuoteID})
+		lines = append(lines, OrderLine{RequirementID: task.RequirementID, Qty: task.Quantity, UnitPrice: task.Price, ExecutionQuoteID: task.QuoteID, specificationRemark: task.SpecificationRemark, overallQuoteRemark: task.OverallQuoteRemark})
 	}
 	prepared, err := s.prepareOrder(ctx, CreateOrderInput{
 		SupplierID: group.SupplierID, Currency: group.Currency, ExpectedDate: group.Date,

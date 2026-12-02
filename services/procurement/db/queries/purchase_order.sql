@@ -306,7 +306,7 @@ UPDATE purchase_orders SET
 WHERE tenant_id = sqlc.arg(tenant_id)::bigint AND id = sqlc.arg(id)::bigint;
 
 -- name: PurchaseOrderItems :many
-SELECT i.contract_item_remark, coalesce(a.remark, '')::text AS negotiation_remark,
+SELECT i.contract_item_remark, i.specification_remark, i.overall_quote_remark, coalesce(a.remark, '')::text AS negotiation_remark,
     i.id, i.requirement_id, i.product_id, coalesce(i.sku_id, 0)::bigint AS sku_id,
     i.product_code, i.product_name, i.spec, i.uom_id, i.uom_code,
     i.qty::text          AS qty,
@@ -324,7 +324,7 @@ WHERE i.tenant_id = sqlc.arg(tenant_id)::bigint AND i.po_id = sqlc.arg(po_id)::b
 ORDER BY i.id;
 
 -- name: PurchaseOrderItemsForUpdate :many
-SELECT id, requirement_id, product_id, coalesce(sku_id, 0)::bigint AS sku_id,
+SELECT execution_quote_id, specification_remark, overall_quote_remark, id, requirement_id, product_id, coalesce(sku_id, 0)::bigint AS sku_id,
        product_code, product_name, uom_id, uom_code,
        qty::text          AS qty,
        unit_price::text   AS unit_price,

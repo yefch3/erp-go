@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace business-list page">
     <header class="page-head">
       <div>
         <div class="eyebrow">{{ t('platform.eyebrow') }}</div>
@@ -9,8 +9,8 @@
       <el-button type="primary" @click="openCreate">{{ t('platform.create') }}</el-button>
     </header>
 
-    <section class="panel">
-      <el-table v-loading="loading" :data="rows">
+    <section class="business-list-panel panel">
+      <el-table class="business-list-table" v-loading="loading" :data="rows">
         <el-table-column :label="t('platform.company')" min-width="180">
           <template #default="{ row }">
             <div>{{ row.name }}</div>

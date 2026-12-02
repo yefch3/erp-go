@@ -1,5 +1,5 @@
 <template>
-  <div class="page">
+  <div class="business-workspace page">
     <header class="hero">
       <div><p class="eyebrow">{{ t('warehouse.workbench.eyebrow') }}</p><h1>{{ t('warehouse.workbench.title') }}</h1><p>{{ t('warehouse.workbench.subtitle') }}</p></div>
       <div class="actions"><el-button v-if="isAdmin" @click="router.push('/warehouses/settings')">{{ t('warehouse.workbench.settings') }}</el-button><el-button type="primary" @click="router.push('/warehouses/profiles')">{{ t('warehouse.workbench.maintainProfiles') }}</el-button></div>

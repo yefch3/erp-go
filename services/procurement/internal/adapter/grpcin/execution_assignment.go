@@ -44,7 +44,7 @@ func (h *Handler) ManageExecutionAssignment(ctx context.Context, req *prv1.Manag
 			Quantity: a.Quantity, Instructions: a.Instructions, SupplierName: a.SupplierName, Currency: a.Currency,
 			InitialPrice: a.InitialPrice, NegotiatedPrice: a.NegotiatedPrice, ExpectedDate: a.ExpectedDate, PaymentTerms: a.PaymentTerms,
 			Remark: a.Remark, PoId: a.OrderID, OrderStatus: a.OrderStatus, ProductName: a.ProductName, UomCode: a.UomCode,
-			ContractNo: a.ContractNo, BatchKey: a.BatchKey, AssignedBy: a.AssignedBy, ChangedBy: a.ChangedBy, Specification: a.Specification,
+			ContractNo: a.ContractNo, BatchKey: a.BatchKey, AssignedBy: a.AssignedBy, ChangedBy: a.ChangedBy, Specification: a.Specification, SpecificationRemark: a.SpecificationRemark,
 		}
 		for _, f := range a.Files {
 			item.Files = append(item.Files, &prv1.ExecutionAssignmentFile{Id: f.ID, FileName: f.Name, ContentType: f.ContentType})

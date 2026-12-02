@@ -1,18 +1,18 @@
 <template>
-  <div>
+  <div class="business-workspace business-list">
     <div class="page-head">
       <h2>{{ t('stocks.title') }}</h2>
       <el-button v-if="canWrite" type="primary" @click="openReceive">{{ t('stocks.receive') }}</el-button>
     </div>
 
-    <el-card shadow="never">
+    <el-card class="business-list-panel" shadow="never">
       <el-radio-group v-model="tab" class="tabs" @change="reload">
         <el-radio-button value="stock">{{ t('stocks.tabStock') }}</el-radio-button>
         <el-radio-button value="ledger">{{ t('stocks.tabLedger') }}</el-radio-button>
       </el-radio-group>
 
       <template v-if="tab === 'stock'">
-        <div class="filters">
+        <div class="business-list-toolbar filters">
           <el-select v-model="warehouseId" style="width: 170px" @change="reload">
             <el-option :value="0" :label="t('stocks.allWarehouses')" />
             <el-option v-for="w in warehouses" :key="w.id" :value="Number(w.id)" :label="w.name" />
@@ -41,7 +41,7 @@
           <span class="lg"><b>{{ t('stocks.available') }}</b>{{ t('stocks.availableHint') }}</span>
         </el-alert>
 
-        <el-table :data="stocks" v-loading="loading">
+        <el-table class="business-list-table" :data="stocks" v-loading="loading">
           <el-table-column :label="t('stocks.product')" min-width="200">
             <template #default="{ row }">
               <el-button link type="primary" class="prod" @click="openDetail(row)">{{ row.productName }}</el-button>
@@ -97,7 +97,7 @@
       </template>
 
       <template v-else>
-        <div class="filters">
+        <div class="business-list-toolbar filters">
           <el-select v-model="warehouseId" style="width: 170px" @change="reload">
             <el-option :value="0" :label="t('stocks.allWarehouses')" />
             <el-option v-for="w in warehouses" :key="w.id" :value="Number(w.id)" :label="w.name" />
@@ -108,7 +108,7 @@
           </el-select>
           <el-button @click="reload">{{ t('common.query') }}</el-button>
         </div>
-        <el-table :data="ledger" v-loading="loading">
+        <el-table class="business-list-table" :data="ledger" v-loading="loading">
           <el-table-column :label="t('stocks.occurredAt')" width="175">
             <template #default="{ row }">{{ formatTime(row.occurredAt) }}</template>
           </el-table-column>

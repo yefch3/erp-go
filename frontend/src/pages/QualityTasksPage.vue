@@ -1,18 +1,18 @@
 <template>
-  <div class="quality-page">
+  <div class="business-workspace business-list quality-page">
     <WorkflowPageHeader :title="t('quality.title')" :description="t('quality.subtitle')">
       <template #actions><el-button v-if="canCreate" type="primary" @click="openCreate">{{ t('quality.create') }}</el-button></template>
     </WorkflowPageHeader>
-    <el-card shadow="never">
+    <el-card class="business-list-panel" shadow="never">
       <el-radio-group v-model="tab" class="tabs" @change="reload">
         <el-radio-button value="PENDING">{{ t('quality.pending') }}</el-radio-button>
         <el-radio-button value="COMPLETED">{{ t('quality.completed') }}</el-radio-button>
       </el-radio-group>
-      <div class="filters">
+      <div class="business-list-toolbar filters">
         <el-input v-model="keyword" clearable :placeholder="t('quality.search')" @keyup.enter="reload" @clear="reload" />
         <el-button @click="reload">{{ t('common.query') }}</el-button>
       </div>
-      <el-table :data="rows" v-loading="loading">
+      <el-table class="business-list-table" :data="rows" v-loading="loading">
         <el-table-column prop="taskNo" :label="t('quality.taskNo')" min-width="180"><template #default="{ row }"><b>{{ row.taskNo }}</b><div class="sub">{{ fmt(row.requestedAt) }}</div></template></el-table-column>
         <el-table-column prop="poNo" :label="t('quality.poNo')" min-width="160" />
         <el-table-column prop="supplierName" :label="t('quality.factory')" min-width="180" />

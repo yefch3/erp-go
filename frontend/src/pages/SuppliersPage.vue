@@ -1,7 +1,7 @@
 <template>
-  <div class="supplier-page">
-    <el-card class="list-card" shadow="never">
-      <div class="supplier-toolbar">
+  <div class="business-workspace business-list supplier-page">
+    <el-card class="business-list-panel list-card" shadow="never">
+      <div class="business-list-toolbar supplier-toolbar">
         <div class="supplier-heading">
           <h1>{{ t('suppliers.suppliers') }}</h1><span>{{ total }}</span>
         </div>
@@ -46,7 +46,7 @@
         <el-button size="small" @click="openBulkOwners('REMOVE')">批量移除负责人</el-button>
         <el-button size="small" link @click="clearSelection">取消选择</el-button>
       </div>
-      <el-table ref="supplierTable" size="small" stripe :data="rows" v-loading="loading" @selection-change="selectedSuppliers=$event">
+      <el-table class="business-list-table" ref="supplierTable" size="small" stripe :data="rows" v-loading="loading" @selection-change="selectedSuppliers=$event">
         <el-table-column v-if="canManageOwners" type="selection" width="48" class-name="supplier-selection-column" label-class-name="supplier-selection-column" />
         <el-table-column :label="t('suppliers.name')" min-width="195">
           <template #header>
