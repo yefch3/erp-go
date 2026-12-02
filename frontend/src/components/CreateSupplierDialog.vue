@@ -3,7 +3,7 @@
     <div ref="body" class="create-body">
       <section id="new-supplier-profile" class="create-section">
         <el-form :disabled="saving || !!supplierId" label-position="left" size="small" @submit.prevent>
-          <SupplierProfileFields v-model="profile" :business-options="businessOptions" :payments="paymentOptions" :role-label="roleLabel">
+          <SupplierProfileFields v-model="profile" :grade="rating.grade" :basis="rating.basis" can-rate :rating-disabled="saving || !!supplierId" @rate="stageRating" :business-options="businessOptions" :payments="paymentOptions" :role-label="roleLabel">
             <template #owners><button type="button" class="owner-picker" @click="ownersOpen = true">{{ auth.employeeName }}{{ owners.length ? ' +' + owners.length : '' }} ▾</button></template>
           </SupplierProfileFields>
         </el-form>
@@ -112,6 +112,10 @@ const picker = ref<HTMLInputElement>()
 const saving = ref(false)
 const error = ref('')
 const supplierId = ref('')
+const rating = ref({ grade: '', basis: '' })
+const ratingSaved = ref(false)
+const ratingSession = newIdempotencySession()
+function stageRating(grade: string, basis: string) { rating.value = { grade, basis } }
 const createSession = newIdempotencySession()
 const profile = ref(supplierProfile())
 
@@ -125,6 +129,9 @@ watch(() => props.open, (open) => {
   recentFiles.value = new Set()
   error.value = ''
   supplierId.value = ''
+  rating.value = { grade: '', basis: '' }
+  ratingSaved.value = false
+  ratingSession.reset()
   createSession.reset()
   void nextTick(() => body.value?.scrollTo({ top: 0 }))
 }, { immediate: true })
@@ -267,6 +274,10 @@ async function save() {
       supplierId.value = supplier.id
     }
     const path = '/suppliers/' + supplierId.value
+    if (rating.value.grade && !ratingSaved.value) {
+      await post(path + '/credit-ratings', rating.value, withIdempotency(ratingSession, quietErrors))
+      ratingSaved.value = true
+    }
     await saveRows(path + '/contacts', 'contacts', t('suppliers.contacts'), contacts.value, contact => ({ contact }))
     if (owners.value.some(row => !row.saved)) {
       if (!props.canManageOwners) throw new Error(t('suppliers.ownerRequired'))

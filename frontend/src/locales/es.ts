@@ -600,6 +600,7 @@ basicsSaved: "Datos básicos guardados",
     laterBatch: 'La entrada está lista; las funciones se desarrollarán en una fase posterior.',
   },
   suppliers: {
+    ratingHistory: 'Historial de calificaciones',
     selectContact: 'Elegir', mainProducts: 'Productos principales / categorías', editContact: 'Editar contacto', generatedCode: 'Se genera al guardar',
     currencyPlaceholder: 'Selecciona o escribe un código de moneda',
     searchShort: 'Nombre o código',

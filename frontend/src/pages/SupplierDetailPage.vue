@@ -13,7 +13,7 @@
       <div class="detail-sheet">
         <section id="supplier-profile" class="detail-section" tabindex="-1">
           <el-form label-position="left" size="small" :disabled="!canWrite || savingProfile" @submit.prevent="saveProfile">
-            <SupplierProfileFields v-model="edit" :code="supplier.code" :business-options="businessOptions" :payments="paymentOptions" :role-label="optionLabel">
+            <SupplierProfileFields v-model="edit" :code="supplier.code" :grade="supplier.creditGrade" :can-rate="canWrite" :rating-disabled="ratingBusy || savingProfile" @rate="saveRating" @history="ratingOpen = true" :business-options="businessOptions" :payments="paymentOptions" :role-label="optionLabel">
               <template #owners><button type="button" class="owner-picker" @click="ownersOpen = true">{{ owners.find(row => row.isPrimary)?.employeeName || owners[0]?.employeeName || '—' }}{{ owners.length > 1 ? ' +' + (owners.length - 1) : '' }} ▾</button></template>
             </SupplierProfileFields>
           </el-form>
@@ -27,10 +27,7 @@
           <SupplierDocuments :supplier-id="id" :can-write="canWrite" />
         </section>
 
-        <details id="supplier-credit" class="detail-section" tabindex="-1">
-          <summary>{{ t('credit.tab') }}</summary>
-          <CreditRating party="suppliers" :party-id="supplier.id" :grade="supplier.creditGrade || ''" :graded-at="supplier.creditGradedAt || ''" :can-rate="canWrite" compact @rated="onRated" />
-        </details>
+
 
         <details id="supplier-changes" class="detail-section" tabindex="-1">
           <summary>{{ t('suppliers.changes') }}</summary>
@@ -45,6 +42,9 @@
       </div>
     </template>
 
+    <el-dialog v-model="ratingOpen" :title="t('suppliers.ratingHistory')" width="min(560px,94vw)" destroy-on-close>
+      <CreditRating v-if="supplier && ratingOpen" party="suppliers" :party-id="supplier.id" :grade="supplier.creditGrade || ''" :graded-at="supplier.creditGradedAt || ''" :can-rate="false" compact />
+    </el-dialog>
     <el-dialog v-model="ownersOpen" :title="t('suppliers.owners')" width="min(650px,94vw)">
         <section id="supplier-owners" class="detail-section" tabindex="-1">
           <div class="section-head">
@@ -172,6 +172,7 @@ function backToSuppliers() {
 
 async function jump(section: unknown, behavior: ScrollBehavior = 'smooth') {
   if (typeof section !== 'string' || !sections.value.some(item => item.key === section)) return
+  if (section === 'credit') { ratingOpen.value = true; return }
   if (section === 'owners') ownersOpen.value = true
   await nextTick()
   const target = document.getElementById('supplier-' + section)
@@ -291,7 +292,19 @@ async function removeOwner(row: OwnerRow) {
   await refreshRelations(loadOwners)
 }
 
-function onRated(grade: string) {
+const ratingOpen = ref(false)
+const ratingBusy = ref(false)
+async function saveRating(grade: string, basis: string) {
+  if (!canWrite.value || !supplier.value || ratingBusy.value) return
+  ratingBusy.value = true
+  try {
+    await post(endpoint + '/credit-ratings', { grade, basis })
+    applyRating(grade)
+    ElMessage.success(t('credit.saved'))
+    await loadChanges()
+  } finally { ratingBusy.value = false }
+}
+function applyRating(grade: string) {
   if (!supplier.value) return
   supplier.value.creditGrade = grade
   supplier.value.creditGradedAt = new Date().toISOString()
