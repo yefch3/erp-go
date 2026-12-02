@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"slices"
 	"testing"
 	"time"
@@ -52,10 +53,6 @@ type directReimbursementTestDirectory struct {
 	members []int64
 }
 
-func (d *directReimbursementTestDirectory) DirectReimbursementDepartment(_ context.Context, employeeID int64) (bool, error) {
-	return employeeID >= 101 && employeeID <= 103, nil
-}
-
 func (d *directReimbursementTestDirectory) ReimbursementApprovers(context.Context) ([]int64, error) {
 	return d.members, nil
 }
@@ -63,7 +60,7 @@ func (d *directReimbursementTestDirectory) ReimbursementApprovers(context.Contex
 func TestDirectReimbursementSharedApproval(t *testing.T) {
 	ctx := context.Background()
 	dir := &directReimbursementTestDirectory{
-		reimbursementDirectory: reimbursementDirectory{leader: 301, roles: map[string][]int64{"SUPER_ADMIN": {101, 204}}},
+		reimbursementDirectory: reimbursementDirectory{roles: map[string][]int64{"SUPER_ADMIN": {101, 204}}},
 		members:                []int64{101, 102, 201, 202, 204},
 	}
 	svc, cleanup := newSeedTestService(t, dir)
@@ -80,12 +77,17 @@ func TestDirectReimbursementSharedApproval(t *testing.T) {
 			t.Fatalf("%s tasks=%v err=%v", department, tasks, err)
 		}
 	}
-	legacy, tasks, err := svc.Submit(ctx, tenant, SubmitInput{
-		BizType: reimbursementBizType, BizID: 110, SubmitterID: 110, Amount: "100",
-		BizSummary: `{"direct_finance_approval":true}`,
+	// Tianjin used to require a department leader. No leader is configured here.
+	tianjin, tasks, err := svc.Submit(ctx, tenant, SubmitInput{
+		BizType: reimbursementBizType, BizID: 110, BizNo: "天津", SubmitterID: 110, Amount: "100",
+		BizSummary: `{"direct_finance_approval":false}`,
 	})
-	if err != nil || len(tasks) != 1 || tasks[0].AssigneeID != 301 || string(legacy.BizSummary) != "{}" {
-		t.Fatalf("legacy routing: tasks=%v summary=%s err=%v", tasks, legacy.BizSummary, err)
+	var summary map[string]bool
+	if err != nil || len(tasks) != 1 || tasks[0].NodeName != "财务审批" || tasks[0].AssigneeID != 0 || json.Unmarshal(tianjin.BizSummary, &summary) != nil || !summary["direct_finance_approval"] {
+		t.Fatalf("Tianjin routing: tasks=%v summary=%s err=%v", tasks, tianjin.BizSummary, err)
+	}
+	if _, _, err := svc.Act(ctx, tenant, 201, tasks[0].ID, ActionApprove, ""); err != nil {
+		t.Fatalf("approve Tianjin claim: %v", err)
 	}
 	task, _, _, err := svc.ActionableTask(ctx, tenant, 201, reimbursementBizType, 101)
 	if err != nil || task.ID == 0 {
