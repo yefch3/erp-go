@@ -1026,6 +1026,15 @@ func (s *Service) compensateInquiryAvailability(ctx context.Context, id int64, a
 	s.log.Error("询盘跨服务状态自动恢复失败", "case_id", id, "available", available, "error", err)
 }
 
+var procurementQuoteCurrencies = map[string]string{
+	"FOB_USD":          "USD",
+	"FOB_CNY":          "CNY",
+	"ALL_IN_PORT_CNY":  "CNY",
+	"EX_FACTORY_CNY":   "CNY",
+	"REPROCESSING_CNY": "CNY",
+	"DIRECT_CFR_USD":   "USD",
+}
+
 func validateInquiryQuote(b *InquiryQuoteBody, products []InquiryProduct, kind string, submit bool) error {
 	if strings.TrimSpace(b.Company) == "" {
 		if kind == "LOGISTICS" {
@@ -1055,15 +1064,7 @@ func validateInquiryQuote(b *InquiryQuoteBody, products []InquiryProduct, kind s
 			b.DraftPrices = nil
 		}
 		b.QuoteCategory = strings.ToUpper(strings.TrimSpace(b.QuoteCategory))
-		categoryCurrencies := map[string]string{
-			"FOB_USD":          "USD",
-			"FOB_CNY":          "CNY",
-			"ALL_IN_PORT_CNY":  "CNY",
-			"EX_FACTORY_CNY":   "CNY",
-			"REPROCESSING_CNY": "CNY",
-			"DIRECT_CFR_USD":   "USD",
-		}
-		expectedCurrency, categoryValid := categoryCurrencies[b.QuoteCategory]
+		expectedCurrency, categoryValid := procurementQuoteCurrencies[b.QuoteCategory]
 		if b.QuoteCategory != "" && !categoryValid {
 			return apierr.Invalid("INQUIRY_QUOTE_CATEGORY", "请选择有效的报价分类")
 		}

@@ -111,6 +111,13 @@ func (s *Service) SaveExecutionSupplierQuote(ctx context.Context, tenantID int64
 		return ExecutionSupplierQuote{}, err
 	}
 	in.Currency = strings.ToUpper(strings.TrimSpace(in.Currency))
+	if in.QuoteCategory != "" {
+		currency, ok := procurementQuoteCurrencies[in.QuoteCategory]
+		if !ok {
+			return ExecutionSupplierQuote{}, apierr.Invalid("EXECUTION_QUOTE_FORMAT_INVALID", "请选择有效的报价格式")
+		}
+		in.Currency = currency
+	}
 	if in.Currency == "" {
 		in.Currency = strings.ToUpper(strings.TrimSpace(supplier.Currency))
 	}
@@ -119,7 +126,7 @@ func (s *Service) SaveExecutionSupplierQuote(ctx context.Context, tenantID int64
 	}
 	// Execution purchases use the factory's original price and currency.
 	// Keep legacy wire fields but do not apply sales trade-term calculations.
-	in.QuoteCategory, in.Incoterm = "", ""
+	in.Incoterm = ""
 	price, err := decimal.NewFromString(in.UnitPrice)
 	if err != nil || price.LessThanOrEqual(decimal.Zero) {
 		return ExecutionSupplierQuote{}, apierr.Invalid("EXECUTION_QUOTE_PRICE_INVALID", "工厂报价单价必须大于 0")
@@ -151,23 +158,26 @@ func (s *Service) SaveExecutionSupplierQuote(ctx context.Context, tenantID int64
 				tenantID, in.RequirementID, supplier.ID, supplier.Code, supplier.Name, in.Currency, price.String(), in.ExpectedDate, strings.TrimSpace(in.PaymentTerms), in.ValidUntil, strings.TrimSpace(in.Remark), op.ID, op.Name, in.QuoteCategory, strings.TrimSpace(in.Incoterm), strings.TrimSpace(in.SpecificationRemark)).Scan(&id)
 		}
 		var supplierID int64
-		var currency string
+		var currency, storedFormat string
 		var assigned bool
-		err := tx.QueryRow(ctx, `SELECT q.supplier_id, q.currency,
+		err := tx.QueryRow(ctx, `SELECT q.supplier_id, q.currency, q.quote_category,
 				EXISTS (SELECT 1 FROM purchase_execution_assignments a WHERE a.tenant_id=q.tenant_id AND a.quote_id=q.id AND NOT a.cancelled)
 				FROM purchase_execution_supplier_quotes q WHERE q.tenant_id=$1 AND q.id=$2 AND q.requirement_id=$3`,
-			tenantID, in.ID, in.RequirementID).Scan(&supplierID, &currency, &assigned)
+			tenantID, in.ID, in.RequirementID).Scan(&supplierID, &currency, &storedFormat, &assigned)
 		if err == pgx.ErrNoRows {
 			return apierr.NotFound("EXECUTION_QUOTE_NOT_FOUND", "实单报价不存在")
 		}
 		if err != nil {
 			return err
 		}
+		if storedFormat != "" && (in.QuoteCategory != "" && in.QuoteCategory != storedFormat || in.Currency != currency) {
+			return apierr.Conflict("EXECUTION_QUOTE_FORMAT_CHANGED", "请按原报价格式和币种编辑，其他格式请另行报价")
+		}
 		if assigned && (supplierID != supplier.ID || currency != in.Currency) {
 			return apierr.Conflict("EXECUTION_QUOTE_ASSIGNED", "已选定的报价不可更换工厂或币种")
 		}
 		_, err = tx.Exec(ctx, `UPDATE purchase_execution_supplier_quotes SET supplier_id=$4,supplier_code=$5,supplier_name=$6,currency=$7,unit_price=$8::numeric,
-			expected_date=nullif($9,'')::date,payment_terms=$10,valid_until=nullif($11,'')::date,remark=$12,quote_category=$13,incoterm=$14,specification_remark=$15,
+			expected_date=nullif($9,'')::date,payment_terms=$10,valid_until=nullif($11,'')::date,remark=$12,quote_category=coalesce(nullif($13,''),quote_category),incoterm=$14,specification_remark=$15,
 			calculated_unit_price=NULL,calculation_input='{}',calculated_at=NULL,calculated_by_id=0,calculated_by_name='',updated_at=now()
 			WHERE tenant_id=$1 AND id=$2 AND requirement_id=$3`, tenantID, in.ID, in.RequirementID, supplier.ID, supplier.Code, supplier.Name, in.Currency, price.String(), in.ExpectedDate, strings.TrimSpace(in.PaymentTerms), in.ValidUntil, strings.TrimSpace(in.Remark), in.QuoteCategory, strings.TrimSpace(in.Incoterm), strings.TrimSpace(in.SpecificationRemark))
 		id = in.ID

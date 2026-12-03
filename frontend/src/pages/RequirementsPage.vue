@@ -139,10 +139,13 @@
                   <el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" />
                 </el-select><SupplierNameCheck v-if="typeof batchQuoteForm.supplierId==='string' && auth.can('masterdata:supplier:read')" :name="batchQuoteForm.supplierId" selecting @choose="item => { batchQuoteForm.supplierId=Number(item.id); rememberSupplier(item) }"/>
               </el-form-item>
-              <el-form-item label="币种" required>
-                <el-select v-model="batchQuoteForm.currency" filterable allow-create default-first-option @change="batchQuoteForm.currency=String(batchQuoteForm.currency).trim().toUpperCase()">
-                  <el-option v-for="currency in currencyOptions" :key="currency" :value="currency" />
+              <el-form-item label="报价格式" required>
+                <el-select v-model="batchQuoteForm.quoteCategory" placeholder="请选择报价格式">
+                  <el-option v-for="format in procurementQuoteCategories" :key="format.value" :value="format.value" :label="t(format.labelKey)" />
                 </el-select>
+              </el-form-item>
+              <el-form-item label="币种">
+                <el-input :model-value="batchQuoteCurrency" readonly placeholder="按报价格式带出" />
               </el-form-item>
               <el-form-item label="预计交货日期">
                 <el-date-picker v-model="batchQuoteForm.expectedDate" value-format="YYYY-MM-DD" clearable />
@@ -170,7 +173,7 @@
               <el-table-column label="报价单价" min-width="180">
                 <template #default="{row}">
                   <el-input :id="`execution-price-${row.id}`" v-model="batchQuotePrices[row.id]" size="small" inputmode="decimal" :aria-label="`报价单价 ${row.productName}`" placeholder="填写单价">
-                    <template #append>{{ batchQuoteForm.currency }}<template v-if="row.uomCode"> / {{ row.uomCode }}</template></template>
+                    <template #append>{{ batchQuoteCurrency }}<template v-if="row.uomCode"> / {{ row.uomCode }}</template></template>
                   </el-input>
                 </template>
               </el-table-column>
@@ -289,6 +292,7 @@
                             <span v-if="row.quote" :title="label" class="execution-factory-option">
                               <strong>{{ factoryQuotePrice(row.line, row.quote) }}</strong>
                               <span>{{ row.quote.supplierName }}</span>
+                              <small>报价格式：{{ quoteFormatLabel(row.quote) }}</small>
                               <time>{{ row.quote.expectedDate || '交期未填' }}</time>
                               <small v-if="row.quote.createdByName" class="execution-factory-author">录入人：{{ row.quote.createdByName }}</small>
                             </span>
@@ -303,6 +307,7 @@
                               <el-button link type="primary" size="small" @mousedown.prevent @click.stop="quotePreview = { line: row.line, quote }">查看</el-button>
                             </span>
                             <div class="factory-option-details">
+                              <div>报价格式：{{ quoteFormatLabel(quote) }}</div>
                               <div v-if="quote.specificationRemark">工厂规格备注：{{ quote.specificationRemark }}</div>
                               <div v-if="quote.remark">整份报价备注：{{ quote.remark }}</div>
                               <div>交货日期：{{ quote.expectedDate || '未填写' }}</div>
@@ -685,7 +690,8 @@
     <el-dialog v-model="quoteOpen" :title="`编辑工厂报价 · ${quoteLine?.productName || ''}`" width="620px" destroy-on-close>
       <el-form label-width="110px">
         <el-form-item label="工厂" required><el-select v-model="quoteForm.supplierId" filterable allow-create default-first-option clearable placeholder="输入新工厂名称或选择已有工厂" style="width:100%"><el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" /></el-select><SupplierNameCheck v-if="typeof quoteForm.supplierId==='string' && auth.can('masterdata:supplier:read')" :name="quoteForm.supplierId" selecting @choose="item => { quoteForm.supplierId=Number(item.id); rememberSupplier(item) }"/></el-form-item>
-        <el-form-item label="报价" required><div class="price-row"><el-select v-model="quoteForm.currency" filterable allow-create default-first-option @change="quoteForm.currency=String(quoteForm.currency).trim().toUpperCase()"><el-option v-for="currency in currencyOptions" :key="currency" :value="currency" /></el-select><el-input v-model="quoteForm.unitPrice" placeholder="单价" /></div></el-form-item>
+        <el-form-item v-if="quoteEditing" label="报价格式">{{ quoteFormatLabel(quoteEditing) }}</el-form-item>
+        <el-form-item label="报价" required><div class="price-row"><el-select :disabled="!!quoteEditing?.quoteCategory" v-model="quoteForm.currency" filterable allow-create default-first-option @change="quoteForm.currency=String(quoteForm.currency).trim().toUpperCase()"><el-option v-for="currency in currencyOptions" :key="currency" :value="currency" /></el-select><el-input v-model="quoteForm.unitPrice" placeholder="单价" /></div></el-form-item>
         <el-form-item label="预计交货日期"><el-date-picker v-model="quoteForm.expectedDate" value-format="YYYY-MM-DD" clearable /></el-form-item>
         <el-form-item label="付款条件" required><el-autocomplete v-model="quoteForm.paymentTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" clearable placeholder="输入自定义条款或选择常用付款条件" style="width:100%"/></el-form-item>
         <el-form-item label="报价有效期"><el-date-picker v-model="quoteForm.validUntil" value-format="YYYY-MM-DD" clearable /></el-form-item>
@@ -855,6 +861,7 @@ import PresaleReference from '../components/PresaleReference.vue'
 import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { ArrowDown, Paperclip } from '@element-plus/icons-vue'
+import { procurementQuoteCategories, procurementQuoteCategory, procurementQuoteCurrency } from '../lib/quoteClassification'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { del, download, get, post, postDownload, quietErrors, saveBlob } from '../api'
@@ -1186,7 +1193,8 @@ function openBatchDraft(draft: CoveringOrder) {
 }
 const batchQuoteOpen = ref(false)
 const savingBatchQuote = ref(false)
-const batchQuoteForm = reactive({ supplierId:null as number|string|null, currency:'CNY', expectedDate:'', paymentTerms:'', validUntil:'', remark:'' })
+const batchQuoteForm = reactive({ supplierId:null as number|string|null, quoteCategory:'', expectedDate:'', paymentTerms:'', validUntil:'', remark:'' })
+const batchQuoteCurrency = computed(() => procurementQuoteCurrency(batchQuoteForm.quoteCategory) || '')
 const batchQuoteRemarks = ref<Record<string, string>>({})
 const batchQuotePrices = reactive<Record<string, string>>({})
 const quoteOpen = ref(false)
@@ -1221,6 +1229,10 @@ const selectedBulkQuoteCount = computed(() => bulkQuoteRows.value.filter(row =>
   quoteSelections.value[row.line.id]?.quote.id === row.quote?.id,
 ).length)
 
+function quoteFormatLabel(quote: ExecutionQuote) {
+  const format = procurementQuoteCategory(quote.quoteCategory)
+  return format ? t(format.labelKey) : '未填写'
+}
 function factoryQuotePrice(line: Requirement, quote: ExecutionQuote) {
   return `${quote.currency} ${formatMoney(quote.unitPrice)}${line.uomCode ? ` / ${line.uomCode}` : ''}`
 }
@@ -1565,7 +1577,7 @@ function displaySourcePrice(line: Requirement) {
 }
 function openBatchQuoteEditor() {
   if (!canOrder || savingBatchQuote.value || !quotableBatchLines.value.length) return
-  Object.assign(batchQuoteForm, { supplierId:null,currency:'CNY',expectedDate:'',paymentTerms:'',validUntil:'',remark:'' })
+  Object.assign(batchQuoteForm, { supplierId:null,quoteCategory:'',expectedDate:'',paymentTerms:'',validUntil:'',remark:'' })
   batchQuoteRemarks.value = {}
   for (const key of Object.keys(batchQuotePrices)) delete batchQuotePrices[key]
   for (const line of quotableBatchLines.value) batchQuotePrices[line.id] = ''
@@ -1595,9 +1607,10 @@ async function saveBatchQuote() {
     ElMessage.warning('请选择工厂，填写付款条件，并至少填写一个产品单价')
     return
   }
-  batchQuoteForm.currency = batchQuoteForm.currency.trim().toUpperCase()
-  if (!/^[A-Z]{3}$/.test(batchQuoteForm.currency)) {
-    ElMessage.warning('币种请输入 3 位代码，例如 CNY 或 USD')
+  const currency = batchQuoteCurrency.value
+  const quoteCategory = batchQuoteForm.quoteCategory
+  if (!currency) {
+    ElMessage.warning('请选择报价格式')
     return
   }
   if (pricedLines.some((line) => !(Number(batchQuotePrices[line.id]) > 0))) {
@@ -1606,10 +1619,10 @@ async function saveBatchQuote() {
   }
   savingBatchQuote.value = true
   try {
-    const supplierId = await resolveSupplier(batchQuoteForm.supplierId, batchQuoteForm.currency, batchQuoteForm.paymentTerms)
+    const supplierId = await resolveSupplier(batchQuoteForm.supplierId, currency, batchQuoteForm.paymentTerms)
     batchQuoteForm.supplierId = supplierId
     const results = await Promise.all(pricedLines.map((line) => post<{quote:ExecutionQuote}>(`/requirements/${line.id}/execution-quotes`, {
-      id:0,supplier_id:supplierId,currency:batchQuoteForm.currency,unit_price:batchQuotePrices[line.id],
+      id:0,supplier_id:supplierId,currency,quote_category:quoteCategory,unit_price:batchQuotePrices[line.id],
       expected_date:batchQuoteForm.expectedDate,payment_terms:batchQuoteForm.paymentTerms,valid_until:batchQuoteForm.validUntil,remark:batchQuoteForm.remark,specification_remark:batchQuoteRemarks.value[line.id]?.trim() || '',
     })))
     results.forEach((result, index) => {
@@ -1655,7 +1668,7 @@ async function saveQuote() {
     const supplierId = await resolveSupplier(quoteForm.supplierId, quoteForm.currency, quoteForm.paymentTerms)
     quoteForm.supplierId = supplierId
     const result = await post<{quote:ExecutionQuote}>(`/requirements/${quoteLine.value.id}/execution-quotes`, {
-      id:Number(quoteEditing.value?.id ?? 0),supplier_id:supplierId,currency:quoteForm.currency,unit_price:quoteForm.unitPrice,
+      id:Number(quoteEditing.value?.id ?? 0),quote_category:quoteEditing.value?.quoteCategory || '',supplier_id:supplierId,currency:quoteForm.currency,unit_price:quoteForm.unitPrice,
       expected_date:quoteForm.expectedDate,payment_terms:quoteForm.paymentTerms,valid_until:quoteForm.validUntil,remark:quoteForm.remark,specification_remark:quoteForm.specificationRemark.trim(),
     })
     const list = quotesFor(quoteLine.value.id).filter((item) => item.id !== result.quote.id)
@@ -2418,12 +2431,13 @@ onMounted(load)
 .batch-entry-heading { margin: 0; padding: 12px 0 8px; color: #173a4d; font-size: 15px; }
 .batch-common-grid {
   display: grid;
-  grid-template-columns: minmax(200px, 1.4fr) minmax(90px, .55fr) repeat(2, minmax(130px, 1fr));
+  grid-template-columns: minmax(180px, 1.4fr) minmax(160px, 1fr) minmax(80px, .5fr) repeat(2, minmax(130px, 1fr));
   align-items: start;
   gap: 8px 12px;
   padding-bottom: 9px;
 }
 .batch-common-grid :is(.batch-payment-field, .batch-remark-field) { grid-column: span 2; }
+.batch-common-grid .batch-remark-field { grid-column: span 3; }
 .batch-quote-form :deep(.el-form-item) { min-width: 0; margin-bottom: 0; }
 .batch-quote-form :deep(.el-form-item__label) { height: auto; padding-bottom: 4px; color: #536773; font-size: 13px; line-height: 1.4; }
 .batch-quote-form :deep(.el-select),
