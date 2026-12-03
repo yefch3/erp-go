@@ -224,9 +224,9 @@ func TestSupplierSharedReviewRequiresDedicatedPermission(t *testing.T) {
 		req        any
 		permission string
 	}{
-		{mdv1.SupplierService_DecideSupplierOwnership_FullMethodName, &mdv1.SupplierOwnershipDecision{}, "masterdata:supplier:approve_shared_owner"},
-		{mdv1.SupplierService_ListSupplierOwnershipRequests_FullMethodName, &mdv1.SupplierOwnershipFilter{Review: true}, "masterdata:supplier:approve_shared_owner"},
-		{mdv1.SupplierService_ListSupplierOwnershipRequests_FullMethodName, &mdv1.SupplierOwnershipFilter{}, "masterdata:supplier:read"},
+		{mdv1.SupplierService_DecideSupplierOwnership_FullMethodName, &mdv1.DecideSupplierOwnershipRequest{}, "masterdata:supplier:approve_shared_owner"},
+		{mdv1.SupplierService_ListSupplierOwnershipRequests_FullMethodName, &mdv1.ListSupplierOwnershipRequestsRequest{Review: true}, "masterdata:supplier:approve_shared_owner"},
+		{mdv1.SupplierService_ListSupplierOwnershipRequests_FullMethodName, &mdv1.ListSupplierOwnershipRequestsRequest{}, "masterdata:supplier:read"},
 	} {
 		for _, grant := range []string{"masterdata:supplier:read", "masterdata:supplier:approve_shared_owner", ""} {
 			called := false

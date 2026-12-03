@@ -67,8 +67,8 @@ func supplierMatches(ctx context.Context, db ownershipDB, tenant int64, name str
 	}
 	return out, rows.Err()
 }
-func lookupName(ctx context.Context, db ownershipDB, tenant, employee int64, name string) (*md.SupplierNameResult, error) {
-	out := new(md.SupplierNameResult)
+func lookupName(ctx context.Context, db ownershipDB, tenant, employee int64, name string) (*md.LookupSupplierNameResponse, error) {
+	out := new(md.LookupSupplierNameResponse)
 	err := db.QueryRow(ctx, `SELECT EXISTS(SELECT FROM suppliers s WHERE s.tenant_id=$1 AND `+matchesName+`), EXISTS(SELECT FROM supplier_ownership_requests WHERE tenant_id=$1 AND applicant_id=$3 AND status='PENDING' AND supplier_name_key(name)=supplier_name_key($2))`, tenant, name, employee).Scan(&out.Exists, &out.Pending)
 	if err != nil {
 		return nil, err
@@ -76,7 +76,7 @@ func lookupName(ctx context.Context, db ownershipDB, tenant, employee int64, nam
 	out.Accessible, err = supplierMatches(ctx, db, tenant, name, supplierAccessEmployee(ctx))
 	return out, err
 }
-func (s *Service) LookupSupplierName(ctx context.Context, tenant, employee int64, name string) (*md.SupplierNameResult, error) {
+func (s *Service) LookupSupplierName(ctx context.Context, tenant, employee int64, name string) (*md.LookupSupplierNameResponse, error) {
 	return lookupName(ctx, s.pool, tenant, employee, name)
 }
 
@@ -117,7 +117,7 @@ func (s *Service) ApplyOwnership(ctx context.Context, tenant, employee int64, ac
 	})
 	return out, err
 }
-func (s *Service) ListOwnership(ctx context.Context, tenant, employee int64, review bool) (*md.SupplierOwnershipList, error) {
+func (s *Service) ListOwnership(ctx context.Context, tenant, employee int64, review bool) (*md.ListSupplierOwnershipRequestsResponse, error) {
 	filter := "applicant_id=$2"
 	if review {
 		filter = "status='PENDING' AND applicant_id<>$2"
@@ -127,7 +127,7 @@ func (s *Service) ListOwnership(ctx context.Context, tenant, employee int64, rev
 		return nil, err
 	}
 	defer rows.Close()
-	out := new(md.SupplierOwnershipList)
+	out := new(md.ListSupplierOwnershipRequestsResponse)
 	for rows.Next() {
 		item, err := scanOwnership(rows)
 		if err != nil {
@@ -148,7 +148,7 @@ func (s *Service) ListOwnership(ctx context.Context, tenant, employee int64, rev
 	}
 	return out, nil
 }
-func (s *Service) DecideOwnership(ctx context.Context, tenant, operator int64, actor string, in *md.SupplierOwnershipDecision) (*md.SupplierOwnershipItem, error) {
+func (s *Service) DecideOwnership(ctx context.Context, tenant, operator int64, actor string, in *md.DecideSupplierOwnershipRequest) (*md.SupplierOwnershipItem, error) {
 	reason := strings.TrimSpace(in.Reason)
 	if (!in.Approve && reason == "") || len([]rune(reason)) > 1000 {
 		return nil, apierr.Invalid("MD_SUPPLIER_DECISION_REASON", "请填写有效的处理说明（最多1000字）")

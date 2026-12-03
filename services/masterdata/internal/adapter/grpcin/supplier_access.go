@@ -37,14 +37,14 @@ func (h *Handler) SupplierAccess(access iamv1.AccessServiceClient) grpc.UnarySer
 		}
 		var permission string
 		switch r := req.(type) {
-		case *mdv1.SupplierOwnershipDecision:
+		case *mdv1.DecideSupplierOwnershipRequest:
 			permission = "masterdata:supplier:approve_shared_owner"
-		case *mdv1.SupplierOwnershipFilter:
+		case *mdv1.ListSupplierOwnershipRequestsRequest:
 			permission = "masterdata:supplier:read"
 			if r.Review {
 				permission = "masterdata:supplier:approve_shared_owner"
 			}
-		case *mdv1.SupplierOwnershipApplication, *mdv1.SupplierNameQuery:
+		case *mdv1.ApplySupplierOwnershipRequest, *mdv1.LookupSupplierNameRequest:
 			permission = "masterdata:supplier:read"
 		}
 		if permission != "" {

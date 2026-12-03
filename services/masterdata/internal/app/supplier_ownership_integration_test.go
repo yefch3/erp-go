@@ -72,7 +72,7 @@ func TestSupplierSharedOwnership(t *testing.T) {
 		t.Fatal("duplicate pending request")
 	}
 	decide := func(actor int64, approve bool, reason string, target int64) error {
-		_, err := svc.DecideOwnership(ctx, tenant, actor, "Reviewer", &md.SupplierOwnershipDecision{RequestId: request, SelectedSupplierId: target, Approve: approve, Reason: reason})
+		_, err := svc.DecideOwnership(ctx, tenant, actor, "Reviewer", &md.DecideSupplierOwnershipRequest{RequestId: request, SelectedSupplierId: target, Approve: approve, Reason: reason})
 		return err
 	}
 	if decide(2, true, "", id) == nil || decide(3, false, "", 0) == nil || decide(3, true, "", id+1) == nil {

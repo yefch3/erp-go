@@ -197,7 +197,7 @@ func (s *Server) listSupplierChanges(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) lookupSupplierName(w http.ResponseWriter, r *http.Request) {
-	req := new(mdv1.SupplierNameQuery)
+	req := new(mdv1.LookupSupplierNameRequest)
 	req.Name = r.URL.Query().Get("name")
 	resp, err := s.Suppliers.LookupSupplierName(r.Context(), req)
 	if err != nil {
@@ -208,7 +208,7 @@ func (s *Server) lookupSupplierName(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) applyOwnership(w http.ResponseWriter, r *http.Request) {
-	req := new(mdv1.SupplierOwnershipApplication)
+	req := new(mdv1.ApplySupplierOwnershipRequest)
 	if !s.decodeBody(w, r, req) {
 		return
 	}
@@ -217,11 +217,11 @@ func (s *Server) applyOwnership(w http.ResponseWriter, r *http.Request) {
 		s.writeGRPCError(w, err)
 		return
 	}
-	s.writeProto(w, resp)
+	s.writeProto(w, resp.GetItem())
 }
 
 func (s *Server) listOwnership(w http.ResponseWriter, r *http.Request) {
-	req := new(mdv1.SupplierOwnershipFilter)
+	req := new(mdv1.ListSupplierOwnershipRequestsRequest)
 	req.Review = boolFromQuery(r, "review")
 	resp, err := s.Suppliers.ListSupplierOwnershipRequests(r.Context(), req)
 	if err != nil {
@@ -232,7 +232,7 @@ func (s *Server) listOwnership(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) decideOwnership(w http.ResponseWriter, r *http.Request) {
-	req := new(mdv1.SupplierOwnershipDecision)
+	req := new(mdv1.DecideSupplierOwnershipRequest)
 	if !s.decodeBody(w, r, req) {
 		return
 	}
@@ -241,5 +241,5 @@ func (s *Server) decideOwnership(w http.ResponseWriter, r *http.Request) {
 		s.writeGRPCError(w, err)
 		return
 	}
-	s.writeProto(w, resp)
+	s.writeProto(w, resp.GetItem())
 }
