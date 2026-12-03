@@ -1,5 +1,10 @@
 <template>
   <div class="profile-grid">
+    <el-form-item class="field-nameZh" :label="t('suppliers.nameZh')">
+      <el-input v-model="model.nameZh" />
+      <slot name="name-zh-feedback" />
+    </el-form-item>
+    <el-form-item class="field-shortName" :label="t('suppliers.shortName')"><el-input v-model="model.shortName" /></el-form-item>
     <el-form-item class="field-code" :label="t('suppliers.code')"><el-input :model-value="code || t('suppliers.generatedCode')" readonly /></el-form-item>
     <el-form-item class="field-country" :label="t('suppliers.country')">
       <el-select v-model="model.countryCode" filterable clearable>
@@ -7,9 +12,10 @@
       </el-select>
     </el-form-item>
     <el-form-item class="field-owners" :label="t('suppliers.owners')"><slot name="owners" /></el-form-item>
-    <el-form-item class="field-nameZh" :label="t('suppliers.nameZh')"><el-input v-model="model.nameZh" /></el-form-item>
-    <el-form-item class="field-shortName" :label="t('suppliers.shortName')"><el-input v-model="model.shortName" /></el-form-item>
-    <el-form-item class="field-nameEn" :label="t('suppliers.nameEn')"><el-input v-model="model.nameEn" /></el-form-item>
+    <el-form-item class="field-nameEn" :label="t('suppliers.nameEn')">
+      <el-input v-model="model.nameEn" />
+      <slot name="name-en-feedback" />
+    </el-form-item>
     <el-form-item class="field-taxId" :label="t('suppliers.taxId')"><el-input v-model="model.taxId" /></el-form-item>
     <el-form-item class="field-currency" :label="t('suppliers.currency')">
       <el-select v-model="currencyCode" filterable allow-create default-first-option :placeholder="t('suppliers.currencyPlaceholder')">

@@ -40,6 +40,8 @@
         <el-tab-pane :label="t('todos.homeTabHandled')" name="handled" />
       </el-tabs>
 
+      <SupplierOwnershipInbox v-if="auth.can('masterdata:supplier:read')" :tab="activeTab" :version="ownershipVersion"
+        :keyword="keyword" :module-filter="bizType" :status-filter="statusFilter" @count="ownershipCount=$event"/>
       <div v-if="hasApprovalSource" class="filters">
         <el-input v-model="keyword" clearable :placeholder="t('todos.searchPlaceholder')" @keyup.enter="query" @clear="query" />
         <el-select v-model="bizType" :placeholder="t('todos.allModules')" clearable @change="query">
@@ -282,6 +284,7 @@ import {hasPassedDeliveryInspection,type DeliveryQualityTask} from '../lib/deliv
 
 import InquiryTodos from '../components/InquiryTodos.vue'
 import { getTodoReception, receivesTodo, type TodoReception } from '../lib/todoReception'
+import SupplierOwnershipInbox from '../components/masterdata/SupplierOwnershipInbox.vue'
 import { computed, defineComponent, h, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElEmpty, ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -418,7 +421,8 @@ const operationalPendingTotal = computed(() =>
   (qualityTasksAvailable.value ? qualityTasks.value.length : 0) +
   (qualityProcurementTasksAvailable.value ? qualityProcurementTasks.value.length : 0),
 )
-const combinedPendingTotal = computed(() =>
+const ownershipCount=ref(0), ownershipVersion=ref(0)
+const combinedPendingTotal = computed(() => ownershipCount.value +
   (pendingCountAvailable.value ? pendingTotal.value : 0) +
   (showOperationalTodos.value ? operationalPendingTotal.value : 0),
 )
@@ -497,7 +501,7 @@ function onTabChange(tab: string | number) {
 }
 
 const showEmptyPending = computed(() => {
-  if (loading.value || !operationalReady.value || sourceError.value || todoReceptionError.value || todos.value.length) return false
+  if ((!bizType.value && ownershipCount.value && !keyword.value) || loading.value || !operationalReady.value || sourceError.value || todoReceptionError.value || todos.value.length) return false
   if (!showOperationalTodos.value) return true
   return inquiryState.value === 'ready' && !executionTasksError.value && !inquiryPendingCount.value &&
     ![visibleNegotiationTasks, visibleDeliveryTasks, visibleFinanceTasks, visibleQualityTasks,
@@ -719,6 +723,7 @@ async function loadOperationalTodos() {
 }
 
 async function refreshAll() {
+  ownershipVersion.value++
   await Promise.all([
     loadPendingCount(), loadOperationalTodos(), load(),
     ...(!hasReminderSource.value ? [loadReminderSummary()] : []),

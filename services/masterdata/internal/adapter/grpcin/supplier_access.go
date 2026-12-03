@@ -35,11 +35,34 @@ func (h *Handler) SupplierAccess(access iamv1.AccessServiceClient) grpc.UnarySer
 		if !ok || op.TenantID <= 0 || op.EmployeeID <= 0 || access == nil {
 			return nil, apierr.Permission("MD_SUPPLIER_ACCESS_DENIED", "供应商访问需要登录用户")
 		}
+		var permission string
+		switch r := req.(type) {
+		case *mdv1.DecideSupplierOwnershipRequest:
+			permission = "masterdata:supplier:approve_shared_owner"
+		case *mdv1.ListSupplierOwnershipRequestsRequest:
+			permission = "masterdata:supplier:read"
+			if r.Review {
+				permission = "masterdata:supplier:approve_shared_owner"
+			}
+		case *mdv1.ApplySupplierOwnershipRequest, *mdv1.LookupSupplierNameRequest:
+			permission = "masterdata:supplier:read"
+		}
+		if permission != "" {
+			check, err := access.CheckPermission(ctx, &iamv1.CheckPermissionRequest{EmployeeId: op.EmployeeID, PermissionCode: permission})
+			if err != nil {
+				return nil, err
+			}
+			if !check.GetAllowed() {
+				return nil, apierr.Permission("MD_SUPPLIER_SHARED_PERMISSION", "无权执行该操作")
+			}
+		}
 		module := "supplier"
 		// The company-wide scope applies only to these reads. Mutations must
 		// continue to use the original owner and administrator checks.
 		switch info.FullMethod {
-		case mdv1.SupplierService_GetSupplier_FullMethodName,
+		case mdv1.SupplierService_LookupSupplierName_FullMethodName,
+			mdv1.SupplierService_ApplySupplierOwnership_FullMethodName,
+			mdv1.SupplierService_GetSupplier_FullMethodName,
 			mdv1.SupplierService_ListSuppliers_FullMethodName,
 			mdv1.SupplierService_ListSupplierCountries_FullMethodName,
 			mdv1.SupplierService_ListSupplierContacts_FullMethodName,

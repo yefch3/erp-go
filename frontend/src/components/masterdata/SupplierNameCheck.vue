@@ -1,0 +1,54 @@
+<template>
+  <div v-if="result?.exists" class="name-check" role="status">
+    <template v-if="result.accessible?.length">
+      你已有这家公司的档案
+      <el-button v-for="item in result.accessible" :key="item.id" link type="primary"
+        :disabled="selecting && item.status !== 'ACTIVE'" @click="emit('choose', item)">
+        {{ selecting ? '选用' : '打开' }} {{ item.code }} · {{ item.name }}
+      </el-button>
+    </template>
+    <template v-else>
+      该公司已建档
+      <span v-if="result.pending"> · 已申请，可在「我的待办 → 我发起的」查看进度 <el-button link @click="lookup()">刷新</el-button></span>
+      <el-button v-else link type="primary" :loading="sending" @click="apply">申请共同负责</el-button>
+    </template>
+  </div>
+</template>
+<script setup lang="ts">
+import { ref, watch } from 'vue'
+import { get, post } from '../../api'
+
+interface Match { id:string; name:string; code:string; status:string }
+interface Result { exists:boolean; pending:boolean; accessible?:Match[] }
+const props=defineProps<{name:string; selecting?:boolean}>()
+const emit=defineEmits<{choose:[Match]}>()
+const result=ref<Result>()
+const sending=ref(false)
+let generation=0
+async function lookup(name=props.name) {
+  const current=++generation
+  const data=name.trim() ? await get<Result>('/suppliers/name-match',{name}) : undefined
+  if(current===generation && props.name===name) result.value=data
+  return data
+}
+watch(()=>props.name, (name,_,cleanup)=>{
+  generation++
+  result.value=undefined
+  const timer=setTimeout(()=>{void lookup(name).catch(()=>{})},350)
+  cleanup(()=>clearTimeout(timer))
+},{immediate:true})
+async function apply(){
+  if (sending.value || !result.value || result.value.pending) return
+  const name=props.name
+  sending.value=true
+  try {
+    await post('/supplier-ownership',{name})
+    if(props.name===name && result.value) {
+      generation++
+      result.value.pending=true
+    }
+  } finally {sending.value=false}
+}
+defineExpose({lookup})
+</script>
+<style scoped>.name-check{font-size:13px;padding:4px 0;color:var(--el-text-color-regular)}</style>

@@ -219,3 +219,24 @@ func (h *Handler) ImportSuppliers(ctx context.Context, req *mdv1.ImportSuppliers
 	protoIssues := importIssuesToProto(issues)
 	return &mdv1.ImportSuppliersResponse{ReadyCount: ready, ImportedCount: imported, Issues: protoIssues}, nil
 }
+
+func (h *Handler) LookupSupplierName(ctx context.Context, r *mdv1.LookupSupplierNameRequest) (*mdv1.LookupSupplierNameResponse, error) {
+	return h.svc.LookupSupplierName(ctx, grpcx.TenantID(ctx), operatorID(ctx), r.Name)
+}
+func (h *Handler) ApplySupplierOwnership(ctx context.Context, r *mdv1.ApplySupplierOwnershipRequest) (*mdv1.ApplySupplierOwnershipResponse, error) {
+	item, err := h.svc.ApplyOwnership(ctx, grpcx.TenantID(ctx), operatorID(ctx), operatorName(ctx), r.Name, r.Reason)
+	if err != nil {
+		return nil, err
+	}
+	return &mdv1.ApplySupplierOwnershipResponse{Item: item}, nil
+}
+func (h *Handler) ListSupplierOwnershipRequests(ctx context.Context, r *mdv1.ListSupplierOwnershipRequestsRequest) (*mdv1.ListSupplierOwnershipRequestsResponse, error) {
+	return h.svc.ListOwnership(ctx, grpcx.TenantID(ctx), operatorID(ctx), r.Review)
+}
+func (h *Handler) DecideSupplierOwnership(ctx context.Context, r *mdv1.DecideSupplierOwnershipRequest) (*mdv1.DecideSupplierOwnershipResponse, error) {
+	item, err := h.svc.DecideOwnership(ctx, grpcx.TenantID(ctx), operatorID(ctx), operatorName(ctx), r)
+	if err != nil {
+		return nil, err
+	}
+	return &mdv1.DecideSupplierOwnershipResponse{Item: item}, nil
+}

@@ -1897,6 +1897,10 @@ var CreditRatingService_ServiceDesc = grpc.ServiceDesc{
 }
 
 const (
+	SupplierService_LookupSupplierName_FullMethodName                = "/erp.masterdata.v1.SupplierService/LookupSupplierName"
+	SupplierService_ApplySupplierOwnership_FullMethodName            = "/erp.masterdata.v1.SupplierService/ApplySupplierOwnership"
+	SupplierService_ListSupplierOwnershipRequests_FullMethodName     = "/erp.masterdata.v1.SupplierService/ListSupplierOwnershipRequests"
+	SupplierService_DecideSupplierOwnership_FullMethodName           = "/erp.masterdata.v1.SupplierService/DecideSupplierOwnership"
 	SupplierService_CreateSupplier_FullMethodName                    = "/erp.masterdata.v1.SupplierService/CreateSupplier"
 	SupplierService_GetSupplier_FullMethodName                       = "/erp.masterdata.v1.SupplierService/GetSupplier"
 	SupplierService_ListSuppliers_FullMethodName                     = "/erp.masterdata.v1.SupplierService/ListSuppliers"
@@ -1954,6 +1958,10 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 type SupplierServiceClient interface {
+	LookupSupplierName(ctx context.Context, in *LookupSupplierNameRequest, opts ...grpc.CallOption) (*LookupSupplierNameResponse, error)
+	ApplySupplierOwnership(ctx context.Context, in *ApplySupplierOwnershipRequest, opts ...grpc.CallOption) (*ApplySupplierOwnershipResponse, error)
+	ListSupplierOwnershipRequests(ctx context.Context, in *ListSupplierOwnershipRequestsRequest, opts ...grpc.CallOption) (*ListSupplierOwnershipRequestsResponse, error)
+	DecideSupplierOwnership(ctx context.Context, in *DecideSupplierOwnershipRequest, opts ...grpc.CallOption) (*DecideSupplierOwnershipResponse, error)
 	CreateSupplier(ctx context.Context, in *CreateSupplierRequest, opts ...grpc.CallOption) (*CreateSupplierResponse, error)
 	GetSupplier(ctx context.Context, in *GetSupplierRequest, opts ...grpc.CallOption) (*GetSupplierResponse, error)
 	ListSuppliers(ctx context.Context, in *ListSuppliersRequest, opts ...grpc.CallOption) (*ListSuppliersResponse, error)
@@ -2016,6 +2024,46 @@ type supplierServiceClient struct {
 
 func NewSupplierServiceClient(cc grpc.ClientConnInterface) SupplierServiceClient {
 	return &supplierServiceClient{cc}
+}
+
+func (c *supplierServiceClient) LookupSupplierName(ctx context.Context, in *LookupSupplierNameRequest, opts ...grpc.CallOption) (*LookupSupplierNameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LookupSupplierNameResponse)
+	err := c.cc.Invoke(ctx, SupplierService_LookupSupplierName_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *supplierServiceClient) ApplySupplierOwnership(ctx context.Context, in *ApplySupplierOwnershipRequest, opts ...grpc.CallOption) (*ApplySupplierOwnershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApplySupplierOwnershipResponse)
+	err := c.cc.Invoke(ctx, SupplierService_ApplySupplierOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *supplierServiceClient) ListSupplierOwnershipRequests(ctx context.Context, in *ListSupplierOwnershipRequestsRequest, opts ...grpc.CallOption) (*ListSupplierOwnershipRequestsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListSupplierOwnershipRequestsResponse)
+	err := c.cc.Invoke(ctx, SupplierService_ListSupplierOwnershipRequests_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *supplierServiceClient) DecideSupplierOwnership(ctx context.Context, in *DecideSupplierOwnershipRequest, opts ...grpc.CallOption) (*DecideSupplierOwnershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideSupplierOwnershipResponse)
+	err := c.cc.Invoke(ctx, SupplierService_DecideSupplierOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *supplierServiceClient) CreateSupplier(ctx context.Context, in *CreateSupplierRequest, opts ...grpc.CallOption) (*CreateSupplierResponse, error) {
@@ -2532,6 +2580,10 @@ func (c *supplierServiceClient) GetFactoryDeactivationImpact(ctx context.Context
 // All implementations must embed UnimplementedSupplierServiceServer
 // for forward compatibility.
 type SupplierServiceServer interface {
+	LookupSupplierName(context.Context, *LookupSupplierNameRequest) (*LookupSupplierNameResponse, error)
+	ApplySupplierOwnership(context.Context, *ApplySupplierOwnershipRequest) (*ApplySupplierOwnershipResponse, error)
+	ListSupplierOwnershipRequests(context.Context, *ListSupplierOwnershipRequestsRequest) (*ListSupplierOwnershipRequestsResponse, error)
+	DecideSupplierOwnership(context.Context, *DecideSupplierOwnershipRequest) (*DecideSupplierOwnershipResponse, error)
 	CreateSupplier(context.Context, *CreateSupplierRequest) (*CreateSupplierResponse, error)
 	GetSupplier(context.Context, *GetSupplierRequest) (*GetSupplierResponse, error)
 	ListSuppliers(context.Context, *ListSuppliersRequest) (*ListSuppliersResponse, error)
@@ -2596,6 +2648,18 @@ type SupplierServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedSupplierServiceServer struct{}
 
+func (UnimplementedSupplierServiceServer) LookupSupplierName(context.Context, *LookupSupplierNameRequest) (*LookupSupplierNameResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method LookupSupplierName not implemented")
+}
+func (UnimplementedSupplierServiceServer) ApplySupplierOwnership(context.Context, *ApplySupplierOwnershipRequest) (*ApplySupplierOwnershipResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ApplySupplierOwnership not implemented")
+}
+func (UnimplementedSupplierServiceServer) ListSupplierOwnershipRequests(context.Context, *ListSupplierOwnershipRequestsRequest) (*ListSupplierOwnershipRequestsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListSupplierOwnershipRequests not implemented")
+}
+func (UnimplementedSupplierServiceServer) DecideSupplierOwnership(context.Context, *DecideSupplierOwnershipRequest) (*DecideSupplierOwnershipResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DecideSupplierOwnership not implemented")
+}
 func (UnimplementedSupplierServiceServer) CreateSupplier(context.Context, *CreateSupplierRequest) (*CreateSupplierResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method CreateSupplier not implemented")
 }
@@ -2768,6 +2832,78 @@ func RegisterSupplierServiceServer(s grpc.ServiceRegistrar, srv SupplierServiceS
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&SupplierService_ServiceDesc, srv)
+}
+
+func _SupplierService_LookupSupplierName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LookupSupplierNameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SupplierServiceServer).LookupSupplierName(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SupplierService_LookupSupplierName_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SupplierServiceServer).LookupSupplierName(ctx, req.(*LookupSupplierNameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SupplierService_ApplySupplierOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApplySupplierOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SupplierServiceServer).ApplySupplierOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SupplierService_ApplySupplierOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SupplierServiceServer).ApplySupplierOwnership(ctx, req.(*ApplySupplierOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SupplierService_ListSupplierOwnershipRequests_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListSupplierOwnershipRequestsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SupplierServiceServer).ListSupplierOwnershipRequests(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SupplierService_ListSupplierOwnershipRequests_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SupplierServiceServer).ListSupplierOwnershipRequests(ctx, req.(*ListSupplierOwnershipRequestsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SupplierService_DecideSupplierOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideSupplierOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SupplierServiceServer).DecideSupplierOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SupplierService_DecideSupplierOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SupplierServiceServer).DecideSupplierOwnership(ctx, req.(*DecideSupplierOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _SupplierService_CreateSupplier_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -3695,6 +3831,22 @@ var SupplierService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "erp.masterdata.v1.SupplierService",
 	HandlerType: (*SupplierServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "LookupSupplierName",
+			Handler:    _SupplierService_LookupSupplierName_Handler,
+		},
+		{
+			MethodName: "ApplySupplierOwnership",
+			Handler:    _SupplierService_ApplySupplierOwnership_Handler,
+		},
+		{
+			MethodName: "ListSupplierOwnershipRequests",
+			Handler:    _SupplierService_ListSupplierOwnershipRequests_Handler,
+		},
+		{
+			MethodName: "DecideSupplierOwnership",
+			Handler:    _SupplierService_DecideSupplierOwnership_Handler,
+		},
 		{
 			MethodName: "CreateSupplier",
 			Handler:    _SupplierService_CreateSupplier_Handler,

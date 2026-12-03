@@ -917,7 +917,9 @@ func (s *Service) GrantRolePermissions(ctx context.Context, tenantID, roleID int
 		if err != nil {
 			return err
 		}
-		if slices.Contains(before, reimbursementApprovalPermission) != slices.Contains(codes, reimbursementApprovalPermission) {
+		const sharedOwnerPermission = "masterdata:supplier:approve_shared_owner"
+		sharedOwnerChanged := slices.Contains(before, sharedOwnerPermission) != slices.Contains(codes, sharedOwnerPermission)
+		if sharedOwnerChanged || slices.Contains(before, reimbursementApprovalPermission) != slices.Contains(codes, reimbursementApprovalPermission) {
 			operatorRoles, err := q.ListEmployeeRoleIDs(ctx, store.ListEmployeeRoleIDsParams{TenantID: tenantID, EmployeeID: operatorID})
 			if err != nil {
 				return err
@@ -929,6 +931,9 @@ func (s *Service) GrantRolePermissions(ctx context.Context, tenantID, roleID int
 			isAdmin := slices.ContainsFunc(roles, func(role store.Role) bool {
 				return role.Code == "SUPER_ADMIN" && role.Status == "ACTIVE" && slices.Contains(operatorRoles, role.ID)
 			})
+			if !isAdmin && sharedOwnerChanged {
+				return apierr.Permission("IAM_SUPPLIER_OWNER_GRANT_FORBIDDEN", "只有超级管理员可以调整供应商共同负责审批权限")
+			}
 			if !isAdmin {
 				return apierr.Permission("IAM_REIMBURSEMENT_GRANT_FORBIDDEN", "只有超级管理员可以调整报销审批权限")
 			}

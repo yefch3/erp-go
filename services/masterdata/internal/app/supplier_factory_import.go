@@ -2,7 +2,9 @@ package app
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"github.com/sgao19/erp-go/pkg/apierr"
 	"strings"
 
 	"github.com/jackc/pgx/v5"
@@ -73,6 +75,14 @@ func (s *Service) ImportSuppliers(ctx context.Context, tenantID int64, rows []Su
 		if issue.Message == "" && !grouped {
 			if err := normalizeSupplierInput(&in); err != nil {
 				issue.Message = err.Error()
+			} else if !confirm {
+				err := checkSupplierNames(ctx, s.pool, tenantID, 0, in)
+				var conflict *apierr.Error
+				if errors.As(err, &conflict) {
+					issue.Message = conflict.Msg
+				} else if err != nil {
+					return 0, 0, nil, err
+				}
 			}
 		}
 		contact := PartyContactInput{Name: row.ContactName, Department: row.ContactDepartment, Title: row.ContactTitle,
@@ -95,6 +105,7 @@ func (s *Service) ImportSuppliers(ctx context.Context, tenantID int64, rows []Su
 			} else if nameKey != "" {
 				groupByName[nameKey] = groupIndex
 			}
+			row.RowNumber = issue.RowNumber
 			groups = append(groups, supplierImportGroup{row: row, input: in})
 		} else {
 			base := groups[groupIndex].input
@@ -116,6 +127,15 @@ func (s *Service) ImportSuppliers(ctx context.Context, tenantID int64, rows []Su
 		q := s.q.WithTx(tx)
 		for _, group := range groups {
 			in := group.input
+			if err := guardSupplierNames(ctx, tx, tenantID, 0, in); err != nil {
+				var conflict *apierr.Error
+				if errors.As(err, &conflict) && conflict.Code == "MD_SUPPLIER_NAME_EXISTS" {
+					issues = append(issues, MasterDataImportIssue{RowNumber: group.row.RowNumber, Code: in.Code, Name: in.Name, Message: conflict.Msg})
+					ready--
+					continue
+				}
+				return err
+			}
 			if in.Code == "" {
 				var err error
 				in.Code, err = s.nextAvailableSupplierCode(ctx, q, tenantID)
@@ -163,5 +183,5 @@ func (s *Service) ImportSuppliers(ctx context.Context, tenantID int64, rows []Su
 	if err != nil {
 		return ready, 0, issues, err
 	}
-	return ready, int32(len(groups)), issues, nil
+	return ready, ready, issues, nil
 }
