@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/sgao19/erp-go/pkg/apierr"
@@ -772,6 +773,10 @@ func normalizePage(page, size int32) (int32, int32) {
 }
 
 func translateUnique(err error, code, msg string) error {
+	var collision *pgconn.PgError
+	if errors.As(err, &collision) && collision.ConstraintName == "customers_company_name" {
+		return apierr.Conflict("MD_CUSTOMER_NAME_EXISTS", "该公司已建档")
+	}
 	var pgErr interface{ SQLState() string }
 	if errors.As(err, &pgErr) && pgErr.SQLState() == "23505" {
 		return apierr.Conflict(code, msg)

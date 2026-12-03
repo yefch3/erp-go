@@ -40,6 +40,7 @@ var permissionDependencies = map[string][]string{
 	"masterdata:customer:write":                {"masterdata:customer:read"},
 	"masterdata:port:write":                    {"masterdata:port:read"},
 	"masterdata:supplier:approve_shared_owner": {"masterdata:supplier:read"},
+	"masterdata:customer:approve_shared_owner": {"masterdata:customer:read"},
 	"masterdata:supplier:write":                {"masterdata:supplier:read"},
 
 	"procurement:daily-price:delete":     {"procurement:daily-price:read"},

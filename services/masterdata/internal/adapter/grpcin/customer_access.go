@@ -2,6 +2,8 @@ package grpcin
 
 import (
 	"context"
+	"errors"
+	"github.com/jackc/pgx/v5/pgconn"
 	"strings"
 
 	iamv1 "github.com/sgao19/erp-go/gen/go/erp/iam/v1"
@@ -30,6 +32,27 @@ func (h *Handler) CustomerAccess(access iamv1.AccessServiceClient) grpc.UnarySer
 		op, ok := grpcx.OperatorFromContext(ctx)
 		if !ok || op.TenantID <= 0 || op.EmployeeID <= 0 || access == nil {
 			return nil, apierr.Permission("MD_CUSTOMER_ACCESS_DENIED", "客户访问需要登录用户")
+		}
+		var permission string
+		switch r := req.(type) {
+		case *mdv1.DecideCustomerOwnershipRequest:
+			permission = "masterdata:customer:approve_shared_owner"
+		case *mdv1.ListCustomerOwnershipRequestsRequest:
+			permission = "masterdata:customer:read"
+			if r.Review {
+				permission = "masterdata:customer:approve_shared_owner"
+			}
+		case *mdv1.ApplyCustomerOwnershipRequest, *mdv1.LookupCustomerNameRequest:
+			permission = "masterdata:customer:read"
+		}
+		if permission != "" {
+			check, err := access.CheckPermission(ctx, &iamv1.CheckPermissionRequest{EmployeeId: op.EmployeeID, PermissionCode: permission})
+			if err != nil {
+				return nil, err
+			}
+			if !check.GetAllowed() {
+				return nil, apierr.Permission("MD_CUSTOMER_SHARED_PERMISSION", "无权执行该操作")
+			}
 		}
 		switch req.(type) {
 		case *mdv1.MatchMailCustomerRequest, *mdv1.SaveMailCustomerRequest, *mdv1.GetMailCustomerLinkRequest:
@@ -86,6 +109,11 @@ func (h *Handler) CustomerAccess(access iamv1.AccessServiceClient) grpc.UnarySer
 				return nil, err
 			}
 		}
-		return next(ctx, req)
+		response, err := next(ctx, req)
+		var pgErr *pgconn.PgError
+		if errors.As(err, &pgErr) && pgErr.ConstraintName == "customers_company_name" {
+			return nil, apierr.Conflict("MD_CUSTOMER_NAME_EXISTS", "该公司已建档")
+		}
+		return response, err
 	}
 }

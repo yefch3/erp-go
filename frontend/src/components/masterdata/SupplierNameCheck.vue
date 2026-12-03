@@ -20,14 +20,14 @@ import { get, post } from '../../api'
 
 interface Match { id:string; name:string; code:string; status:string }
 interface Result { exists:boolean; pending:boolean; accessible?:Match[] }
-const props=defineProps<{name:string; selecting?:boolean}>()
+const props=defineProps<{name:string; selecting?:boolean; kind?:"customer"|"supplier"}>()
 const emit=defineEmits<{choose:[Match]}>()
 const result=ref<Result>()
 const sending=ref(false)
 let generation=0
 async function lookup(name=props.name) {
   const current=++generation
-  const data=name.trim() ? await get<Result>('/suppliers/name-match',{name}) : undefined
+  const data=name.trim() ? await get<Result>(`/${props.kind || 'supplier'}s/name-match`,{name}) : undefined
   if(current===generation && props.name===name) result.value=data
   return data
 }
@@ -42,7 +42,7 @@ async function apply(){
   const name=props.name
   sending.value=true
   try {
-    await post('/supplier-ownership',{name})
+    await post(`/${props.kind || 'supplier'}-ownership`,{name})
     if(props.name===name && result.value) {
       generation++
       result.value.pending=true

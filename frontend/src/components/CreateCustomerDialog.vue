@@ -45,7 +45,7 @@
                   </fieldset>
                 </div>
               </el-popover></el-form-item>
-            <el-form-item label="客户名称" style="grid-area: name" required><el-input v-model="profile.name" :disabled="locked" maxlength="200" /></el-form-item>
+            <el-form-item label="客户名称" style="grid-area: name" required><el-input v-model="profile.name" :disabled="locked" maxlength="200" /><SupplierNameCheck ref="companyNameCheck" v-if="open && !locked" kind="customer" :name="profile.name.trim()" :selecting="selecting" @choose="useExisting" /></el-form-item>
             <el-form-item label="客户简称" style="grid-area: shortName"><el-input v-model="profile.shortName" :disabled="locked" maxlength="100" /></el-form-item>
             <el-form-item label="公司电话" style="grid-area: companyPhone"><el-input v-model="company.companyPhone" :disabled="basicSaved" maxlength="50" /></el-form-item>
             <el-form-item label="通信地址" style="grid-area: address"><el-input v-model="company.address" :disabled="basicSaved" maxlength="500" /></el-form-item>
@@ -64,7 +64,7 @@
             <el-form-item label="客户等级" style="grid-area: creditGrade"><el-select v-model="company.creditGrade" :disabled="basicSaved" filterable clearable><el-option v-for="grade in ['A', 'B', 'C', 'D']" :key="grade" :value="grade" /></el-select></el-form-item>
             <el-form-item label="税号" style="grid-area: taxId"><el-input v-model="profile.taxId" :disabled="locked" /></el-form-item>
             <el-form-item label="备注" style="grid-area: remark"><el-input v-model="profile.remark" :disabled="locked" type="textarea" :rows="2" /></el-form-item>
-            <el-form-item label="英文名称" style="grid-area: englishName"><el-input v-model="profile.englishName" :disabled="locked" /></el-form-item>
+            <el-form-item label="英文名称" style="grid-area: englishName"><el-input v-model="profile.englishName" :disabled="locked" /><SupplierNameCheck ref="englishNameCheck" v-if="open && !locked && profile.englishName.trim() !== profile.name.trim()" kind="customer" :name="profile.englishName.trim()" :selecting="selecting" @choose="useExisting" /></el-form-item>
             <el-form-item label="业务状态" style="grid-area: businessStatus"><el-select v-model="profile.businessStatus" :disabled="locked"><el-option label="潜在" value="PROSPECT" /><el-option label="合作中" value="COOPERATING" /><el-option label="暂停合作" value="PAUSED" /><el-option label="已停用" value="INACTIVE" /></el-select></el-form-item>
           </div>
         </el-form>
@@ -121,6 +121,7 @@ import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { get, http, post, put, quietErrors } from '../api'
+import SupplierNameCheck from './masterdata/SupplierNameCheck.vue'
 import CustomerContactsEditor from './CustomerContactsEditor.vue'
 import { archiveFields } from '../lib/customerArchive'
 import { countryName, countryOptions } from '../lib/countries'
@@ -130,7 +131,7 @@ import { newIdempotencySession, withIdempotency } from '../lib/idempotency'
 import { confirmPossibleDuplicates, type DuplicateCandidate } from '../lib/masterDataDuplicates'
 import { useAuthStore } from '../stores/auth'
 
-const props = defineProps<{ open: boolean; canManageOwners: boolean }>()
+const props = defineProps<{ open: boolean; canManageOwners: boolean; selecting?:boolean; initialName?:string }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; created: [id?: string] }>()
 const { t, locale } = useI18n()
 const auth = useAuthStore()
@@ -222,9 +223,18 @@ async function loadOptions() {
 watch(() => props.open, (open) => {
   if (!open) return
   resetForm()
+  profile.name = props.initialName || ''
   void loadOptions()
   void nextTick(() => scrollArea.value?.scrollTo({ top: 0 }))
 }, { immediate: true })
+
+const companyNameCheck = ref<InstanceType<typeof SupplierNameCheck>>()
+const englishNameCheck = ref<InstanceType<typeof SupplierNameCheck>>()
+
+function useExisting(item: {id:string}) {
+  emit('update:open', false)
+  emit('created', item.id)
+}
 
 function jump(section: string) {
   scrollArea.value?.querySelector('#new-customer-' + section)?.scrollIntoView({ block: 'start', behavior: 'smooth' })
@@ -345,6 +355,13 @@ async function save() {
   saving.value = true
   saveError.value = ''
   try {
+    if (!customerId.value) {
+      const matches = await Promise.all([companyNameCheck.value?.lookup(), englishNameCheck.value?.lookup()])
+      if (matches.some(match => match?.exists)) {
+        saveError.value = '该公司已建档，请查看名称下方的提示。'
+        return
+      }
+    }
     if (!customerId.value && !checkedDuplicates.value) {
       const { candidates } = await get<{ candidates: DuplicateCandidate[] }>('/customers/duplicates', {
         name: profile.name.trim(), email: contacts.value.find((row) => row.data.isPrimary)?.data.email || contacts.value[0]?.data.email,
