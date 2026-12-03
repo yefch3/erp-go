@@ -30,3 +30,26 @@ export function quoteNoteText(serviceOption?: string, remark?: string) {
   const note = (remark || '').trim()
   return description && note && description !== note ? `${description}\n${note}` : description || note
 }
+
+export function quoteFieldErrors(form: {
+  finalForwarderId: number
+  finalCurrency: string
+  finalFreightAmount: string
+  laycan: readonly string[] | null
+}) {
+  const amount = form.finalFreightAmount.trim()
+  const [start, end] = form.laycan || []
+  const validDate = (value: string) => {
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+    const date = new Date(value + 'T00:00:00Z')
+    return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value
+  }
+  return {
+    forwarder: form.finalForwarderId > 0 ? '' : 'shipping.quoteForwarderRequired',
+    currency: /^[A-Z]{3}$/.test(form.finalCurrency) ? '' : 'shipping.quoteCurrencyRequired',
+    amount: /^(?:\d+(?:\.\d{1,2})?|\.\d{1,2})$/.test(amount) && Number(amount) > 0 &&
+      amount.split('.')[0].replace(/^0+/, '').length <= 16 ? '' : 'shipping.quoteAmountInvalid',
+    laycan: !start || !end ? 'shipping.quoteLaycanRequired' :
+      !validDate(start) || !validDate(end) || end < start ? 'shipping.quoteLaycanRange' : '',
+  }
+}

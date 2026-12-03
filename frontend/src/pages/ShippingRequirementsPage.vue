@@ -97,10 +97,10 @@
           <el-dialog v-model="quoteEditorOpen" :title="t(editingOptionId?'shipping.editQuote':'shipping.newQuote')" width="900px" style="max-width:calc(100vw - 32px)" append-to-body :close-on-click-modal="false" destroy-on-close class="shipping-inquiry-dialog" @closed="clearCandidateForm">
             <div class="detail-content is-inquiry quote-editor-content">
             <el-form label-position="top"><div class="form-grid">
-            <el-form-item :label="t('shipping.d4Forwarder')" required><el-select :model-value="form.finalForwarderId||undefined" @update:model-value="form.finalForwarderId=Number($event||0)" :placeholder="t('shipping.inquiryChooseForwarder')" filterable @change="selectForwarder"><el-option v-for="item in forwarders" :key="item.id" :label="item.name" :value="Number(item.id)" /></el-select></el-form-item>
+            <el-form-item :label="t('shipping.d4Forwarder')" required :error="quoteError('forwarder')"><el-select :model-value="form.finalForwarderId||undefined" @update:model-value="form.finalForwarderId=Number($event||0)" :placeholder="t('shipping.inquiryChooseForwarder')" filterable @change="selectForwarder"><el-option v-for="item in forwarders" :key="item.id" :label="item.name" :value="Number(item.id)" /></el-select></el-form-item>
             <el-form-item :label="`${t('shipping.d4Carrier')}（${t('shipping.carrierLater')}）`"><el-select :model-value="form.actualCarrierId||undefined" @update:model-value="form.actualCarrierId=Number($event||0)" :placeholder="t('shipping.inquiryCarrierOptional')" clearable filterable @change="selectCarrier"><el-option v-for="item in carriers" :key="item.id" :label="item.name" :value="Number(item.id)" /></el-select></el-form-item>
-            <el-form-item :label="t('shipping.d4Amount')" required><el-input v-model="form.finalFreightAmount"><template #prepend><el-select v-model="form.finalCurrency" style="width:88px"><el-option v-for="c in currencies" :key="c" :value="c" /></el-select></template></el-input></el-form-item>
-            <el-form-item :label="t('shipping.laycan')" required>
+            <el-form-item :label="t('shipping.d4Amount')" required :error="quoteError('currency') || quoteError('amount')"><el-input v-model="form.finalFreightAmount"><template #prepend><el-select v-model="form.finalCurrency" style="width:88px"><el-option v-for="c in currencies" :key="c" :value="c" /></el-select></template></el-input></el-form-item>
+            <el-form-item :label="t('shipping.laycan')" required :error="quoteError('laycan')">
               <el-date-picker v-model="form.laycan" type="daterange" value-format="YYYY-MM-DD" range-separator="–"
                 :start-placeholder="t('shipping.laycanStart')" :end-placeholder="t('shipping.laycanEnd')" style="width:100%" />
               <div class="sub">{{ t('shipping.laycanHint') }}</div>
@@ -144,7 +144,7 @@
 <script setup lang="ts">
 import {shippingHandoffStage} from '../lib/shippingTodoEntry'
 import ShippingInquiryContext from '../components/ShippingInquiryContext.vue'
-import {cargoQuantityTotals,inquiryStatusKey,quoteNoteText} from '../lib/shippingInquiryView'
+import {cargoQuantityTotals,inquiryStatusKey,quoteNoteText,quoteFieldErrors} from '../lib/shippingInquiryView'
 import {fulfillmentNumber as number} from '../lib/fulfillmentOverview'
 import ShippingPurchaseDeliverySummary from '../components/ShippingPurchaseDeliverySummary.vue'
 import ShippingPurchaseRemarks from '../components/ShippingPurchaseRemarks.vue'
@@ -194,13 +194,19 @@ const quoteNote=computed({get:()=>quoteNoteText(form.finalServiceOption,form.rem
 function quoteRowClass({row}:{row:RequoteOption}){return selectedOptionId.value===Number(row.id)?'selected-quote':''}
 function chooseQuote(row:RequoteOption){if(canManageCandidates.value)selectedOptionId.value=Number(row.id)}
 const quoteEditorOpen=ref(false)
+const quoteSaveAttempted = ref(false)
+const quoteErrors = computed(() => quoteFieldErrors(form))
+function quoteError(field: keyof typeof quoteErrors.value) {
+  const key = quoteErrors.value[field]
+  return quoteSaveAttempted.value && key ? t(key) : ''
+}
 const selectedQuote=computed(()=>requoteOptions.value.find(option=>Number(option.id)===selectedOptionId.value))
 watch(detailOpen,open=>{if(!open)quoteEditorOpen.value=false})
 const batchQuantity=computed(()=>cargoQuantityTotals(detail.value?.cargoItems||[]).map(row=>`${number(row.quantity)} ${row.unit}`).join(' / '))
 function statusLabel(v:string){return v==='CONTRACT_AND_DELEGATED'?t('shipping.orderTabs.contractAndDelegated'):t(inquiryStatusKey(v))} function statusType(v:string){if(v==='RETURNED')return 'danger';if(v==='WAITING_REQUOTE'||v==='DRAFT'||v==='PENDING_APPROVAL'||v==='CONTRACT_UPLOADED')return 'warning';if(v==='PAYMENT_REQUESTED')return 'success';return 'info'} function nextLabel(r:Handoff){if(r.status==='RETURNED')return t('shipping.todoRetryInquiry');if(r.status==='WAITING_REQUOTE')return t('shipping.d4Start');if(r.status==='DRAFT')return t('shipping.editDraft');if(r.status==='APPROVED')return t('shipping.d4Upload');if(['PAYMENT_REQUESTED','SCHEDULED'].includes(r.status))return Number(r.scheduleId||0)>0?t('shipping.viewFormalSchedule'):t('shipping.createFromHandoff');return t('shipping.d4View')}
 function handleRowAction(r:Handoff){if(['PAYMENT_REQUESTED','SCHEDULED'].includes(r.status)&&Number(r.scheduleId||0)>0){void router.push(`/shipping/${r.scheduleId}`);return}void openDetail(r)}
 function openRowDetail(row:Handoff){void openDetail(row)}
-function clearCandidateForm(){editingOptionId.value=0;Object.assign(form,{finalForwarderId:0,finalForwarderName:'',actualCarrierId:0,actualCarrierName:'',finalServiceOption:'',finalCurrency:detail.value?.currency||'USD',finalFreightAmount:'',laycan:null,remark:''})}
+function clearCandidateForm(){quoteSaveAttempted.value=false;editingOptionId.value=0;Object.assign(form,{finalForwarderId:0,finalForwarderName:'',actualCarrierId:0,actualCarrierName:'',finalServiceOption:'',finalCurrency:detail.value?.currency||'USD',finalFreightAmount:'',laycan:null,remark:''})}
 function fillForm(r:Handoff){form.forwarderContractNo=r.forwarderContractNo||''}
 async function load(){loading.value=true;try{const d=await get<{handoffs:Handoff[]}>('/shipping/contract-handoffs');rows.value=(d.handoffs??[]).filter(r=>status.value==='CONTRACT_AND_DELEGATED'?contractAndDelegatedStatuses.includes(r.status):status.value?r.status===status.value:statuses.value.includes(r.status));page.value=1}finally{loading.value=false}} async function loadParties(){if(!auth.can('masterdata:supplier:read'))return;const [f,c]=await Promise.all([get<{suppliers:Party[]}>('/suppliers',{page_size:200,status:'ACTIVE',business_type:'FORWARDER'}),get<{suppliers:Party[]}>('/suppliers',{page_size:200,status:'ACTIVE',business_type:'CARRIER'})]);forwarders.value=f.suppliers??[];carriers.value=c.suppliers??[]}
 async function loadOptions(){if(!detail.value){requoteOptions.value=[];return}const id=detail.value.id;const d=await get<{options:RequoteOption[]}>(`/shipping/contract-handoffs/${id}/requote-options`);if(detail.value?.id!==id)return;requoteOptions.value=d.options??[];if(selectedOptionId.value&&!requoteOptions.value.some(x=>Number(x.id)===selectedOptionId.value))selectedOptionId.value=0}
@@ -252,8 +258,12 @@ async function actOnApproval(action:'APPROVE'|'REJECT'){
   }finally{saving.value=false}
 }
 function requotePayload(){return {option_id:editingOptionId.value,final_forwarder_id:form.finalForwarderId,final_forwarder_name:form.finalForwarderName,actual_carrier_id:form.actualCarrierId,actual_carrier_name:form.actualCarrierName,final_service_option:form.finalServiceOption,final_currency:form.finalCurrency,final_freight_amount:form.finalFreightAmount,laycan_start:form.laycan?.[0],laycan_end:form.laycan?.[1],remark:form.remark}}
-function editOption(option:RequoteOption){editingOptionId.value=Number(option.id);Object.assign(form,{finalForwarderId:Number(option.forwarderId),finalForwarderName:option.forwarderName,actualCarrierId:Number(option.actualCarrierId||0),actualCarrierName:option.actualCarrierName||'',finalServiceOption:option.serviceOption,finalCurrency:option.currency,finalFreightAmount:option.freightAmount,laycan:option.laycanStart&&option.laycanEnd?[option.laycanStart,option.laycanEnd]:null,remark:option.remark||''});quoteEditorOpen.value=true}
-async function saveDraft(){if(!form.finalForwarderId||!String(form.finalFreightAmount).trim()||!form.laycan?.[0]||!form.laycan[1]||form.laycan[0]>form.laycan[1]){ElMessage.warning(t('shipping.laycanQuoteRequired'));return}saving.value=true;try{await post(`/shipping/contract-handoffs/${detail.value?.id}/draft`,requotePayload());ElMessage.success(t(editingOptionId.value?'shipping.candidateUpdated':'shipping.candidateSaved'));await loadOptions();quoteEditorOpen.value=false;clearCandidateForm();await load()}finally{saving.value=false}}
+function editOption(option:RequoteOption){quoteSaveAttempted.value=false;editingOptionId.value=Number(option.id);Object.assign(form,{finalForwarderId:Number(option.forwarderId),finalForwarderName:option.forwarderName,actualCarrierId:Number(option.actualCarrierId||0),actualCarrierName:option.actualCarrierName||'',finalServiceOption:option.serviceOption,finalCurrency:option.currency,finalFreightAmount:option.freightAmount,laycan:option.laycanStart&&option.laycanEnd?[option.laycanStart,option.laycanEnd]:null,remark:option.remark||''});quoteEditorOpen.value=true}
+async function saveDraft(){
+  if (saving.value) return
+  quoteSaveAttempted.value = true
+  if (Object.values(quoteErrors.value).some(Boolean)) return
+  saving.value=true;try{await post(`/shipping/contract-handoffs/${detail.value?.id}/draft`,requotePayload());ElMessage.success(t(editingOptionId.value?'shipping.candidateUpdated':'shipping.candidateSaved'));await loadOptions();quoteEditorOpen.value=false;clearCandidateForm();await load()}finally{saving.value=false}}
 async function removeOption(option:RequoteOption){try{await ElMessageBox.confirm(t('shipping.deleteQuoteConfirm',{name:option.forwarderName,amount:option.currency+' '+option.freightAmount}),t('common.delete'),{type:'warning'})}catch{return}await del(`/shipping/contract-handoffs/${detail.value?.id}/requote-options/${option.id}`);ElMessage.success(t('shipping.candidateDeleted'));await loadOptions();if(editingOptionId.value===Number(option.id))clearCandidateForm()}
 async function selectDraft(){if(!selectedOptionId.value||!detail.value)return;const id=detail.value.id;saving.value=true;try{await post(`/shipping/contract-handoffs/${id}/select-draft`,{option_id:selectedOptionId.value});ElMessage.success(t('shipping.selectedToDraft'));detailOpen.value=false;await router.push({path:'/shipping/orders',query:{handoff:id}})}finally{saving.value=false}}
 async function submitRequote(){saving.value=true;try{await post(`/shipping/contract-handoffs/${detail.value?.id}/requote`,{});ElMessage.success(t('shipping.d4Submitted'));await refreshDetail()}finally{saving.value=false}} function pickContract(file:UploadFile){contractFile.value=file.raw??null}

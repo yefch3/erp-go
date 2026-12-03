@@ -88,3 +88,27 @@ func TestD4LaycanValidatesCalendarRange(t *testing.T) {
 		}
 	}
 }
+
+func TestCandidateQuoteOnlyRequiresForwarderAmountCurrencyAndLaycan(t *testing.T) {
+	base := FinalRequoteInput{FinalForwarderID: 21, FinalForwarderName: "Forwarder", FinalCurrency: "USD", FinalFreightAmount: "123", LaycanStart: "2026-12-04", LaycanEnd: "2026-12-05"}
+	if _, err := validateCandidateQuote(base); err != nil {
+		t.Fatal(err)
+	}
+	for _, tc := range []struct {
+		code   string
+		change func(*FinalRequoteInput)
+	}{
+		{"SHIPPING_QUOTE_FORWARDER", func(q *FinalRequoteInput) { q.FinalForwarderID = 0 }},
+		{"SHIPPING_QUOTE_CURRENCY", func(q *FinalRequoteInput) { q.FinalCurrency = "12!" }},
+		{"SHIPPING_FINAL_AMOUNT", func(q *FinalRequoteInput) { q.FinalFreightAmount = "0" }},
+		{"SHIPPING_FINAL_AMOUNT", func(q *FinalRequoteInput) { q.FinalFreightAmount = "0.001" }},
+		{"SHIPPING_LAYCAN_INVALID", func(q *FinalRequoteInput) { q.LaycanStart = "" }},
+		{"SHIPPING_LAYCAN_INVALID", func(q *FinalRequoteInput) { q.LaycanEnd = "2026-12-03" }},
+	} {
+		q := base
+		tc.change(&q)
+		if _, err := validateCandidateQuote(q); err == nil || !strings.Contains(err.Error(), tc.code) {
+			t.Fatalf("%s: %v", tc.code, err)
+		}
+	}
+}
