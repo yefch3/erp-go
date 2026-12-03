@@ -42,6 +42,8 @@
 
       <SupplierOwnershipInbox v-if="auth.can('masterdata:supplier:read')" :tab="activeTab" :version="ownershipVersion"
         :keyword="keyword" :module-filter="bizType" :status-filter="statusFilter" @count="ownershipCount=$event"/>
+      <SupplierOwnershipInbox kind="customer" v-if="auth.can('masterdata:customer:read')" :tab="activeTab" :version="ownershipVersion"
+        :keyword="keyword" :module-filter="bizType" :status-filter="statusFilter" @count="customerOwnershipCount=$event"/>
       <div v-if="hasApprovalSource" class="filters">
         <el-input v-model="keyword" clearable :placeholder="t('todos.searchPlaceholder')" @keyup.enter="query" @clear="query" />
         <el-select v-model="bizType" :placeholder="t('todos.allModules')" clearable @change="query">
@@ -421,8 +423,9 @@ const operationalPendingTotal = computed(() =>
   (qualityTasksAvailable.value ? qualityTasks.value.length : 0) +
   (qualityProcurementTasksAvailable.value ? qualityProcurementTasks.value.length : 0),
 )
+const customerOwnershipCount=ref(0)
 const ownershipCount=ref(0), ownershipVersion=ref(0)
-const combinedPendingTotal = computed(() => ownershipCount.value +
+const combinedPendingTotal = computed(() => customerOwnershipCount.value + ownershipCount.value +
   (pendingCountAvailable.value ? pendingTotal.value : 0) +
   (showOperationalTodos.value ? operationalPendingTotal.value : 0),
 )
@@ -501,7 +504,7 @@ function onTabChange(tab: string | number) {
 }
 
 const showEmptyPending = computed(() => {
-  if ((!bizType.value && ownershipCount.value && !keyword.value) || loading.value || !operationalReady.value || sourceError.value || todoReceptionError.value || todos.value.length) return false
+  if ((!bizType.value && (ownershipCount.value || customerOwnershipCount.value) && !keyword.value) || loading.value || !operationalReady.value || sourceError.value || todoReceptionError.value || todos.value.length) return false
   if (!showOperationalTodos.value) return true
   return inquiryState.value === 'ready' && !executionTasksError.value && !inquiryPendingCount.value &&
     ![visibleNegotiationTasks, visibleDeliveryTasks, visibleFinanceTasks, visibleQualityTasks,

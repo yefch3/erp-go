@@ -204,6 +204,21 @@ type CustomerOwner struct {
 	IsPrimary          bool
 }
 
+type CustomerOwnershipRequest struct {
+	ID                 int64
+	TenantID           int64
+	ApplicantID        int64
+	ApplicantName      string
+	Name               string
+	Reason             string
+	Status             string
+	SelectedCustomerID *int64
+	DecisionReason     string
+	DecidedBy          *int64
+	DecidedAt          pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+}
+
 type Factory struct {
 	ID            int64
 	TenantID      int64

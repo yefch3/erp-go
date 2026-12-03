@@ -179,3 +179,33 @@ func TestCustomerAccessLifecycleIntegration(t *testing.T) {
 		t.Fatal("deleted customer still selectable")
 	}
 }
+
+type customerReviewIAM struct {
+	customerIAM
+	grant string
+}
+
+func (i customerReviewIAM) CheckPermission(_ context.Context, r *iamv1.CheckPermissionRequest, _ ...grpc.CallOption) (*iamv1.CheckPermissionResponse, error) {
+	return &iamv1.CheckPermissionResponse{Allowed: r.PermissionCode == i.grant}, nil
+}
+func TestCustomerSharedReviewRequiresDedicatedPermission(t *testing.T) {
+	h := New(nil)
+	ctx := grpcx.WithOperator(context.Background(), grpcx.Operator{TenantID: 1, EmployeeID: 2})
+	for _, tc := range []struct {
+		method     string
+		req        any
+		permission string
+	}{
+		{mdv1.CustomerService_DecideCustomerOwnership_FullMethodName, &mdv1.DecideCustomerOwnershipRequest{}, "masterdata:customer:approve_shared_owner"},
+		{mdv1.CustomerService_ListCustomerOwnershipRequests_FullMethodName, &mdv1.ListCustomerOwnershipRequestsRequest{Review: true}, "masterdata:customer:approve_shared_owner"},
+		{mdv1.CustomerService_ListCustomerOwnershipRequests_FullMethodName, &mdv1.ListCustomerOwnershipRequestsRequest{}, "masterdata:customer:read"},
+	} {
+		for _, grant := range []string{"masterdata:customer:read", "masterdata:customer:approve_shared_owner", ""} {
+			called := false
+			_, err := h.CustomerAccess(customerReviewIAM{grant: grant})(ctx, tc.req, &grpc.UnaryServerInfo{FullMethod: tc.method}, func(context.Context, any) (any, error) { called = true; return nil, nil })
+			if called != (grant == tc.permission) || (err == nil) != called {
+				t.Fatalf("%s with %q: called=%v err=%v", tc.method, grant, called, err)
+			}
+		}
+	}
+}

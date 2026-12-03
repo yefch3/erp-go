@@ -82,7 +82,8 @@
       <el-form :model="form" label-width="100px" v-loading="loadingDetail" :disabled="readOnly">
         <div class="grid">
           <el-form-item :label="t('quotations.customer')" required>
-            <el-select v-model="form.customerId" filterable style="width: 100%">
+            <CustomerSelect v-if="auth.can('masterdata:customer:read') && !readOnly" v-model="form.customerId" />
+            <el-select v-else v-model="form.customerId" filterable style="width: 100%">
               <el-option v-for="c in customers" :key="c.id" :value="c.id" :label="customerOptionLabel(c)" />
             </el-select>
           </el-form-item>
@@ -218,6 +219,7 @@
 </template>
 
 <script setup lang="ts">
+import CustomerSelect from "../components/masterdata/CustomerSelect.vue"
 import ColumnFillRegion from '../components/ColumnFillRegion.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'

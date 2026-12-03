@@ -7,6 +7,10 @@ import "erp/common/v1/pagination.proto";
 // CustomerService owns customer master data. Quotation/contract/receivable
 // reference customers by id and never copy-maintain them.
 service CustomerService {
+  rpc LookupCustomerName(LookupCustomerNameRequest) returns (LookupCustomerNameResponse);
+  rpc ApplyCustomerOwnership(ApplyCustomerOwnershipRequest) returns (ApplyCustomerOwnershipResponse);
+  rpc ListCustomerOwnershipRequests(ListCustomerOwnershipRequestsRequest) returns (ListCustomerOwnershipRequestsResponse);
+  rpc DecideCustomerOwnership(DecideCustomerOwnershipRequest) returns (DecideCustomerOwnershipResponse);
   rpc MatchMailCustomer(MatchMailCustomerRequest) returns (MatchMailCustomerResponse);
   rpc SaveMailCustomer(SaveMailCustomerRequest) returns (SaveMailCustomerResponse);
   rpc GetMailCustomerLink(GetMailCustomerLinkRequest) returns (GetMailCustomerLinkResponse);
@@ -1523,3 +1527,20 @@ message ListSupplierOwnershipRequestsResponse { repeated SupplierOwnershipItem r
 message ApplySupplierOwnershipResponse { SupplierOwnershipItem item = 1; }
 
 message DecideSupplierOwnershipResponse { SupplierOwnershipItem item = 1; }
+
+message LookupCustomerNameRequest { string name = 1; }
+message CustomerNameMatch { int64 id = 1; string code = 2; string name = 3; string country = 4; string status = 5; string owners = 6; }
+message LookupCustomerNameResponse { bool exists = 1; repeated CustomerNameMatch accessible = 2; bool pending = 3; }
+message ApplyCustomerOwnershipRequest { string name = 1; string reason = 2; }
+message ListCustomerOwnershipRequestsRequest { bool review = 1; }
+message DecideCustomerOwnershipRequest { int64 request_id = 1; int64 selected_customer_id = 2; bool approve = 3; string reason = 4; }
+message CustomerOwnershipItem {
+  int64 request_id = 1; string name = 2; string applicant = 3; string reason = 4;
+  string status = 5; string decision_reason = 6; int64 selected_customer_id = 7;
+  repeated CustomerNameMatch candidates = 8; string created_at = 9;
+}
+message ListCustomerOwnershipRequestsResponse { repeated CustomerOwnershipItem requests = 1; }
+
+message ApplyCustomerOwnershipResponse { CustomerOwnershipItem item = 1; }
+
+message DecideCustomerOwnershipResponse { CustomerOwnershipItem item = 1; }

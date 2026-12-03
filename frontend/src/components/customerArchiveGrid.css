@@ -2,7 +2,7 @@
   display: grid;
   grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) minmax(0, 1fr);
   grid-template-areas:
-    "code countryRegion owner name shortName"
+    "name shortName code countryRegion owner"
     "companyPhone address address postalCode faxNumber"
     "companyEmail website backupEmail otherMethod interests"
     "created archiveCreator nature industry source"
@@ -21,5 +21,5 @@
 .basic-fields :deep(.el-select) { width: 100%; }
 .basic-error { color: var(--el-color-danger); }
 @media (max-width: 800px) {
-  .basic-fields { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-areas: "code countryRegion" "owner owner" "name shortName" "companyPhone postalCode" "address address" "faxNumber companyEmail" "website backupEmail" "otherMethod interests" "created archiveCreator" "nature industry" "source customerType" "creditGrade importedCreditGrade" "bank account" "taxId mnemonic" "englishName businessStatus" "remark remark"; }
+  .basic-fields { grid-template-columns: repeat(2,minmax(0,1fr)); grid-template-areas: "name shortName" "code countryRegion" "owner owner" "companyPhone postalCode" "address address" "faxNumber companyEmail" "website backupEmail" "otherMethod interests" "created archiveCreator" "nature industry" "source customerType" "creditGrade importedCreditGrade" "bank account" "taxId mnemonic" "englishName businessStatus" "remark remark"; }
 }

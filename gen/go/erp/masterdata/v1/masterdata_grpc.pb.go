@@ -19,6 +19,10 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
+	CustomerService_LookupCustomerName_FullMethodName                = "/erp.masterdata.v1.CustomerService/LookupCustomerName"
+	CustomerService_ApplyCustomerOwnership_FullMethodName            = "/erp.masterdata.v1.CustomerService/ApplyCustomerOwnership"
+	CustomerService_ListCustomerOwnershipRequests_FullMethodName     = "/erp.masterdata.v1.CustomerService/ListCustomerOwnershipRequests"
+	CustomerService_DecideCustomerOwnership_FullMethodName           = "/erp.masterdata.v1.CustomerService/DecideCustomerOwnership"
 	CustomerService_MatchMailCustomer_FullMethodName                 = "/erp.masterdata.v1.CustomerService/MatchMailCustomer"
 	CustomerService_SaveMailCustomer_FullMethodName                  = "/erp.masterdata.v1.CustomerService/SaveMailCustomer"
 	CustomerService_GetMailCustomerLink_FullMethodName               = "/erp.masterdata.v1.CustomerService/GetMailCustomerLink"
@@ -71,6 +75,10 @@ const (
 // CustomerService owns customer master data. Quotation/contract/receivable
 // reference customers by id and never copy-maintain them.
 type CustomerServiceClient interface {
+	LookupCustomerName(ctx context.Context, in *LookupCustomerNameRequest, opts ...grpc.CallOption) (*LookupCustomerNameResponse, error)
+	ApplyCustomerOwnership(ctx context.Context, in *ApplyCustomerOwnershipRequest, opts ...grpc.CallOption) (*ApplyCustomerOwnershipResponse, error)
+	ListCustomerOwnershipRequests(ctx context.Context, in *ListCustomerOwnershipRequestsRequest, opts ...grpc.CallOption) (*ListCustomerOwnershipRequestsResponse, error)
+	DecideCustomerOwnership(ctx context.Context, in *DecideCustomerOwnershipRequest, opts ...grpc.CallOption) (*DecideCustomerOwnershipResponse, error)
 	MatchMailCustomer(ctx context.Context, in *MatchMailCustomerRequest, opts ...grpc.CallOption) (*MatchMailCustomerResponse, error)
 	SaveMailCustomer(ctx context.Context, in *SaveMailCustomerRequest, opts ...grpc.CallOption) (*SaveMailCustomerResponse, error)
 	GetMailCustomerLink(ctx context.Context, in *GetMailCustomerLinkRequest, opts ...grpc.CallOption) (*GetMailCustomerLinkResponse, error)
@@ -135,6 +143,46 @@ type customerServiceClient struct {
 
 func NewCustomerServiceClient(cc grpc.ClientConnInterface) CustomerServiceClient {
 	return &customerServiceClient{cc}
+}
+
+func (c *customerServiceClient) LookupCustomerName(ctx context.Context, in *LookupCustomerNameRequest, opts ...grpc.CallOption) (*LookupCustomerNameResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(LookupCustomerNameResponse)
+	err := c.cc.Invoke(ctx, CustomerService_LookupCustomerName_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *customerServiceClient) ApplyCustomerOwnership(ctx context.Context, in *ApplyCustomerOwnershipRequest, opts ...grpc.CallOption) (*ApplyCustomerOwnershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ApplyCustomerOwnershipResponse)
+	err := c.cc.Invoke(ctx, CustomerService_ApplyCustomerOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *customerServiceClient) ListCustomerOwnershipRequests(ctx context.Context, in *ListCustomerOwnershipRequestsRequest, opts ...grpc.CallOption) (*ListCustomerOwnershipRequestsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListCustomerOwnershipRequestsResponse)
+	err := c.cc.Invoke(ctx, CustomerService_ListCustomerOwnershipRequests_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *customerServiceClient) DecideCustomerOwnership(ctx context.Context, in *DecideCustomerOwnershipRequest, opts ...grpc.CallOption) (*DecideCustomerOwnershipResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(DecideCustomerOwnershipResponse)
+	err := c.cc.Invoke(ctx, CustomerService_DecideCustomerOwnership_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (c *customerServiceClient) MatchMailCustomer(ctx context.Context, in *MatchMailCustomerRequest, opts ...grpc.CallOption) (*MatchMailCustomerResponse, error) {
@@ -574,6 +622,10 @@ func (c *customerServiceClient) ContactsInCountry(ctx context.Context, in *Conta
 // CustomerService owns customer master data. Quotation/contract/receivable
 // reference customers by id and never copy-maintain them.
 type CustomerServiceServer interface {
+	LookupCustomerName(context.Context, *LookupCustomerNameRequest) (*LookupCustomerNameResponse, error)
+	ApplyCustomerOwnership(context.Context, *ApplyCustomerOwnershipRequest) (*ApplyCustomerOwnershipResponse, error)
+	ListCustomerOwnershipRequests(context.Context, *ListCustomerOwnershipRequestsRequest) (*ListCustomerOwnershipRequestsResponse, error)
+	DecideCustomerOwnership(context.Context, *DecideCustomerOwnershipRequest) (*DecideCustomerOwnershipResponse, error)
 	MatchMailCustomer(context.Context, *MatchMailCustomerRequest) (*MatchMailCustomerResponse, error)
 	SaveMailCustomer(context.Context, *SaveMailCustomerRequest) (*SaveMailCustomerResponse, error)
 	GetMailCustomerLink(context.Context, *GetMailCustomerLinkRequest) (*GetMailCustomerLinkResponse, error)
@@ -640,6 +692,18 @@ type CustomerServiceServer interface {
 // pointer dereference when methods are called.
 type UnimplementedCustomerServiceServer struct{}
 
+func (UnimplementedCustomerServiceServer) LookupCustomerName(context.Context, *LookupCustomerNameRequest) (*LookupCustomerNameResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method LookupCustomerName not implemented")
+}
+func (UnimplementedCustomerServiceServer) ApplyCustomerOwnership(context.Context, *ApplyCustomerOwnershipRequest) (*ApplyCustomerOwnershipResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ApplyCustomerOwnership not implemented")
+}
+func (UnimplementedCustomerServiceServer) ListCustomerOwnershipRequests(context.Context, *ListCustomerOwnershipRequestsRequest) (*ListCustomerOwnershipRequestsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListCustomerOwnershipRequests not implemented")
+}
+func (UnimplementedCustomerServiceServer) DecideCustomerOwnership(context.Context, *DecideCustomerOwnershipRequest) (*DecideCustomerOwnershipResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method DecideCustomerOwnership not implemented")
+}
 func (UnimplementedCustomerServiceServer) MatchMailCustomer(context.Context, *MatchMailCustomerRequest) (*MatchMailCustomerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method MatchMailCustomer not implemented")
 }
@@ -788,6 +852,78 @@ func RegisterCustomerServiceServer(s grpc.ServiceRegistrar, srv CustomerServiceS
 		t.testEmbeddedByValue()
 	}
 	s.RegisterService(&CustomerService_ServiceDesc, srv)
+}
+
+func _CustomerService_LookupCustomerName_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(LookupCustomerNameRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CustomerServiceServer).LookupCustomerName(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CustomerService_LookupCustomerName_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CustomerServiceServer).LookupCustomerName(ctx, req.(*LookupCustomerNameRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CustomerService_ApplyCustomerOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ApplyCustomerOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CustomerServiceServer).ApplyCustomerOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CustomerService_ApplyCustomerOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CustomerServiceServer).ApplyCustomerOwnership(ctx, req.(*ApplyCustomerOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CustomerService_ListCustomerOwnershipRequests_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListCustomerOwnershipRequestsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CustomerServiceServer).ListCustomerOwnershipRequests(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CustomerService_ListCustomerOwnershipRequests_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CustomerServiceServer).ListCustomerOwnershipRequests(ctx, req.(*ListCustomerOwnershipRequestsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CustomerService_DecideCustomerOwnership_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(DecideCustomerOwnershipRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CustomerServiceServer).DecideCustomerOwnership(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CustomerService_DecideCustomerOwnership_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CustomerServiceServer).DecideCustomerOwnership(ctx, req.(*DecideCustomerOwnershipRequest))
+	}
+	return interceptor(ctx, in, info, handler)
 }
 
 func _CustomerService_MatchMailCustomer_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
@@ -1571,6 +1707,22 @@ var CustomerService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "erp.masterdata.v1.CustomerService",
 	HandlerType: (*CustomerServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "LookupCustomerName",
+			Handler:    _CustomerService_LookupCustomerName_Handler,
+		},
+		{
+			MethodName: "ApplyCustomerOwnership",
+			Handler:    _CustomerService_ApplyCustomerOwnership_Handler,
+		},
+		{
+			MethodName: "ListCustomerOwnershipRequests",
+			Handler:    _CustomerService_ListCustomerOwnershipRequests_Handler,
+		},
+		{
+			MethodName: "DecideCustomerOwnership",
+			Handler:    _CustomerService_DecideCustomerOwnership_Handler,
+		},
 		{
 			MethodName: "MatchMailCustomer",
 			Handler:    _CustomerService_MatchMailCustomer_Handler,

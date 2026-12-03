@@ -50,6 +50,9 @@
         <el-form-item :label="t('procurementIntakes.customer')" required>
           <el-select v-model="uploadForm.customerId" filterable remote :remote-method="loadUploadCustomers" :loading="customersLoading" :no-data-text="t('procurementIntakes.customerSearchEmpty')" :placeholder="t('procurementIntakes.customerPlaceholder')" style="width:100%" @change="loadUploadContacts">
             <el-option v-for="item in customers" :key="item.id" :value="item.id" :label="customerOptionLabel(item)" />
+            <template v-if="customerSearch && auth.can('masterdata:customer:read')" #footer>
+              <SupplierNameCheck kind="customer" :name="customerSearch" selecting @choose="chooseExistingCustomer"/>
+            </template>
           </el-select>
         </el-form-item>
         <el-form-item :label="t('procurementIntakes.contactOptional')">
@@ -144,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import SupplierNameCheck from "../components/masterdata/SupplierNameCheck.vue"
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -236,7 +240,14 @@ function contactOptionLabel(contact: CustomerContactOption) {
   return `${contact.name}${role ? ` · ${role}` : ''} · ${email}${primary}`
 }
 
+const customerSearch=ref('')
+async function chooseExistingCustomer(row:CustomerOption){
+  if (!customers.value.some(item=>item.id===row.id)) customers.value.push(row)
+  uploadForm.customerId=row.id
+  await loadUploadContacts()
+}
 async function loadUploadCustomers(keyword = '') {
+  customerSearch.value=keyword
   const request = ++customerSearchRequest
   customersLoading.value = true
   try {

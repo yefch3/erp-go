@@ -283,15 +283,12 @@ function openCreate() {
 }
 
 watch(() => [route.query.create, auth.can('masterdata:customer:write')], ([create, canWrite]) => {
-  if (create === '1' && canWrite) openCreate()
+  if (create !== '1' || !canWrite) return
+  openCreate()
+  const query = { ...route.query }
+  delete query.create
+  void router.replace({ query })
 }, { immediate: true })
-watch(dialogOpen, (open) => {
-  if (!open && route.query.create === '1') {
-    const query = { ...route.query }
-    delete query.create
-    void router.replace({ query })
-  }
-})
 
 async function deleteCustomer(row: Customer) {
   if (!canDelete.value) return
