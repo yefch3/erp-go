@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText } from './shippingInquiryView'
+import { cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText, quoteFieldErrors } from './shippingInquiryView'
 
 describe('shipping inquiry presentation', () => {
   it('distinguishes the first execution inquiry from returned work', () => {
@@ -31,5 +31,25 @@ describe('shipping inquiry presentation', () => {
     expect(quoteNoteText()).toBe('')
     expect(quoteNoteText('', 'Optional note')).toBe('Optional note')
     expect(quoteNoteText('Legacy description', '')).toBe('Legacy description')
+  })
+})
+
+describe('candidate quote fields', () => {
+  const complete = { finalForwarderId: 21, finalCurrency: 'USD', finalFreightAmount: '123', laycan: ['2026-12-04','2026-12-05'] }
+  it('accepts a quote without carrier, notes, ETD, ETA or payment terms', () => {
+    expect(Object.values(quoteFieldErrors(complete)).every(value => !value)).toBe(true)
+  })
+  it('identifies each missing field', () => {
+    const errors = quoteFieldErrors({finalForwarderId:0,finalCurrency:'',finalFreightAmount:'',laycan:null})
+    expect(Object.values(errors).every(Boolean)).toBe(true)
+    expect(new Set(Object.values(errors)).size).toBe(4)
+  })
+  it('checks dates and stored amount precision', () => {
+    for (const laycan of [['2026-02-30','2026-03-01'],['2026-12-05','2026-12-04']]) {
+      expect(quoteFieldErrors({...complete,laycan}).laycan).toBe('shipping.quoteLaycanRange')
+    }
+    for (const finalFreightAmount of ['0','-1','0.001','abc','10000000000000000']) {
+      expect(quoteFieldErrors({...complete,finalFreightAmount}).amount).toBeTruthy()
+    }
   })
 })

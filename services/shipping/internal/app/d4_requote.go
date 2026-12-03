@@ -168,15 +168,34 @@ func validateLaycan(start, end string) error {
 	return nil
 }
 
+// Candidate quotes use Laycan; schedule dates and payment terms belong to later stages.
+func validateCandidateQuote(in FinalRequoteInput) (decimal.Decimal, error) {
+	if in.FinalForwarderID <= 0 || strings.TrimSpace(in.FinalForwarderName) == "" {
+		return decimal.Zero, apierr.Invalid("SHIPPING_QUOTE_FORWARDER", "请选择签约货代")
+	}
+	currency := strings.ToUpper(strings.TrimSpace(in.FinalCurrency))
+	if len(currency) != 3 || strings.Trim(currency, "ABCDEFGHIJKLMNOPQRSTUVWXYZ") != "" {
+		return decimal.Zero, apierr.Invalid("SHIPPING_QUOTE_CURRENCY", "请选择有效的币种")
+	}
+	amount, err := validateFinalRequote(in)
+	if err != nil {
+		return decimal.Zero, err
+	}
+	if amount.Exponent() < -2 || amount.GreaterThanOrEqual(decimal.New(1, 16)) {
+		return decimal.Zero, apierr.Invalid("SHIPPING_FINAL_AMOUNT", "物流费用整数最多16位，小数最多2位")
+	}
+	if in.LaycanStart == "" || in.LaycanEnd == "" {
+		return decimal.Zero, apierr.Invalid("SHIPPING_LAYCAN_INVALID", "请选择受载期开始和结束日期")
+	}
+	return amount, validateLaycan(in.LaycanStart, in.LaycanEnd)
+}
+
 func (s *Service) SaveFinalRequoteDraft(ctx context.Context, tenantID, id int64, in FinalRequoteInput, op Operator) (ContractHandoff, error) {
 	if err := s.checkHandoffExecution(ctx, tenantID, id); err != nil {
 		return ContractHandoff{}, err
 	}
-	amount, err := validateFinalRequote(in)
+	amount, err := validateCandidateQuote(in)
 	if err != nil {
-		return ContractHandoff{}, err
-	}
-	if err := validateLaycan(in.LaycanStart, in.LaycanEnd); err != nil {
 		return ContractHandoff{}, err
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
