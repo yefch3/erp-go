@@ -484,3 +484,18 @@ type SupplierOwner struct {
 	UpdatedAt          pgtype.Timestamptz
 	UpdatedBy          int64
 }
+
+type SupplierOwnershipRequest struct {
+	ID                 int64
+	TenantID           int64
+	ApplicantID        int64
+	ApplicantName      string
+	Name               string
+	Reason             string
+	Status             string
+	SelectedSupplierID *int64
+	DecisionReason     string
+	DecidedBy          *int64
+	DecidedAt          pgtype.Timestamptz
+	CreatedAt          pgtype.Timestamptz
+}
