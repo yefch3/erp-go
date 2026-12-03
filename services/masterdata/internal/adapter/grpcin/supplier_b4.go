@@ -219,3 +219,16 @@ func (h *Handler) ImportSuppliers(ctx context.Context, req *mdv1.ImportSuppliers
 	protoIssues := importIssuesToProto(issues)
 	return &mdv1.ImportSuppliersResponse{ReadyCount: ready, ImportedCount: imported, Issues: protoIssues}, nil
 }
+
+func (h *Handler) LookupSupplierName(ctx context.Context, r *mdv1.SupplierNameQuery) (*mdv1.SupplierNameResult, error) {
+	return h.svc.LookupSupplierName(ctx, grpcx.TenantID(ctx), operatorID(ctx), r.Name)
+}
+func (h *Handler) ApplySupplierOwnership(ctx context.Context, r *mdv1.SupplierOwnershipApplication) (*mdv1.SupplierOwnershipItem, error) {
+	return h.svc.ApplyOwnership(ctx, grpcx.TenantID(ctx), operatorID(ctx), operatorName(ctx), r.Name, r.Reason)
+}
+func (h *Handler) ListSupplierOwnershipRequests(ctx context.Context, r *mdv1.SupplierOwnershipFilter) (*mdv1.SupplierOwnershipList, error) {
+	return h.svc.ListOwnership(ctx, grpcx.TenantID(ctx), operatorID(ctx), r.Review)
+}
+func (h *Handler) DecideSupplierOwnership(ctx context.Context, r *mdv1.SupplierOwnershipDecision) (*mdv1.SupplierOwnershipItem, error) {
+	return h.svc.DecideOwnership(ctx, grpcx.TenantID(ctx), operatorID(ctx), operatorName(ctx), r)
+}

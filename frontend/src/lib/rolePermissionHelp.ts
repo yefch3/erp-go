@@ -133,6 +133,7 @@ const permissionNotes: Readonly<Partial<Record<string, HelpText>>> = {
     'Usa Añadir puerto en la gestión de puertos. También puedes importar puertos en bloque, editarlos, activarlos, desactivarlos y marcarlos como favoritos.',
   ],
   'masterdata:supplier:read': ['打开供应商列表和详情。普通员工看到的是自己担任有效负责人的供应商。', 'Open the supplier list and details. Regular employees see suppliers for which they are active owners.', 'Abre la lista y las fichas de proveedores. Los empleados ven los proveedores de los que son responsables activos.'],
+  'masterdata:supplier:approve_shared_owner': ['在我的待办审批其他员工的供应商共同负责申请。仅超级管理员可调整此授权。', 'Review supplier co-owner requests from other employees. Only super administrators can delegate this permission.', 'Revisa solicitudes de otros empleados para compartir un proveedor. Solo los superadministradores pueden delegar este permiso.'],
   'masterdata:supplier:write': [
     '新建或批量导入供应商。可编辑负责供应商的档案或联系人、上传或移除资料、登记信用评级或恢复停用档案。新建时自动把录入人设为主负责人。停用、批量删除及分配负责人需超级管理员权限。',
     'Create or bulk-import suppliers. Edit accessible profiles and contacts, add or remove documents, record credit ratings or reactivate records. The creator becomes the primary owner. Deactivation, bulk deletion and owner assignment require a super administrator.',

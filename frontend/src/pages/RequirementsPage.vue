@@ -137,7 +137,7 @@
               <el-form-item label="工厂" required>
                 <el-select v-model="batchQuoteForm.supplierId" filterable allow-create default-first-option clearable placeholder="选择工厂或输入名称">
                   <el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" />
-                </el-select>
+                </el-select><SupplierNameCheck v-if="typeof batchQuoteForm.supplierId==='string' && auth.can('masterdata:supplier:read')" :name="batchQuoteForm.supplierId" selecting @choose="item => { batchQuoteForm.supplierId=Number(item.id); rememberSupplier(item) }"/>
               </el-form-item>
               <el-form-item label="币种" required>
                 <el-select v-model="batchQuoteForm.currency" filterable allow-create default-first-option @change="batchQuoteForm.currency=String(batchQuoteForm.currency).trim().toUpperCase()">
@@ -684,7 +684,7 @@
 
     <el-dialog v-model="quoteOpen" :title="`编辑工厂报价 · ${quoteLine?.productName || ''}`" width="620px" destroy-on-close>
       <el-form label-width="110px">
-        <el-form-item label="工厂" required><el-select v-model="quoteForm.supplierId" filterable allow-create default-first-option clearable placeholder="输入新工厂名称或选择已有工厂" style="width:100%"><el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" /></el-select></el-form-item>
+        <el-form-item label="工厂" required><el-select v-model="quoteForm.supplierId" filterable allow-create default-first-option clearable placeholder="输入新工厂名称或选择已有工厂" style="width:100%"><el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" /></el-select><SupplierNameCheck v-if="typeof quoteForm.supplierId==='string' && auth.can('masterdata:supplier:read')" :name="quoteForm.supplierId" selecting @choose="item => { quoteForm.supplierId=Number(item.id); rememberSupplier(item) }"/></el-form-item>
         <el-form-item label="报价" required><div class="price-row"><el-select v-model="quoteForm.currency" filterable allow-create default-first-option @change="quoteForm.currency=String(quoteForm.currency).trim().toUpperCase()"><el-option v-for="currency in currencyOptions" :key="currency" :value="currency" /></el-select><el-input v-model="quoteForm.unitPrice" placeholder="单价" /></div></el-form-item>
         <el-form-item label="预计交货日期"><el-date-picker v-model="quoteForm.expectedDate" value-format="YYYY-MM-DD" clearable /></el-form-item>
         <el-form-item label="付款条件" required><el-autocomplete v-model="quoteForm.paymentTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" clearable placeholder="输入自定义条款或选择常用付款条件" style="width:100%"/></el-form-item>
@@ -846,6 +846,7 @@
 </template>
 
 <script setup lang="ts">
+import SupplierNameCheck from '../components/masterdata/SupplierNameCheck.vue'
 import ComparisonSpecification from '../components/ComparisonSpecification.vue'
 import {formatProductDescription} from '../lib/productDescription'
 
@@ -1570,6 +1571,7 @@ function openBatchQuoteEditor() {
   for (const line of quotableBatchLines.value) batchQuotePrices[line.id] = ''
   batchQuoteOpen.value = true
 }
+function rememberSupplier(item:Supplier){suppliers.value=[item,...suppliers.value.filter(s=>s.id!==item.id)]}
 async function resolveSupplier(value: number|string|null, currency: string, paymentTerms: string): Promise<number> {
   if (typeof value === 'number' && value > 0) return value
   const name = String(value ?? '').trim()

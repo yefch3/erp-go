@@ -37,9 +37,10 @@ var permissionDependencies = map[string][]string{
 	"mail:supervision:audit": {"mail:supervision:read"},
 	"mail:suppression:write": {"mail:email:read"},
 
-	"masterdata:customer:write": {"masterdata:customer:read"},
-	"masterdata:port:write":     {"masterdata:port:read"},
-	"masterdata:supplier:write": {"masterdata:supplier:read"},
+	"masterdata:customer:write":                {"masterdata:customer:read"},
+	"masterdata:port:write":                    {"masterdata:port:read"},
+	"masterdata:supplier:approve_shared_owner": {"masterdata:supplier:read"},
+	"masterdata:supplier:write":                {"masterdata:supplier:read"},
 
 	"procurement:daily-price:delete":     {"procurement:daily-price:read"},
 	"procurement:daily-price:manage":     {"procurement:daily-price:read"},

@@ -560,6 +560,9 @@ func (s *Service) CreateSupplier(ctx context.Context, tenantID int64, in Supplie
 	// 供应商编码只在确认保存时生成，避免用户放弃表单时浪费编号。
 	err := pgdb.InTx(ctx, s.pool, func(ctx context.Context, tx pgx.Tx) error {
 		q := s.q.WithTx(tx)
+		if err := guardSupplierNames(ctx, tx, tenantID, 0, in); err != nil {
+			return err
+		}
 		code := in.Code
 		if code == "" {
 			var err error
@@ -641,6 +644,9 @@ func (s *Service) UpdateSupplier(ctx context.Context, tenantID, id int64, in Sup
 		q := s.q.WithTx(tx)
 		before, err := q.GetSupplier(ctx, store.GetSupplierParams{TenantID: tenantID, ID: id})
 		if err != nil {
+			return err
+		}
+		if err := guardSupplierNames(ctx, tx, tenantID, id, in); err != nil {
 			return err
 		}
 		sp, err = q.UpdateSupplier(ctx, store.UpdateSupplierParams{

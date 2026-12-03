@@ -5,6 +5,12 @@
         <el-form :disabled="saving || !!supplierId" label-position="left" size="small" @submit.prevent>
           <SupplierProfileFields v-model="profile" :grade="rating.grade" :basis="rating.basis" can-rate :rating-disabled="saving || !!supplierId" @rate="stageRating" :business-options="businessOptions" :payments="paymentOptions" :role-label="roleLabel">
             <template #owners><button type="button" class="owner-picker" @click="ownersOpen = true">{{ auth.employeeName }}{{ owners.length ? ' +' + owners.length : '' }} ▾</button></template>
+            <template #name-zh-feedback>
+              <SupplierNameCheck v-if="open && !supplierId" class="field-match" :name="profile.nameZh.trim()" :selecting="selecting" @choose="useExisting" />
+            </template>
+            <template #name-en-feedback>
+              <SupplierNameCheck v-if="open && !supplierId && profile.nameEn.trim() !== profile.nameZh.trim()" class="field-match" :name="profile.nameEn.trim()" :selecting="selecting" @choose="useExisting" />
+            </template>
           </SupplierProfileFields>
         </el-form>
       </section>
@@ -78,6 +84,8 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { useRouter } from 'vue-router'
+import SupplierNameCheck from './masterdata/SupplierNameCheck.vue'
 import { useI18n } from 'vue-i18n'
 import { get, http, post, quietErrors, type Envelope } from '../api'
 import { announceReminderChanged } from '../lib/homeReminders'
@@ -89,10 +97,16 @@ import { useAuthStore } from '../stores/auth'
 import { supplierProfile, type SupplierContact } from '../lib/supplierProfile'
 import SupplierProfileFields from './SupplierProfileFields.vue'
 
-const props = defineProps<{ open: boolean; canManageOwners: boolean; employeeId: string; businessOptions: LookupOption[]; paymentOptions: LookupOption[]; roleLabel: (code: string) => string }>()
-const emit = defineEmits<{ 'update:open': [open: boolean]; created: [] }>()
+const props = defineProps<{ open: boolean; initialName?:string; selecting?:boolean; canManageOwners: boolean; employeeId: string; businessOptions: LookupOption[]; paymentOptions: LookupOption[]; roleLabel: (code: string) => string }>()
+const emit = defineEmits<{ 'update:open': [open: boolean]; created: [id:string]; selected:[id:string] }>()
 const { t } = useI18n()
 const auth = useAuthStore()
+const router=useRouter()
+function useExisting(item:{id:string}) {
+  emit('update:open',false)
+  if(props.selecting) emit('selected',item.id)
+  else void router.push('/basic/suppliers/'+item.id)
+}
 const ownersOpen = ref(false)
 let key = 0
 function pending<T>(data: T) {
@@ -119,9 +133,10 @@ function stageRating(grade: string, basis: string) { rating.value = { grade, bas
 const createSession = newIdempotencySession()
 const profile = ref(supplierProfile())
 
+const checkedNames=computed(()=>props.open && !supplierId.value ? [...new Set([profile.value.nameZh.trim(),profile.value.nameEn.trim()].filter(Boolean))] : [])
 watch(() => props.open, (open) => {
   if (!open) return
-  profile.value = supplierProfile({ currency: 'USD', businessTypes: ['GENERAL'] })
+  profile.value = supplierProfile({ nameZh:props.initialName || '', currency: 'USD', businessTypes: ['GENERAL'] })
   ownersOpen.value = false
   contacts.value = []
   owners.value = []
@@ -268,6 +283,10 @@ async function save() {
     if (!supplierId.value) {
       const fields = supplierProfile(profile.value)
       const name = fields.nameZh.trim() || fields.nameEn.trim()
+      for (const fullName of checkedNames.value) {
+        const match=await get<{exists:boolean}>('/suppliers/name-match',{name:fullName})
+        if(match.exists){error.value='该公司已建档，请在公司名称下方打开档案或申请共同负责';jump('profile');return}
+      }
       const { candidates } = await get<{ candidates?: DuplicateCandidate[] }>('/suppliers/duplicates', { name, tax_id: fields.taxId })
       try { await confirmPossibleDuplicates(candidates || [], t) } catch { return }
       const { supplier } = await post<{ supplier: { id: string } }>('/suppliers', { ...fields, name, country: fields.countryCode }, withIdempotency(createSession, quietErrors))
@@ -291,7 +310,7 @@ async function save() {
       jump('documents')
       return
     }
-    emit('created')
+    emit('created',supplierId.value)
     emit('update:open', false)
     ElMessage.success(t('suppliers.saved'))
   } catch (failure) {
@@ -305,13 +324,14 @@ async function close(done: () => void) {
   if (saving.value) return
   if (supplierId.value) {
     try { await ElMessageBox.confirm(t('suppliers.closePartial'), t('suppliers.create')) } catch { return }
-    emit('created')
+    if (!props.selecting) emit('created',supplierId.value)
   }
   done()
 }
 </script>
 
 <style scoped>
+.field-match { flex: 0 0 100%; margin-top: 3px; color: var(--el-text-color-primary); line-height: 1.4; }
 .owner-picker { width:100%; text-align:left; padding:3px 8px; background:white; border:1px solid var(--el-border-color); border-radius:4px; cursor:pointer; }
 .create-body { max-height: calc(92dvh - 118px); overflow: auto; padding-inline: 2px 10px; }
 .create-nav { display: flex; flex-wrap: wrap; gap: 3px 8px; position: sticky; top: 0; z-index: 2; padding: 5px 0; border-bottom: 1px solid #e4ebf3; background: #fff; }

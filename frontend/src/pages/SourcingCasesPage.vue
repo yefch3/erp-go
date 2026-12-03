@@ -153,7 +153,7 @@
 
     <el-dialog v-model="rfqOpen" :title="t('sourcing.createFactoryRfq')" width="560px" append-to-body>
       <el-form label-width="110px">
-        <el-form-item :label="t('sourcing.supplier')" required><el-select v-model="rfqForm.supplierId" filterable style="width:100%"><el-option v-for="s in suppliers" :key="s.id" :value="Number(s.id)" :label="`${s.code} · ${s.name}`" /></el-select></el-form-item>
+        <el-form-item :label="t('sourcing.supplier')" required><SupplierSelect :model-value="rfqForm.supplierId" @update:model-value="value=>rfqForm.supplierId=Number(value)"/></el-form-item>
         <el-form-item :label="t('sourcing.contactEmail')"><el-input v-model="rfqForm.contactEmail" /></el-form-item>
         <el-form-item :label="t('sourcing.currency')"><el-input v-model="rfqForm.currency" maxlength="3" /></el-form-item>
         <el-form-item :label="t('sourcing.responseDue')"><el-date-picker v-model="rfqForm.responseDueAt" value-format="YYYY-MM-DD" /></el-form-item>
@@ -261,6 +261,7 @@
 </template>
 
 <script setup lang="ts">
+import SupplierSelect from '../components/masterdata/SupplierSelect.vue'
 import ColumnFillRegion from '../components/ColumnFillRegion.vue'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -281,7 +282,6 @@ interface SourcingCase {
   id: string; caseNo: string; title: string; customerId: string; customerName: string; contactName: string
   contactEmail: string; ownerName: string; status: string; createdAt: string; lines: SourcingLine[]
 }
-interface Supplier { id: string; code: string; name: string }
 interface FactoryRFQ { id: string; rfqNo: string; supplierName: string; contactEmail: string; currency: string; responseDueAt: string; status: string; lineCount: number; sourcingLineIds: string[] }
 interface QuoteComparison { quoteLineId: string; supplierName: string; sourcingLineId: string; qty: string; currency: string; unitPrice: string; amount: string; delivery: string; paymentTerms: string; moq: string; leadTime: string; validUntil: string }
 interface CostScenarioLine { id: string; sourcingLineId: string; supplierName: string; productName: string; qty: string; productCost: string; allocatedCharge: string; landedCost: string; customerUnitPrice: string; customerAmount: string }
@@ -325,7 +325,6 @@ const costSelections = ref<{ sourcingLineId: string; lineNo: number; product: st
 const costCharges = reactive<CostCharge[]>([])
 const chargeTypes = ['ORIGIN_TERMINAL', 'DESTINATION_TERMINAL', 'OCEAN_FREIGHT', 'INSURANCE', 'DOCUMENT', 'FINANCE', 'OTHER']
 const chargeBases = ['PER_TON', 'PER_CONTAINER', 'PER_SHIPMENT', 'FIXED']
-const suppliers = ref<Supplier[]>([])
 const saving = ref(false)
 const rfqOpen = ref(false)
 const rfqForm = reactive({ supplierId: 0, contactEmail: '', currency: 'USD', responseDueAt: '' })
@@ -518,7 +517,6 @@ async function saveReview(decision: 'CONFIRMED' | 'NO_MATCH' | 'SKIPPED') {
 }
 
 async function openRFQ() {
-  if (!suppliers.value.length) suppliers.value = (await get<{ suppliers: Supplier[] }>('/suppliers', { page_size: 200, status: 'ACTIVE' })).suppliers ?? []
   rfqForm.supplierId = 0; rfqForm.contactEmail = ''; rfqForm.currency = 'USD'; rfqForm.responseDueAt = ''
   rfqOpen.value = true
 }

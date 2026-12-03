@@ -207,3 +207,33 @@ func TestSupplierAccessLifecycleIntegration(t *testing.T) {
 		t.Fatal("inactive supplier was reported as active")
 	}
 }
+
+type sharedOwnerIAM struct {
+	supplierIAM
+	grant string
+}
+
+func (i sharedOwnerIAM) CheckPermission(_ context.Context, r *iamv1.CheckPermissionRequest, _ ...grpc.CallOption) (*iamv1.CheckPermissionResponse, error) {
+	return &iamv1.CheckPermissionResponse{Allowed: r.PermissionCode == i.grant}, nil
+}
+func TestSupplierSharedReviewRequiresDedicatedPermission(t *testing.T) {
+	h := New(nil)
+	ctx := grpcx.WithOperator(context.Background(), grpcx.Operator{TenantID: 1, EmployeeID: 2})
+	for _, tc := range []struct {
+		method     string
+		req        any
+		permission string
+	}{
+		{mdv1.SupplierService_DecideSupplierOwnership_FullMethodName, &mdv1.SupplierOwnershipDecision{}, "masterdata:supplier:approve_shared_owner"},
+		{mdv1.SupplierService_ListSupplierOwnershipRequests_FullMethodName, &mdv1.SupplierOwnershipFilter{Review: true}, "masterdata:supplier:approve_shared_owner"},
+		{mdv1.SupplierService_ListSupplierOwnershipRequests_FullMethodName, &mdv1.SupplierOwnershipFilter{}, "masterdata:supplier:read"},
+	} {
+		for _, grant := range []string{"masterdata:supplier:read", "masterdata:supplier:approve_shared_owner", ""} {
+			called := false
+			_, err := h.SupplierAccess(sharedOwnerIAM{grant: grant})(ctx, tc.req, &grpc.UnaryServerInfo{FullMethod: tc.method}, func(context.Context, any) (any, error) { called = true; return nil, nil })
+			if called != (grant == tc.permission) || (err == nil) != called {
+				t.Fatalf("%s with %q: called=%v err=%v", tc.method, grant, called, err)
+			}
+		}
+	}
+}
