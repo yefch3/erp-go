@@ -86,8 +86,16 @@ func TestSupplierSharedOwnership(t *testing.T) {
 		t.Fatalf("rejected history: %v %v", mine, err)
 	}
 	request = apply()
+	// Historical duplicates can predate name checks. Reviewers must select
+	// one archive; approval must not grant access to both records.
+	if _, err = pool.Exec(ctx, "INSERT INTO suppliers (tenant_id,code,name) VALUES ($1,'LEGACY-DUP',$2)", tenant, name); err != nil {
+		t.Fatal(err)
+	}
+	if _, err = svc.UpdateSupplier(WithSupplierAccess(ctx, 1), tenant, id, SupplierInput{NameZh: name, Remark: "legacy profile update", OperatorID: 1}); err != nil {
+		t.Fatalf("maintain original archive: %v", err)
+	}
 	queue, err := svc.ListOwnership(ctx, tenant, 3, true)
-	if err != nil || len(queue.Requests) != 1 || len(queue.Requests[0].Candidates) != 1 {
+	if err != nil || len(queue.Requests) != 1 || len(queue.Requests[0].Candidates) != 2 {
 		t.Fatalf("queue: %v %v", queue, err)
 	}
 	if err = decide(3, true, "", id); err != nil {
