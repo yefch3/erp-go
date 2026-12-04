@@ -986,6 +986,7 @@
           :highlight="isSearching ? keyword : ''"
           :sort="listSort"
           :current="openedInbound?.id"
+          :moving="movingIds"
           @open="openInbound"
           @activate="openMailWindow"
           @star="toggleStar"
@@ -1091,6 +1092,7 @@
           :loading="loading"
           :sort="listSort"
           :current="openedInbound?.id"
+          :moving="movingIds"
           @open="openSentRow"
           @activate="openMailWindow"
           @star="toggleStar"
@@ -1316,6 +1318,7 @@ import {
   download,
   get,
   http,
+  mailHostActionRequest,
   mailHostRequest,
   post,
   quietErrors,
@@ -1389,6 +1392,15 @@ import MailList, { type MailRow } from '../components/MailList.vue'
 import DraftReader, { type DraftDetail } from '../components/DraftReader.vue'
 import { draftPreviewContext, draftToRow } from '../lib/draftRow'
 import { shouldReloadList } from '../lib/liveInbox'
+import {
+  keepMoving,
+  readHostActionError,
+  readMoveResponse,
+  stillMoving,
+  type HostActionFailure,
+  type MoveReport,
+  type MoveResponse,
+} from '../lib/mailHostAction'
 import { moreStatus, shouldLoadMore, type MoreState } from '../lib/infiniteList'
 import CustomerFromMailDialog from '../components/CustomerFromMailDialog.vue'
 import MailExcelConverter from '../components/MailExcelConverter.vue'
@@ -2736,20 +2748,25 @@ onUnmounted(
     }
     if (e.type !== 'mail.inbound') return
     refreshUnread()
-    const reload = shouldReloadList(e.subject, {
-      folder: folder.value,
-      searching: isSearching.value,
-      // 接过下一页的人正在往回翻历史，重拉会把列表换成头二十五行——他滚了
-      // 半天的东西就没了。角标照刷。
-      onFirstPage: loadedPages.value <= 1,
-      picked: picked.value.length,
-      dragging: !!dragging.value,
-      bulkBusy: bulkBusy.value,
-      currentAccount: currentAccount.value,
-    })
-    if (reload) void load({ quiet: true })
+    if (listCanReloadQuietly(e.subject)) void load({ quiet: true })
   }),
 )
+
+// 眼前这份列表此刻能不能自己重拉一遍而不打扰人。规则在 lib/liveInbox；
+// subject 是事件说的哪个信箱，不知道就不传（当成可能是这个箱的）。
+function listCanReloadQuietly(subject?: string): boolean {
+  return shouldReloadList(subject, {
+    folder: folder.value,
+    searching: isSearching.value,
+    // 接过下一页的人正在往回翻历史，重拉会把列表换成头二十五行——他滚了
+    // 半天的东西就没了。角标照刷。
+    onFirstPage: loadedPages.value <= 1,
+    picked: picked.value.length,
+    dragging: !!dragging.value,
+    bulkBusy: bulkBusy.value,
+    currentAccount: currentAccount.value,
+  })
+}
 
 // The rail badge has to be current whichever folder is open, so it has its
 // own cheap fetch rather than riding on the inbox list load.
@@ -2951,6 +2968,34 @@ async function loadCustomFolders(accountId: number) {
   }
 }
 
+// 建 / 改名 / 删文件夹和挪信一样要等邮箱服务器，等的是同一条连接，所以给
+// 同一份耐心；没成的三种说法也是同一套（见 lib/mailHostAction）。
+const folderRequest = { ...mailHostActionRequest, ...quietErrors }
+
+// leaving 是「做完之后就不该再开着」的那个文件夹（改名、删除时传它）：等到头
+// 之后后台才做完的话，正开着的那一格已经不叫这个名字或者不存在了，回收件箱，
+// 不留人对着一份空列表。
+function announceFolderFailure(f: HostActionFailure, accountId: number, leaving?: string) {
+  if (f.kind === 'refused') {
+    ElMessage.error(f.message)
+    return
+  }
+  if (f.kind !== 'pending') {
+    ElMessage.error(t('mailGate.folderNoAnswer'))
+    return
+  }
+  ElMessage({ type: 'warning', message: t('mailGate.folderStillRunning'), duration: 8000 })
+  for (const ms of FOLDER_RECHECK_AFTER_MS) {
+    hostRechecks.push(
+      window.setTimeout(async () => {
+        await loadCustomFolders(accountId)
+        const stillThere = (hostFolders.value[accountId] ?? []).some((hf) => hf.viewKey === leaving)
+        if (leaving && folder.value === leaving && !stillThere) switchFolder('inbox')
+      }, ms),
+    )
+  }
+}
+
 async function askFolderName(title: string, initial = ''): Promise<string | null> {
   try {
     const { value } = await ElMessageBox.prompt(t('mailGate.newFolderAsk'), title, {
@@ -2973,15 +3018,16 @@ async function createFolder(accountId: number, parentId?: number) {
   const name = await askFolderName(t(parentId ? 'mailGate.newSubfolder' : 'mailGate.newFolder'))
   if (!name) return
   try {
-    await post('/mail-folders', {
-      accountId: String(accountId),
-      name,
-      ...(parentId ? { parentId: String(parentId) } : {}),
-    })
-    await loadCustomFolders(accountId)
-  } catch {
-    // 拦截器已经弹了后端的原因（重名、服务器拒绝）
+    await post(
+      '/mail-folders',
+      { accountId: String(accountId), name, ...(parentId ? { parentId: String(parentId) } : {}) },
+      folderRequest,
+    )
+  } catch (err) {
+    announceFolderFailure(readHostActionError(err), accountId)
   }
+  // 成没成都重拉一遍：等到头的那种，文件夹可能已经在服务器上建好了。
+  await loadCustomFolders(accountId)
 }
 
 async function renameFolder(cf: CustomFolder) {
@@ -2993,11 +3039,12 @@ async function renameFolder(cf: CustomFolder) {
   try {
     // 新的 key 由后端说：子文件夹改名之后整条路径是 "客户/智利"，
     // 而这里只知道「智利」。自己拼会拼出一个不存在的文件夹。
-    const d = await put<{ folder?: CustomFolder }>(`/mail-folders/${cf.id}`, { name })
+    const d = await put<{ folder?: CustomFolder }>(`/mail-folders/${cf.id}`, { name }, folderRequest)
     await loadCustomFolders(cf.accountId)
     if (folder.value === cf.viewKey && d?.folder?.viewKey) switchFolder(d.folder.viewKey)
-  } catch {
-    // 同上
+  } catch (err) {
+    announceFolderFailure(readHostActionError(err), cf.accountId, cf.viewKey)
+    await loadCustomFolders(cf.accountId)
   }
 }
 
@@ -3008,11 +3055,12 @@ async function deleteFolder(cf: CustomFolder) {
     return
   }
   try {
-    await del(`/mail-folders/${cf.id}`)
+    await del(`/mail-folders/${cf.id}`, undefined, folderRequest)
     await loadCustomFolders(cf.accountId)
     if (folder.value === cf.viewKey) switchFolder('inbox')
-  } catch {
-    // 里面还有信之类的原因，后端说了
+  } catch (err) {
+    announceFolderFailure(readHostActionError(err), cf.accountId, cf.viewKey)
+    await loadCustomFolders(cf.accountId)
   }
 }
 
@@ -3883,29 +3931,25 @@ function onDragMails(payload: { ids: string[]; accounts: number[] }) {
 async function onDropMails(_accountId: number, target: DropTarget) {
   const ids = dragging.value?.ids ?? []
   dragging.value = null
-  if (!ids.length || bulkBusy.value) return
+  if (!ids.length) return
+  if (target.kind === 'move') {
+    await dropIntoFolder(ids, target.folderId)
+    return
+  }
+  // 从前这里（和上面）是一句悄悄的 return：上一批还没做完时放下的信，什么都
+  // 不发生，也不说为什么。
+  if (bulkBusy.value) {
+    ElMessage.info(t('emails.bulkStillBusy'))
+    return
+  }
   bulkBusy.value = true
   try {
-    if (target.kind === 'move') {
-      const d = await post<{ moved?: number | string; failedIds?: string[] }>('/inbound-mails/move', {
-        ids,
-        folderId: String(target.folderId),
-        wholeThread: mergeThreads.value,
-      })
-      const moved = Number(d.moved ?? 0)
-      const failed = d.failedIds?.length ?? 0
-      if (failed === 0) ElMessage.success(t('emails.bulkMoved', { n: moved }))
-      else ElMessage.warning(t('emails.bulkMovedPartial', { n: moved, failed }))
-    } else {
-      // 一封一条请求，和 bulkMark 同一个做法：标记接口是按单封设计的，
-      // inChunks 控着并发不把网关打满。
-      const failed = await inChunks(ids, (id) =>
-        post(`/inbound-mails/${id}/mark`, { ...target.flags, wholeThread: mergeThreads.value }, quietErrors),
-      )
-      reportBulk(ids.length, failed, t('emails.bulkDone', { n: ids.length - failed }))
-    }
-  } catch {
-    // 后端的原因拦截器已经弹了
+    // 一封一条请求，和 bulkMark 同一个做法：标记接口是按单封设计的，
+    // inChunks 控着并发不把网关打满。
+    const failed = await inChunks(ids, (id) =>
+      post(`/inbound-mails/${id}/mark`, { ...target.flags, wholeThread: mergeThreads.value }, quietErrors),
+    )
+    reportBulk(ids.length, failed, t('emails.bulkDone', { n: ids.length - failed }))
   } finally {
     // 只清掉刚处理的那几封，不清整份勾选：拖的可能是一封没勾的，那时勾选
     // 里还留着别的信，替人清掉是替人做决定。
@@ -3916,27 +3960,138 @@ async function onDropMails(_accountId: number, target: DropTarget) {
   }
 }
 
+// 请求发出去了、还没回来的那几封。列表把它们画淡、标上「移动中」，并且不让
+// 再拖（MailList 的 moving）。
+//
+// 挪信要等邮箱服务器，而它得先排到这个信箱唯一的那条连接——常常要等几秒，
+// 偶尔几十秒。从前这段时间页面上什么都没有：行还在原地、没有任何提示，人
+// 以为没拖上，再拖一次；而第二次还会被一句悄悄的 return 吞掉（issue #694）。
+//
+// **拖拽不占 bulkBusy。** 那个开关管的是工具条上那一排批量按钮；拖是一封
+// 一封随手做的事，上一封还在路上不该拦着下一封。各拖各的、各发各的请求，
+// 后端本来就按连接一个一个来。
+const movingIds = ref<string[]>([])
+
+/** 发一次移动，把「怎么样了」读成一句话的种类。原因由这里说，不让拦截器弹英文。 */
+async function requestMove(ids: string[], folderId: number): Promise<MoveReport> {
+  try {
+    const d = await post<MoveResponse>(
+      '/inbound-mails/move',
+      { ids, folderId: String(folderId), wholeThread: mergeThreads.value },
+      { ...mailHostActionRequest, ...quietErrors },
+    )
+    return readMoveResponse(d)
+  } catch (err) {
+    return readHostActionError(err)
+  }
+}
+
+function announceMove(r: MoveReport) {
+  switch (r.kind) {
+    case 'moved':
+      ElMessage.success(t('emails.bulkMoved', { n: r.moved }))
+      return
+    case 'partial':
+      ElMessage.warning(
+        r.reason
+          ? t('emails.bulkMovedPartialWhy', { n: r.moved, failed: r.failed, why: r.reason })
+          : t('emails.bulkMovedPartial', { n: r.moved, failed: r.failed }),
+      )
+      return
+    case 'pending':
+      // 不是失败：后台收下了就会做完。说清楚，人才不会再拖一次。
+      ElMessage({ type: 'warning', message: t('emails.moveStillRunning'), duration: 8000 })
+      return
+    case 'refused':
+      ElMessage.error(r.message)
+      return
+    default:
+      ElMessage.error(t('emails.moveNoAnswer'))
+  }
+}
+
+// 页面等到了头、后台还在挪的时候：那几封继续标着「移动中」，过一会儿自己回来
+// 看几眼。
+//
+// 「还在后台进行」之后列表要是一直不动，人还是只能自己去刷新——甚至以为那句
+// 话是客气话，再拖一次。标记也不能摘：信还在原处，一摘它又是一行可以拖的信，
+// 嘴上说着「不用再拖」，界面却在请人拖。
+//
+// 挪完多久没个准（等的是那条连接，生产上最长等过六分半钟），所以由近到远看
+// 几次；每次都先问一句此刻重拉会不会打扰人（listCanReloadQuietly），和收到
+// 新信时的规矩一样。标记摘不摘见 lib/mailHostAction 的 keepMoving。
+const MOVE_RECHECK_AFTER_MS = [10_000, 30_000, 90_000, 300_000]
+// 建 / 改名 / 删文件夹等到头之后，回来看几次文件夹清单。
+const FOLDER_RECHECK_AFTER_MS = [10_000, 30_000, 90_000]
+const hostRechecks: number[] = []
+onUnmounted(() => hostRechecks.forEach((id) => window.clearTimeout(id)))
+
+/** 眼前这份列表里的行。 */
+function listedIds(): string[] {
+  return [...inbound.value.map((m) => m.id), ...mailboxSent.value.map((m) => m.id)]
+}
+
+function recheckPendingMove(ids: string[]) {
+  MOVE_RECHECK_AFTER_MS.forEach((ms, i) => {
+    hostRechecks.push(
+      window.setTimeout(async () => {
+        refreshUnread()
+        if (listCanReloadQuietly()) await load({ quiet: true })
+        const last = i === MOVE_RECHECK_AFTER_MS.length - 1
+        movingIds.value = keepMoving(movingIds.value, ids, listedIds(), last)
+      }, ms),
+    )
+  })
+}
+
+/** 发出去、说结果、收尾。ids 已经是「这一次真的要挪」的那几封。 */
+async function moveAndSettle(ids: string[], folderId: number) {
+  movingIds.value = [...movingIds.value, ...ids]
+  // 勾选现在就清，不等结果：这几封已经在路上了，工具条上那排批量按钮（归档、
+  // 删除）不该再碰得到它们。只清这几封——拖的可能是一封没勾的，那时勾选里
+  // 还留着别的信，替人清掉是替人做决定。
+  picked.value = picked.value.filter((id) => !ids.includes(id))
+  let pending = false
+  try {
+    const report = await requestMove(ids, folderId)
+    announceMove(report)
+    pending = report.kind === 'pending'
+  } finally {
+    if (pending) recheckPendingMove(ids)
+    else movingIds.value = movingIds.value.filter((id) => !ids.includes(id))
+    load()
+    refreshUnread()
+  }
+}
+
+async function dropIntoFolder(ids: string[], folderId: number) {
+  const { fresh, busy } = stillMoving(ids, movingIds.value)
+  if (!fresh.length) {
+    ElMessage.info(t('emails.alreadyMoving', { n: busy.length }))
+    return
+  }
+  await moveAndSettle(fresh, folderId)
+}
+
 async function bulkMoveTo(folderId: number) {
   const rows = pickedRows.value
   if (!rows.length || bulkBusy.value) return
+  // 勾着的里面可能有正在挪的（先拖了一封，又把它勾进了这一批）：那几封不再
+  // 发一遍，剩下的照挪。
+  const { fresh, busy } = stillMoving(
+    rows.map((r) => r.id),
+    movingIds.value,
+  )
+  if (!fresh.length) {
+    ElMessage.info(t('emails.alreadyMoving', { n: busy.length }))
+    return
+  }
   bulkBusy.value = true
   try {
-    const d = await post<{ moved?: number | string; failedIds?: string[] }>('/inbound-mails/move', {
-      ids: rows.map((r) => r.id),
-      folderId: String(folderId),
-      wholeThread: mergeThreads.value,
-    })
-    const moved = Number(d.moved ?? 0)
-    const failed = d.failedIds?.length ?? 0
-    if (failed === 0) ElMessage.success(t('emails.bulkMoved', { n: moved }))
-    else ElMessage.warning(t('emails.bulkMovedPartial', { n: moved, failed }))
-  } catch {
-    // 后端的原因拦截器已经弹了
+    await moveAndSettle(fresh, folderId)
   } finally {
     picked.value = []
     bulkBusy.value = false
-    load()
-    refreshUnread()
   }
 }
 

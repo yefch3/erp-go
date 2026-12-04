@@ -27,7 +27,7 @@ export function draggedRows<T extends { id: string }>(
 /**
  * 这个信箱的文件夹接不接得住手上这几封。
  *
- * 跨信箱挪服务端会拒（folders.go：target.accountID != it.accountID 的那一
+ * 跨信箱挪服务端会拒（mailmove.go：target.accountID != it.accountID 的那一
  * 条），所以这里先挡住——与其让人拖过去再看到失败提示，不如那一格不亮。
  *
  * **是「全都属于这个箱」，不是「有一封属于」。** 一次拖了两个箱的信
