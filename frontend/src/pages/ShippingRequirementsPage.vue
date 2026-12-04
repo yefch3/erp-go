@@ -55,12 +55,12 @@
           <div><dt>{{t('shipping.negTasks')}}</dt><dd>{{tasks.filter(n=>isActiveNegotiation(n.status)).length}}</dd></div>
         </dl>
       </section>
-      <el-card shadow="never" class="inquiry-detail-card">
+      <div>
         <el-alert v-if="detail.status==='RETURNED'" type="warning" :closable="false" :title="detail.returnReason || t('shipping.d4Returned')"/>
         <el-alert v-if="detail.allocationStatus==='PENDING_ALLOCATION'" type="warning" :closable="false" title="分批数量待确认，货物明细仅供参考。"/>
         <template v-if="quoteEditorOpen">
           <h3>{{t(editingOptionId?'shipping.editQuote':'shipping.addForwarderQuote')}}</h3>
-          <el-form label-position="top" class="shipping-quote-entry" @submit.prevent>
+          <el-form size="small" label-position="top" class="shipping-quote-entry" @submit.prevent>
             <div class="form-grid">
             <el-form-item :label="t('shipping.d4Forwarder')" required :error="quoteError('forwarder')"><el-select :model-value="form.finalForwarderId||undefined" @update:model-value="form.finalForwarderId=Number($event||0)" :placeholder="t('shipping.inquiryChooseForwarder')" filterable @change="selectForwarder"><el-option v-for="item in forwarders" :key="item.id" :label="item.name" :value="Number(item.id)" /></el-select></el-form-item>
               <el-form-item :label="t('shipping.quoteCurrency')" required :error="quoteError('currency')"><el-select v-model="form.finalCurrency"><el-option v-for="c in currencies" :key="c" :value="c"/></el-select></el-form-item>
@@ -68,7 +68,9 @@
               <el-form-item :label="t('shipping.offerNote')" class="quote-note"><el-input v-model="quoteNote" type="textarea" :autosize="{minRows:1,maxRows:5}"/></el-form-item>
             </div>
             <h3>{{t('shipping.transportQuoteLines')}}</h3>
-            <div class="batch-grid-scroll"><table class="batch-grid"><thead><tr>
+            <div class="batch-grid-scroll"><table class="batch-grid freight-entry-table">
+              <colgroup><col class="check-col"><col><col class="qty-col"><col class="freight-col"><col class="laycan-col"></colgroup>
+              <thead><tr>
               <th>{{t('shipping.quoteSelect')}}</th><th>{{t('shipping.specProduct')}}</th><th>{{t('shipping.cargoQuantity')}}</th><th>{{t('shipping.lineFreight')}}</th><th>{{t('shipping.laycan')}}</th>
             </tr></thead><tbody><tr v-for="line in editorLines" :key="line.item.contractItemId">
               <td class="batch-check"><el-checkbox v-model="line.checked" :disabled="!!editingOptionId || line.item.quoteClosed" :aria-label="line.item.specification"/></td>
@@ -128,7 +130,7 @@
               </el-descriptions>
             </el-dialog>
             <div class="batch-grid-scroll">
-              <table class="batch-grid">
+              <table class="batch-grid freight-compare-table">
                 <thead><tr>
                   <th v-if="canSelectQuote" class="spec-check"><el-checkbox :model-value="eligibleLines.length>0 && checkedOffers.length===eligibleLines.length" :indeterminate="checkedOffers.length>0 && checkedOffers.length<eligibleLines.length" :disabled="!eligibleLines.length" @change="checkedItemIds=$event ? eligibleLines.map(l=>l.item.contractItemId) : []">{{t('shipping.selectFreight')}}</el-checkbox></th>
                   <th>{{t('shipping.specProduct')}}</th><th>{{t('shipping.cargoQuantity')}}</th><th>{{t('inquiryWorkspace.quotes.shippingQuote')}}</th><th>{{t('common.actions')}}</th>
@@ -163,13 +165,9 @@
                 </tr></tbody>
               </table>
             </div>
-            <details v-if="legacyOffers.length"><summary>{{t('shipping.legacyFreight')}} ({{legacyOffers.length}})</summary>
-              <p v-for="o in legacyOffers" :key="o.id">{{o.forwarderName}} · {{o.currency}} {{o.freightAmount}} · {{laycanText(o)}} · {{quoteNoteText(o.serviceOption,o.remark)}}</p>
-            </details>
-            <details class="inquiry-demand"><summary>{{t('shipping.cargoDetails')}}</summary><ShippingInquiryContext :detail="detail"/></details>
           </template>
         </template>
-      </el-card>
+      </div>
     </article>
 
     <el-dialog v-if="!inquiryMode" v-model="detailOpen" fullscreen :title="`${mode === 'inquiry' ? t('shipping.executionInquiryTitle') : t('shipping.ordersTitle')} · ${detail?.manualOrderNo || detail?.contractNo || ''}${detail && !detail.manualOrderNo ? ' · '+t('shipping.todoBatchTitle',{n:detail.batchNo}) : ''}`" destroy-on-close class="shipping-fullscreen-detail" :class="{'shipping-inquiry-dialog':mode==='inquiry'}">
@@ -246,7 +244,6 @@
 <script setup lang="ts">
 import {shippingHandoffStage} from '../lib/shippingTodoEntry'
 import ShippingNegotiationRow, {type ShippingNegotiation} from '../components/ShippingNegotiationRow.vue'
-import ShippingInquiryContext from '../components/ShippingInquiryContext.vue'
 import {isActiveNegotiation,cargoQuantityTotals,inquiryStatusKey,quoteNoteText,quoteFieldErrors,quoteProgressKey} from '../lib/shippingInquiryView'
 import {fulfillmentNumber as number} from '../lib/fulfillmentOverview'
 import ShippingPurchaseDeliverySummary from '../components/ShippingPurchaseDeliverySummary.vue'
@@ -360,7 +357,6 @@ function toggleSpec(id:string,checked:boolean){
   checkedItemIds.value=checkedItemIds.value.filter(item=>item!==id)
   if(checked)checkedItemIds.value.push(id)
 }
-const legacyOffers=computed(()=>requoteOptions.value.filter(o=>!Number(o.contractItemId)))
 function specLabel(id:string){
  const row=detail.value?.cargoItems?.find(c=>c.contractItemId===id)
  return row?[row.productName,row.specification].filter(Boolean).join(' · '):t('shipping.legacyFreight')
@@ -540,7 +536,6 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 .order-tabs{margin-bottom:14px}
 .shipping-requirements-page{color:#141817}.summary-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:16px}.summary-strip>div{display:flex;align-items:baseline;gap:10px;padding:14px 18px;border:1px solid #d7e9ef;border-radius:12px;background:#fff}.summary-strip strong{font-size:24px;color:#0b84bd}.summary-strip span{color:#627482}.workbench{border-color:#d7e9ef}.filters{display:flex;gap:10px;margin-bottom:14px}.filters :deep(.el-input){width:320px}.filters :deep(.el-select){width:190px}.shipping-requirements-page :deep(.el-table){--el-table-header-bg-color:#eef9fe;--el-table-header-text-color:#24323a;--el-table-row-hover-bg-color:#f0fbf6}.shipping-requirements-page :deep(.el-table th.el-table__cell){border-bottom-color:#d9edf5;font-weight:650}.contract-no{color:#159fdc;font-weight:650}.sub,.stage-note{margin-top:3px;color:#697a87;font-size:12px}.money{font-variant-numeric:tabular-nums}.pager{justify-content:flex-end;margin-top:14px}.detail-hero{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;margin-bottom:14px;border-radius:12px;background:linear-gradient(100deg,#edf9ff,#f0fcf6)}.detail-hero div{display:flex;flex-direction:column;gap:5px}.detail-hero strong{font-size:18px;color:#173a4d}.reference-card,.cargo-card,.stage-card{padding:16px;margin-bottom:14px;border:1px solid #dfe9ed;border-radius:12px;background:#fff}.reference-card{background:#f8fbfc}.cargo-card{padding-bottom:8px}.cargo-card :deep(.el-table){border:1px solid #e2edf1;border-radius:8px}.stage-card.is-current{border-left:4px solid #43bdf4;box-shadow:0 7px 20px rgba(42,107,133,.07)}.section-title{display:flex;align-items:center;gap:8px;margin-bottom:14px;font-size:16px;font-weight:650;color:#193d50}.section-title b{display:inline-grid;place-items:center;width:24px;height:24px;border-radius:50%;background:#e7f7ff;color:#0589c5}.section-title span{font-size:12px;font-weight:400;color:#788995}.candidate-list{display:grid;gap:9px}.candidate-option{display:flex;align-items:flex-start;gap:10px;padding:12px 14px;border:1px solid #dce8ed;border-radius:10px;background:#fff;cursor:pointer;transition:.15s ease}.candidate-option:hover,.candidate-option.selected{border-color:#45bdf3;background:#f0faff}.candidate-option :deep(.el-radio){margin-top:2px;margin-right:0}.candidate-main{display:flex;min-width:0;flex:1;flex-direction:column;gap:3px}.candidate-main strong{color:#173a4d}.candidate-main span{color:#405664}.candidate-main small{color:#73838e}.candidate-side{display:flex;align-items:flex-end;flex-direction:column;gap:8px;white-space:nowrap}.candidate-side>strong{color:#087f6f;font-variant-numeric:tabular-nums}.candidate-editor{padding:14px;margin-top:14px;border-radius:10px;background:#f7fbfd}.editor-title{margin-bottom:12px;color:#173a4d;font-weight:650}.submit-selection{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:13px 14px;margin-top:14px;border:1px solid #cfeaf5;border-radius:10px;background:linear-gradient(90deg,#f2fbff,#f3fcf8);color:#5f7280}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}.form-grid :deep(.el-select){width:100%}.stage-actions{display:flex;justify-content:flex-end;margin-top:10px}.file-row{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;margin-bottom:10px;border-radius:8px;background:#f3f8fa}.file-row span{color:#788995;font-size:12px}.success-line{color:#1a9b63}.payment-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}.payment-grid span{display:flex;flex-direction:column;gap:5px;padding:10px;border-radius:8px;background:#f3f8fa;color:#6b7b87;font-size:12px}.payment-grid strong{font-size:16px;color:#173a4d}@media(max-width:700px){.summary-strip,.form-grid,.payment-grid{grid-template-columns:1fr}.filters{flex-direction:column}.filters :deep(.el-input),.filters :deep(.el-select){width:100%}.candidate-option,.submit-selection{align-items:stretch;flex-direction:column}.candidate-side{align-items:flex-start}.pager{justify-content:flex-start;overflow-x:auto}}
 .source-sales-remark{margin-bottom:14px;padding:13px 16px;border:1px solid #cfe3ea;border-radius:10px;background:#f4fafc;color:#17485d}.source-sales-remark p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;color:#334e5c}
-.inquiry-demand summary{cursor:pointer;padding:8px 0;font-weight:600}
 </style>
 
 <style scoped>
@@ -569,8 +564,6 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 .inquiry-detail-summary div { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 7px; min-width: 0; }
 .inquiry-detail-summary dt { color: #d2e8f1; font-size: 12px; }
 .inquiry-detail-summary dd { margin: 0; font-size: 13px; font-weight: 600; overflow-wrap: anywhere; }
-.inquiry-detail-card { overflow: visible; }
-.inquiry-detail-card :deep(.el-card__body) { padding: 0 12px 12px; }
 
 .quote-workspace { min-width:0; }
 .quote-workspace .quote-table-heading { border-bottom:1px solid #d9e6ed; margin:0 0 8px; padding:8px 0; }
@@ -579,7 +572,6 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 .quote-workspace .selection-help { display:none; }
 .quote-workspace .form-grid { grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr)); }
 .quote-workspace .quote-note { grid-column:1/-1; }
-.quote-workspace .inquiry-demand { margin-top:10px; }
 </style>
 
 <style scoped>
@@ -595,14 +587,34 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 .batch-grid .spec-check{width:80px;text-align:center}
 .batch-check,.batch-qty{text-align:center;white-space:nowrap}
 .batch-offers{width:46%;min-width:300px}
-.batch-offers :deep(.el-select__wrapper){min-height:52px}
+.freight-compare-table{font-size:13px}
+.freight-compare-table td,.freight-compare-table th{padding:6px 8px}
+.freight-compare-table .sub{font-size:12px}
+.freight-compare-table :deep(.el-button),.freight-compare-table :deep(.el-checkbox__label),.freight-compare-table :deep(.el-select__wrapper){font-size:13px}
+.batch-offers :deep(.el-select__wrapper){min-height:44px}
 .batch-offers :deep(.el-select__placeholder){white-space:normal}
 :global(.shipping-offer-menu .el-select-dropdown__item){height:auto;line-height:20px;padding-top:7px;padding-bottom:7px;white-space:normal;overflow-wrap:anywhere}
 </style>
 
 <style scoped>
-.shipping-quote-entry .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
-.shipping-quote-entry .batch-grid :deep(.el-form-item){margin:8px 0 16px}
-.shipping-quote-entry .batch-grid :deep(.el-date-editor){max-width:100%}
-.entry-actions{display:flex;justify-content:space-between;gap:12px;margin:12px 0}
+.shipping-quote-entry .form-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:6px 14px}
+.shipping-quote-entry :deep(.el-form-item){margin:0}
+.shipping-quote-entry :deep(.el-form-item__label){font-size:13px;line-height:18px;margin-bottom:3px}
+.shipping-quote-entry :deep(.el-form-item__error){position:static;width:100%}
+.shipping-quote-entry h3{margin:8px 0 4px;font-size:14px}
+.shipping-quote-entry .batch-grid{font-size:13px}
+.shipping-quote-entry .batch-grid td,.shipping-quote-entry .batch-grid th{padding:4px 8px}
+@media(min-width:1100px){
+  .shipping-quote-entry .form-grid{grid-template-columns:minmax(0,1fr) minmax(110px,.5fr) minmax(0,1.1fr) minmax(0,1.35fr)}
+  .shipping-quote-entry .quote-note{grid-column:auto}
+}
+.shipping-quote-entry .batch-grid :deep(.el-form-item){margin:0}
+.freight-entry-table{table-layout:fixed;min-width:900px}
+.freight-entry-table .check-col{width:56px}
+.freight-entry-table .qty-col{width:88px}
+.freight-entry-table .freight-col{width:17%}
+.freight-entry-table .laycan-col{width:26%}
+.freight-entry-table td:nth-child(2){overflow-wrap:anywhere}
+.shipping-quote-entry .batch-grid :deep(.el-date-editor){width:100%;min-width:0;max-width:100%}
+.entry-actions{display:flex;justify-content:space-between;gap:12px;margin:8px 0 0}
 </style>
