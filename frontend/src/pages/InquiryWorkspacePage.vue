@@ -120,23 +120,27 @@
       </el-table>
      </section>
    <section v-if="editor" class="quote-editor" :class="{'factory-quote-editor':department}"><div class="quote-editor-heading"><div><h3>{{ quoteEditorTitle }}</h3><p v-if="!procurementQuoteEditing && view!=='LOGISTICS'">{{t('inquiryWorkspace.quotes.editorHint')}}</p></div><el-tag v-if="!procurementQuoteEditing && view!=='LOGISTICS'" effect="plain">{{t('inquiryWorkspace.quotes.originalQuote')}}</el-tag></div>
-    <section v-if="view==='LOGISTICS'" class="freight-extra">
-     <el-form label-position="left" label-width="102px" class="inquiry-fields freight-extra-fields" size="small"><el-form-item v-for="f in logisticsSecondaryFields" :key="f.key" :label="f.label"><el-input v-model="editor.body[f.key]" :placeholder="f.key==='transitDays'?t('inquiryWorkspace.quotes.durationExample'):undefined"/></el-form-item>
-      <el-form-item :label="t('inquiryWorkspace.quotes.validUntil')"><el-date-picker v-model="editor.body.validUntil" value-format="YYYY-MM-DD"/></el-form-item>
-      <el-form-item class="freight-payment" :label="t('inquiryWorkspace.quotes.paymentTerms')"><el-input v-model="editor.body.paymentTerms"/></el-form-item>
-      <el-form-item :label="t('inquiryWorkspace.quotes.attachments')" class="freight-attachment"><el-button size="small" @click="freightAttachmentInput?.click()">{{t('inquiryWorkspace.quotes.addAttachment')}}</el-button><input hidden ref="freightAttachmentInput" type="file" @change="upload($event,true)"/><el-tag v-for="a in editor.body.attachments" :key="a.key" closable @close="editor!.body.attachments=editor!.body.attachments.filter(x=>x.key!==a.key)">{{a.name}}</el-tag></el-form-item>
-      <el-form-item :label="t('inquiryProducts.fields.remark')" class="freight-remark"><el-input v-model="editor.body.remark" type="textarea" :autosize="{minRows:1,maxRows:4}"/></el-form-item>
-      </el-form>
-    </section>
-    <el-form :label-position="view==='LOGISTICS'?'left':'top'" :label-width="view==='LOGISTICS'?'102px':undefined" class="inquiry-fields"><template v-if="view==='PROCUREMENT'"><el-form-item :label="t('inquiryWorkspace.quotes.factorySupplier')"><el-select v-model="editor.body.company" filterable allow-create default-first-option clearable remote :remote-method="procurementCompanySearch" :loading="procurementCompanyLoading" :placeholder="t('inquiryWorkspace.quotes.selectOrType')" @visible-change="showProcurementCompanyOptions"><el-option v-for="option in procurementCompanyOptions" :key="option.value" :label="option.label" :value="option.value"/></el-select></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.quoteCategory')" required><el-select v-model="editor.body.quoteCategory" :placeholder="t('inquiryWorkspace.quotes.selectQuoteCategory')" @change="quoteCategoryChanged"><el-option v-for="category in quoteCategoryOptions" :key="category.value" :value="category.value" :label="category.label"/></el-select><small class="factory-quote-category-hint">{{t('inquiryWorkspace.quotes.editorHint')}}</small></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.currency')"><el-input v-model="editor.body.currency" maxlength="3" :disabled="!!procurementQuoteCurrency(editor.body.quoteCategory)"/></el-form-item><el-form-item :label="t('inquiryWorkspace.loadingPort')"><el-select v-model="editor.body.loadingPort" filterable allow-create default-first-option clearable remote :remote-method="portSearch" :loading="portLoading" :placeholder="t('inquiryWorkspace.quotes.portSelectOrType')" @visible-change="showPortOptions"><el-option v-for="option in portOptions" :key="option.value" :label="option.label" :value="option.value"/></el-select></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.unifiedDelivery')"><el-date-picker v-model="editor.body.delivery" type="date" value-format="YYYY-MM-DD"/></el-form-item>
+    <el-form :label-position="view==='LOGISTICS'?'left':'top'" :label-width="view==='LOGISTICS'?'102px':undefined" class="inquiry-fields" :class="{'freight-header-fields':view==='LOGISTICS'}"><template v-if="view==='PROCUREMENT'"><el-form-item :label="t('inquiryWorkspace.quotes.factorySupplier')"><el-select v-model="editor.body.company" filterable allow-create default-first-option clearable remote :remote-method="procurementCompanySearch" :loading="procurementCompanyLoading" :placeholder="t('inquiryWorkspace.quotes.selectOrType')" @visible-change="showProcurementCompanyOptions"><el-option v-for="option in procurementCompanyOptions" :key="option.value" :label="option.label" :value="option.value"/></el-select></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.quoteCategory')" required><el-select v-model="editor.body.quoteCategory" :placeholder="t('inquiryWorkspace.quotes.selectQuoteCategory')" @change="quoteCategoryChanged"><el-option v-for="category in quoteCategoryOptions" :key="category.value" :value="category.value" :label="category.label"/></el-select><small class="factory-quote-category-hint">{{t('inquiryWorkspace.quotes.editorHint')}}</small></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.currency')"><el-input v-model="editor.body.currency" maxlength="3" :disabled="!!procurementQuoteCurrency(editor.body.quoteCategory)"/></el-form-item><el-form-item :label="t('inquiryWorkspace.loadingPort')"><el-select v-model="editor.body.loadingPort" filterable allow-create default-first-option clearable remote :remote-method="portSearch" :loading="portLoading" :placeholder="t('inquiryWorkspace.quotes.portSelectOrType')" @visible-change="showPortOptions"><el-option v-for="option in portOptions" :key="option.value" :label="option.label" :value="option.value"/></el-select></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.unifiedDelivery')"><el-date-picker v-model="editor.body.delivery" type="date" value-format="YYYY-MM-DD"/></el-form-item>
      <el-form-item :label="t('inquiryWorkspace.quotes.validUntil')"><el-date-picker v-model="editor.body.validUntil" value-format="YYYY-MM-DD"/></el-form-item>
      <el-form-item :label="t('inquiryWorkspace.quotes.paymentTerms')">
       <el-autocomplete v-model="editor.body.paymentTerms" :fetch-suggestions="factoryPaymentSuggestions" :placeholder="t('inquiryWorkspace.quotes.selectOrType')" clearable/>
      </el-form-item>
      <el-form-item :label="t('inquiryWorkspace.quotes.attachments')" class="factory-quote-attachments"><input type="file" @change="upload($event,true)"/><el-tag v-for="a in editor.body.attachments" :key="a.key" closable @close="editor!.body.attachments=editor!.body.attachments.filter(x=>x.key!==a.key)">{{a.name}}</el-tag></el-form-item>
      <el-form-item :label="t('inquiryWorkspace.quotes.overallRemark')" class="wide"><el-input v-model="editor.body.remark" type="textarea" :autosize="{minRows:1,maxRows:4}"/></el-form-item>
-    </template><template v-else><el-form-item :label="t('inquiryWorkspace.quotes.forwarder')"><el-autocomplete v-model="editor.body.company" :fetch-suggestions="companySuggestions" :placeholder="t('inquiryWorkspace.quotes.shippingCompanyPlaceholder')" :trigger-on-focus="true" clearable/></el-form-item><el-form-item class="freight-currency-field" :label="t('inquiryWorkspace.quotes.currency')"><el-select :model-value="freightCurrency" filterable allow-create default-first-option @change="changeFreightCurrency"><el-option v-for="ccy in freightCurrencyOptions" :key="ccy" :label="ccy" :value="ccy"/></el-select><small class="sales-currency">{{t('inquiryWorkspace.quotes.salesCurrency')}}</small><div v-if="nonUsdCurrencies.length" class="freight-inline-rates" :aria-label="t('inquiryWorkspace.quotes.exchangeRates')"><label v-for="currency in nonUsdCurrencies" :key="currency" class="exchange-rate-field"><span>1 USD =</span><el-input v-model="editor.body.exchangeRates[currency]" inputmode="decimal" :placeholder="t('inquiryWorkspace.quotes.exchangeRatePlaceholder')"><template #append>{{currency}}</template></el-input></label></div></el-form-item><el-form-item v-for="f in logisticsPorts" :key="f.key" :label="f.label"><el-input v-model="editor.body[f.key]"/></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.departure')"><el-date-picker v-model="editor.body.departure" value-format="YYYY-MM-DD"/></el-form-item><el-form-item :label="t('inquiryWorkspace.quotes.arrival')"><el-date-picker v-model="editor.body.arrival" value-format="YYYY-MM-DD"/></el-form-item></template></el-form>
-
+    </template><template v-else>
+      <el-form-item :label="t('inquiryWorkspace.quotes.forwarder')"><el-autocomplete v-model="editor.body.company" :fetch-suggestions="companySuggestions" :placeholder="t('inquiryWorkspace.quotes.shippingCompanyPlaceholder')" :trigger-on-focus="true" clearable/></el-form-item>
+      <el-form-item class="freight-currency-field" :label="t('inquiryWorkspace.quotes.currency')"><el-select :model-value="freightCurrency" filterable allow-create default-first-option @change="changeFreightCurrency"><el-option v-for="ccy in freightCurrencyOptions" :key="ccy" :label="ccy" :value="ccy"/></el-select><small class="sales-currency">{{t('inquiryWorkspace.quotes.salesCurrency')}}</small><div v-if="nonUsdCurrencies.length" class="freight-inline-rates" :aria-label="t('inquiryWorkspace.quotes.exchangeRates')"><label v-for="currency in nonUsdCurrencies" :key="currency" class="exchange-rate-field"><span>1 USD =</span><el-input v-model="editor.body.exchangeRates[currency]" inputmode="decimal" :placeholder="t('inquiryWorkspace.quotes.exchangeRatePlaceholder')"><template #append>{{currency}}</template></el-input></label></div></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.validUntil')"><el-date-picker v-model="editor.body.validUntil" value-format="YYYY-MM-DD"/></el-form-item>
+      <el-form-item v-for="f in logisticsPorts" :key="f.key" :label="f.label"><el-input v-model="editor.body[f.key]"/></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.transitDays')"><el-input v-model="editor.body.transitDays" :placeholder="t('inquiryWorkspace.quotes.durationExample')"/></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.departure')"><el-date-picker v-model="editor.body.departure" value-format="YYYY-MM-DD"/></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.arrival')"><el-date-picker v-model="editor.body.arrival" value-format="YYYY-MM-DD"/></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.paymentTerms')"><el-input v-model="editor.body.paymentTerms"/></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.vessel')"><el-input v-model="editor.body.vessel"/></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.voyage')"><el-input v-model="editor.body.voyage"/></el-form-item>
+      <el-form-item :label="t('inquiryWorkspace.quotes.attachments')" class="freight-attachment"><el-button size="small" @click="freightAttachmentInput?.click()">{{t('inquiryWorkspace.quotes.addAttachment')}}</el-button><input hidden ref="freightAttachmentInput" type="file" @change="upload($event,true)"/><el-tag v-for="a in editor.body.attachments" :key="a.key" closable @close="editor!.body.attachments=editor!.body.attachments.filter(x=>x.key!==a.key)">{{a.name}}</el-tag></el-form-item>
+      <el-form-item :label="t('inquiryProducts.fields.remark')" class="freight-remark"><el-input v-model="editor.body.remark" type="textarea" :autosize="{minRows:1,maxRows:4}"/></el-form-item>
+    </template></el-form>
      <template v-if="view==='PROCUREMENT'">
       <div class="factory-quote-products">
        <el-input v-model="productSearch" size="small" :placeholder="t('inquiryWorkspace.quotes.searchProducts')" @input="productPage=1"/>
@@ -378,7 +382,6 @@ type QuoteTextKey={ [K in keyof QuoteBody]-?: QuoteBody[K] extends string ? K : 
 interface QuoteField {key:QuoteTextKey;label:string}
 const logisticsPrimaryFields=computed<QuoteField[]>(()=>[{key:'vessel',label:t('inquiryWorkspace.quotes.vessel')},{key:'voyage',label:t('inquiryWorkspace.quotes.voyage')},{key:'loadingPort',label:t('inquiryWorkspace.loadingPort')},{key:'destinationPort',label:t('inquiryWorkspace.destinationPort')},{key:'transitDays',label:t('inquiryWorkspace.quotes.transitDays')}])
 const logisticsPorts=computed(()=>logisticsPrimaryFields.value.filter(f=>['loadingPort','destinationPort'].includes(f.key)))
-const logisticsSecondaryFields=computed(()=>logisticsPrimaryFields.value.filter(f=>!['loadingPort','destinationPort'].includes(f.key)))
 const logisticsFields=computed<QuoteField[]>(()=>[...logisticsPrimaryFields.value,{key:'route',label:t('inquiryWorkspace.quotes.route')}])
 const quoteDisplayFields=computed<QuoteField[]>(()=>[{key:'company',label:t('inquiryWorkspace.quotes.factoryOrForwarder')},{key:'currency',label:t('inquiryWorkspace.quotes.currency')},{key:'delivery',label:t('inquiryWorkspace.quotes.unifiedDelivery')},{key:'validUntil',label:t('inquiryWorkspace.quotes.validUntil')},{key:'paymentTerms',label:t('inquiryWorkspace.quotes.paymentTerms')},...logisticsFields.value,{key:'departure',label:t('inquiryWorkspace.quotes.departure')},{key:'arrival',label:t('inquiryWorkspace.quotes.arrival')},{key:'remark',label:t('inquiryProducts.fields.remark')}])
 const chargeFields=computed(()=>[{key:'name',label:t('inquiryWorkspace.quotes.chargeName'),width:140},{key:'amount',label:t('inquiryWorkspace.quotes.amount'),width:110},{key:'remark',label:t('inquiryProducts.fields.remark'),width:170}])
@@ -1115,18 +1118,24 @@ watch(view,()=>void initial())
 .freight-inline-rates{display:flex;flex-wrap:wrap;gap:4px 8px;margin-left:8px}
 .freight-inline-rates .el-input{width:110px}
 .logistics-detail .freight-rate-table :deep(tbody .el-table__cell){vertical-align:top}
-.freight-extra{border-bottom:1px solid var(--line);padding:4px 0}
-.logistics-detail .factory-quote-editor .freight-extra-fields{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px 16px}
-.freight-extra-fields .freight-attachment,.freight-extra-fields .freight-payment{grid-column:span 2}
-.freight-extra-fields .freight-remark{grid-column:span 4}
 .freight-attachment :deep(.el-form-item__content){gap:4px 8px}
 .freight-attachment :deep(.el-tag){max-width:100%}
 .freight-attachment :deep(.el-tag__content){white-space:normal;overflow-wrap:anywhere}
 .sales-currency,.logistics-section-title--cargo h4 small{font-size:12px;font-weight:400;color:#536d7d}
 .sales-currency{margin-left:8px;white-space:nowrap}
 .logistics-detail .freight-bulk-fill__price{width:110px}
-@media(max-width:560px){.freight-extra-fields .freight-payment{grid-column:1/-1}}
 .logistics-detail .freight-rate-table :deep(.el-table__cell){padding:5px 0}
-@media(max-width:850px){.logistics-detail .factory-quote-editor .freight-extra-fields{grid-template-columns:repeat(2,minmax(0,1fr))}.freight-extra-fields .freight-remark{grid-column:1/-1}}
-@media(max-width:560px){.logistics-detail .factory-quote-editor .freight-extra-fields{grid-template-columns:minmax(0,1fr)}.freight-extra-fields .freight-attachment{grid-column:1/-1}}
+.logistics-detail .factory-quote-editor .freight-header-fields {
+  grid-template-columns: minmax(0, 1.25fr) repeat(2, minmax(0, 1fr));
+  align-items: start;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.freight-header-fields .freight-remark { grid-column: 1 / -1; }
+@media (max-width: 960px) {
+  .logistics-detail .factory-quote-editor .freight-header-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 640px) {
+  .logistics-detail .factory-quote-editor .freight-header-fields { grid-template-columns: minmax(0, 1fr); }
+}
 </style>
