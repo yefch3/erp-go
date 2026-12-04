@@ -52,7 +52,7 @@
           <div><dt>{{ t('shipping.route') }}</dt><dd>{{ detail.portOfLoading || '—' }} → {{ detail.portOfDischarge || '—' }}</dd></div>
           <div><dt>{{ t('shipping.inquiryQuantity') }}</dt><dd>{{ batchQuantity || '—' }}</dd></div>
           <div><dt>{{ t('shipping.quoteProgress') }}</dt><dd>{{ progressLabel(detail) }}</dd></div>
-          <div><dt>{{t('shipping.negTasks')}}</dt><dd>{{tasks.filter(n=>isActiveNegotiation(n.status)).length}}</dd></div>
+          <div><dt>{{t(detail.compareQuotes?'shipping.negStateASSIGNED':'shipping.myPendingNegotiations')}}</dt><dd>{{tasks.filter(n=>n.status==='ASSIGNED' && (detail?.compareQuotes || n.assigneeId===auth.employeeId)).length}}</dd></div>
         </dl>
       </section>
       <div>
@@ -95,7 +95,7 @@
           </div>
           <section v-if="batchTab==='negotiations'">
             <p v-if="!tasks.length">{{t(detail.canOpenOrder?'shipping.legacyDraft':'shipping.noNegTasks')}}</p>
-            <ShippingNegotiationRow v-for="task in tasks" :key="task.id+task.status" :task="task" :spec-label="specLabel(task.original.contractItemId)" :carriers="carriers" :editable="canManageCandidates" :manager="!!canSelectQuote" :handoff="detail.id" @updated="reloadNegotiations" @generated="afterGenerate"/>
+            <ShippingNegotiationTable v-if="tasks.length" :key="detail.id" :delegate="canManageOthers || (detail.compareQuotes && auth.can('shipping:negotiation:delegate'))" :tasks="tasks" :cargo="detail.cargoItems || []" :spec-label="specLabel" :editable="canManageCandidates" :manager="!!canSelectQuote" :handoff="detail.id" @updated="reloadNegotiations" @generated="afterGenerate"/>
             <el-button v-if="detail.canOpenOrder" @click="router.push({path:'/shipping/orders',query:{handoff:detail.id}})">{{t('shipping.openSelectedOrder')}}</el-button>
           </section>
           <template v-else>
@@ -155,7 +155,6 @@
                   </td>
                   <td>
                     <template v-if="line.item.quoteClosed"><el-button v-if="Number(line.item.draftHandoffId)>0" link type="primary" @click="router.push({path:'/shipping/orders',query:{handoff:line.item.draftHandoffId}})">{{t('shipping.openQuoteDraft')}}</el-button><span v-else>{{t('shipping.quoteClosed')}}</span></template>
-                    <el-button v-else-if="line.task" link @click="batchTab='negotiations'">{{t('shipping.negTasks')}}</el-button>
                     <el-dropdown v-if="line.selected" trigger="click"><el-button link>{{t('orders.moreActions')}} ▾</el-button><template #dropdown><el-dropdown-menu>
                       <el-dropdown-item @click="previewQuote=line.selected">{{t('shipping.viewOffer')}}</el-dropdown-item>
                       <el-dropdown-item v-if="canManageCandidates && !line.task && !line.item.quoteClosed && (canManageOthers || line.selected.createdBy===auth.employeeId)" @click="editOption(line.selected!)">{{t('common.edit')}}</el-dropdown-item>
@@ -243,7 +242,8 @@
 
 <script setup lang="ts">
 import {shippingHandoffStage} from '../lib/shippingTodoEntry'
-import ShippingNegotiationRow, {type ShippingNegotiation} from '../components/ShippingNegotiationRow.vue'
+import ShippingNegotiationTable from '../components/ShippingNegotiationTable.vue'
+import {type ShippingNegotiation} from '../lib/shippingInquiryView'
 import {isActiveNegotiation,cargoQuantityTotals,inquiryStatusKey,quoteNoteText,quoteFieldErrors,quoteProgressKey} from '../lib/shippingInquiryView'
 import {fulfillmentNumber as number} from '../lib/fulfillmentOverview'
 import ShippingPurchaseDeliverySummary from '../components/ShippingPurchaseDeliverySummary.vue'

@@ -65,10 +65,26 @@ func (s *Service) canAssignNegotiation(ctx context.Context, op Operator) (bool, 
 	}
 	return s.quotePermission(ctx, op, "shipping:quote:select")
 }
+func (s *Service) canDelegateNegotiation(ctx context.Context, op Operator) (bool, error) {
+	admin, err := s.CanManageOthersQuotes(ctx, op)
+	if err != nil || admin {
+		return admin, err
+	}
+	all, err := s.allExecutionQuotes(ctx, op)
+	if err != nil || !all {
+		return false, err
+	}
+	return s.quotePermission(ctx, op, "shipping:negotiation:delegate")
+}
+
 func negotiationUnavailable() error {
 	return apierr.Conflict("SHIPPING_NEGOTIATION_CHANGED", "议价任务状态已更新，请刷新后重试")
 }
 func (s *Service) UpdateNegotiation(ctx context.Context, tenant, id int64, in NegotiationChange, op Operator) error {
+	if in.Action == "confirm_draft" {
+		_, err := s.generateNegotiatedDraft(ctx, tenant, id, in.OptionID, in.TaskID, op, &in.NegotiationTerms)
+		return err
+	}
 	if err := s.checkHandoffExecution(ctx, tenant, id); err != nil {
 		return err
 	}
@@ -136,7 +152,13 @@ func (s *Service) UpdateNegotiation(ctx context.Context, tenant, id int64, in Ne
 			_, e = tx.Exec(ctx, `UPDATE shipping_negotiations SET status='CANCELLED',updated_at=now() WHERE id=$1`, n.ID)
 		case "complete":
 			if n.AssigneeID != op.ID {
-				return apierr.Permission("SHIPPING_NEGOTIATION_OWNER", "仅议价负责人可以填写结果")
+				allowed, err := s.canDelegateNegotiation(ctx, op)
+				if err != nil {
+					return err
+				}
+				if !allowed {
+					return apierr.Permission("SHIPPING_NEGOTIATION_OWNER", "仅议价负责人或获授权的代办人可以填写结果")
+				}
 			}
 			if n.Status != "ASSIGNED" {
 				return negotiationUnavailable()

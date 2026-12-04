@@ -307,6 +307,7 @@ const permissionNotes: Readonly<Partial<Record<string, HelpText>>> = {
     'View schedules and transport records within scope, review and mark schedule reminders and adjust your own reminder preferences.',
     'Consulta embarques y transporte dentro del alcance, revisa y marca recordatorios y ajusta tus preferencias.',
   ],
+  'shipping:negotiation:delegate': ['配合物流实单报价的全部可见范围，可代负责人填写议价结果并生成物流草稿。','With all-quote visibility, complete negotiations and generate drafts on behalf of assignees.','Con visibilidad de todas las cotizaciones, permite negociar y generar borradores en nombre del responsable.'],
   'shipping:quote:select': ['配合全部实单报价可见范围，选定货代、指派或取消议价，并可在议价完成后生成物流草稿。','With all-quote visibility, select a forwarder, assign or cancel negotiations, and generate a draft after negotiation.','Con visibilidad completa, permite elegir el transitario, asignar o cancelar la negociación y generar el borrador tras completarla.'],
   'shipping:order:handle': ['查看成交物流实单，后续操作按对应业务权限办理。','View selected orders for downstream processing.','Consulta órdenes adjudicadas para su tramitación.'],
   'shipping:schedule:write': [

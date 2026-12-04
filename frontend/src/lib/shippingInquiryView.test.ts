@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isActiveNegotiation, cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText, quoteFieldErrors, quoteProgressKey } from './shippingInquiryView'
+import { generateNegotiationDrafts, isActiveNegotiation, cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText, quoteFieldErrors, quoteProgressKey } from './shippingInquiryView'
 
 describe('shipping inquiry presentation', () => {
   it('distinguishes the first execution inquiry from returned work', () => {
@@ -66,4 +66,17 @@ describe('execution quote progress', () => {
 it('keeps a completed negotiation active until a draft is generated or the assignment is cancelled', () => {
   expect(['ASSIGNED', 'COMPLETED', 'CANCELLED', 'GENERATED', undefined].map(isActiveNegotiation))
     .toEqual([true, true, false, false, false])
+})
+
+it('generates each selected draft from its own quote and retries only failed tasks', async () => {
+  const tasks = ['a', 'b', 'c'].map(id => ({ id, original: { id: 'quote-' + id } }))
+  const requests: string[] = []
+  const failed = await generateNegotiationDrafts(tasks, async ({ task_id, option_id }) => {
+    requests.push(task_id + '/' + option_id)
+    if (task_id === 'b') throw new Error('failed')
+  })
+  expect(requests).toEqual(['a/quote-a', 'b/quote-b', 'c/quote-c'])
+  expect(failed).toEqual(['b'])
+  await generateNegotiationDrafts(tasks.filter(task => failed.includes(task.id)), async ({ option_id }) => requests.push(option_id))
+  expect(requests.slice(3)).toEqual(['quote-b'])
 })

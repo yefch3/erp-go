@@ -297,6 +297,10 @@ func (s *Service) DeleteShippingRequoteOption(ctx context.Context, tenantID, han
 	})
 }
 func (s *Service) SelectFinalRequoteDraft(ctx context.Context, tenantID, id, optionID, taskID int64, op Operator) (ContractHandoff, error) {
+	return s.generateNegotiatedDraft(ctx, tenantID, id, optionID, taskID, op, nil)
+}
+
+func (s *Service) generateNegotiatedDraft(ctx context.Context, tenantID, id, optionID, taskID int64, op Operator, details *NegotiationTerms) (ContractHandoff, error) {
 	if err := s.checkHandoffExecution(ctx, tenantID, id); err != nil {
 		return ContractHandoff{}, err
 	}
@@ -319,7 +323,16 @@ func (s *Service) SelectFinalRequoteDraft(ctx context.Context, tenantID, id, opt
 		if err != nil {
 			return err
 		}
-		if (!manager && n.AssigneeID != op.ID) || n.Original.ID != optionID {
+		if !manager && n.AssigneeID != op.ID {
+			allowed, err := s.canDelegateNegotiation(ctx, op)
+			if err != nil {
+				return err
+			}
+			if !allowed {
+				return apierr.Permission("SHIPPING_NEGOTIATION_DENIED", "无权使用该议价结果")
+			}
+		}
+		if n.Original.ID != optionID {
 			return apierr.Permission("SHIPPING_NEGOTIATION_DENIED", "无权使用该议价结果")
 		}
 		if n.Status == "GENERATED" && n.DraftID > 0 {
@@ -329,8 +342,29 @@ func (s *Service) SelectFinalRequoteDraft(ctx context.Context, tenantID, id, opt
 		if n.Status == "GENERATED" && status == "DRAFT" && selected == optionID {
 			return nil
 		}
-		if n.Status != "COMPLETED" || (status != "WAITING_REQUOTE" && status != "RETURNED") {
+		pendingConfirmation := details != nil && n.Status == "ASSIGNED"
+		if (!pendingConfirmation && n.Status != "COMPLETED") || (status != "WAITING_REQUOTE" && status != "RETURNED") {
 			return negotiationUnavailable()
+		}
+		if details != nil {
+			amount, err := validateFinalRequote(FinalRequoteInput{FinalForwarderID: n.Original.ForwarderID, FinalForwarderName: n.Original.ForwarderName, FinalCurrency: n.Original.Currency, FinalFreightAmount: details.Amount})
+			if err != nil || !amount.Equal(amount.Round(2)) {
+				return apierr.Invalid("SHIPPING_FINAL_AMOUNT", "议定运费须大于零且最多两位小数")
+			}
+			previous, err := decimal.NewFromString(n.Amount)
+			if err != nil {
+				return err
+			}
+			if n.AssigneeID != op.ID && (pendingConfirmation || !amount.Equal(previous)) {
+				allowed, err := s.canDelegateNegotiation(ctx, op)
+				if err != nil {
+					return err
+				}
+				if !allowed {
+					return apierr.Permission("SHIPPING_NEGOTIATION_OWNER", "无权代办该规格议价")
+				}
+			}
+			n.Amount, n.Remark = amount.StringFixed(2), strings.TrimSpace(details.Remark)
 		}
 		option := n.Original
 		if option.ContractItemID != 0 {
@@ -355,7 +389,7 @@ func (s *Service) SelectFinalRequoteDraft(ctx context.Context, tenantID, id, opt
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `UPDATE shipping_negotiations SET status='GENERATED',draft_handoff_id=$2,updated_at=now() WHERE id=$1`, taskID, draftID)
+		_, err = tx.Exec(ctx, `UPDATE shipping_negotiations SET status='GENERATED',draft_handoff_id=$2,amount=$3::numeric,remark=$4,updated_at=now() WHERE id=$1`, taskID, draftID, n.Amount, n.Remark)
 		return err
 	})
 	if err != nil {

@@ -1,3 +1,9 @@
+export interface ShippingNegotiation {
+  draftHandoffId:string; id:string; status:string; assigneeId:string; assigneeName:string; instruction:string
+  amount:string; laycanStart:string; laycanEnd:string; carrierId:string; carrierName:string; remark:string
+  original:{contractItemId:string; id:string; forwarderName:string; currency:string; freightAmount:string; laycanStart:string; laycanEnd:string; actualCarrierName:string; serviceOption:string; remark:string}
+}
+
 export function inquiryStatusKey(status: string) {
   if (status === 'WAITING_REQUOTE') return 'shipping.inquiryAwaiting'
   if (status === 'RETURNED') return 'shipping.inquiryReturned'
@@ -62,4 +68,22 @@ export function quoteProgressKey(open: boolean, compare: boolean, count: number)
 
 export function isActiveNegotiation(status?: string) {
   return status === 'ASSIGNED' || status === 'COMPLETED'
+}
+
+type DraftNegotiation = { id: string; original: { id: string } }
+
+// Each draft request must carry the quote selected for that particular task.
+export async function generateNegotiationDrafts(
+  tasks: readonly DraftNegotiation[],
+  generate: (params: { task_id: string; option_id: string }) => Promise<unknown>,
+) {
+  const failures: string[] = []
+  for (const task of tasks) {
+    try {
+      await generate({ task_id: task.id, option_id: task.original.id })
+    } catch {
+      failures.push(task.id)
+    }
+  }
+  return failures
 }
