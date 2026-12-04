@@ -403,7 +403,7 @@ const props = defineProps<{
    * 正在被拖的那几封分别属于哪些信箱。空数组 = 现在没在拖。
    *
    * 只有**同一个箱**的文件夹接得住：一封 A 箱的信挪不进 B 箱的文件夹，
-   * 服务端会拒（folders.go 里那条 target.accountID != it.accountID）。
+   * 服务端会拒（mailmove.go 里那条 target.accountID != it.accountID）。
    * 与其让人拖过去再看到一条失败提示，不如那一格干脆不亮。
    */
   dragAccounts?: number[]

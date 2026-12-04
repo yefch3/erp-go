@@ -777,10 +777,11 @@ func TestMoveInboundBatchMovesWholeThreadsInOneHostCall(t *testing.T) {
 
 	// 勾了会话A 的最新一封和单独一封，外加一封已发送、一个不存在的 id。
 	f.host.calls = 0
-	moved, failed, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{a2, b, sent, 424242}, fd.ID, true)
+	out, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{a2, b, sent, 424242}, fd.ID, true)
 	if err != nil {
 		t.Fatal(err)
 	}
+	moved, failed := out.Moved, out.Failed
 	if moved != 3 {
 		t.Errorf("应该挪 3 封（会话A 两封 + 单独一封），实际 %d", moved)
 	}
@@ -810,7 +811,8 @@ func TestMoveInboundBatchMovesWholeThreadsInOneHostCall(t *testing.T) {
 
 	// 挪回收件箱：勾会话A 的第一封和单独一封，整条会话跟着回来，仍然一次 MOVE。
 	f.host.calls = 0
-	moved, failed, err = f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{a1, b}, 0, true)
+	out, err = f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{a1, b}, 0, true)
+	moved, failed = out.Moved, out.Failed
 	if err != nil || moved != 3 || len(failed) != 0 || f.host.calls != 1 {
 		t.Errorf("挪回收件箱：moved=%d failed=%v calls=%d err=%v", moved, failed, f.host.calls, err)
 	}
@@ -819,10 +821,10 @@ func TestMoveInboundBatchMovesWholeThreadsInOneHostCall(t *testing.T) {
 	}
 
 	// 别人的信挪不了；空清单直接拒绝。
-	if _, failed, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me+1, []int64{a1}, fd.ID, true); err != nil || len(failed) != 1 {
-		t.Errorf("别人的信应该算失败：failed=%v err=%v", failed, err)
+	if out, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me+1, []int64{a1}, fd.ID, true); err != nil || len(out.Failed) != 1 {
+		t.Errorf("别人的信应该算失败：failed=%v err=%v", out.Failed, err)
 	}
-	if _, _, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, nil, fd.ID, true); err == nil {
+	if _, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, nil, fd.ID, true); err == nil {
 		t.Error("空清单应该拒绝")
 	}
 }
@@ -844,7 +846,7 @@ func TestMoveInboundBatchCapsTheExpandedCountBeforeTouchingTheHost(t *testing.T)
 	t.Cleanup(func() { maxBatchMove = was })
 
 	f.host.calls = 0
-	_, _, err = f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{newest}, fd.ID, true)
+	_, err = f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{newest}, fd.ID, true)
 	if err == nil || !strings.Contains(err.Error(), "MAIL_MOVE_TOO_MANY") {
 		t.Fatalf("勾 1 行、展开 4 封、上限 3：应该拒绝，实际 %v", err)
 	}
@@ -856,8 +858,8 @@ func TestMoveInboundBatchCapsTheExpandedCountBeforeTouchingTheHost(t *testing.T)
 		t.Errorf("拒绝了就一封都不该动，实际在 %s（err=%v）", folder, err)
 	}
 	// 不展开会话时只有 1 封，放行。
-	if moved, failed, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{newest}, fd.ID, false); err != nil || moved != 1 || len(failed) != 0 {
-		t.Errorf("不展开时 1 封应该放行：moved=%d failed=%v err=%v", moved, failed, err)
+	if out, err := f.svc.MoveInboundBatch(ctx, f.tenantID, f.me, []int64{newest}, fd.ID, false); err != nil || out.Moved != 1 || len(out.Failed) != 0 {
+		t.Errorf("不展开时 1 封应该放行：moved=%d failed=%v err=%v", out.Moved, out.Failed, err)
 	}
 }
 

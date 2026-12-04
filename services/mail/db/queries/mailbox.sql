@@ -1439,18 +1439,29 @@ WHERE tenant_id = sqlc.arg(tenant_id)::bigint
 ORDER BY id
 LIMIT sqlc.arg(row_limit)::int;
 
--- name: RepointInbound :exec
+-- name: RepointInbound :execrows
 -- Follows a message the ERP itself moved on the host: same mail, new folder,
 -- new UID. Without this the row would still name a UID that belongs to
 -- nothing, and the next sync would fetch the message again as though it were
 -- newly arrived — one mail, two rows.
+--
+-- 回改到了几行。0 行不是成功：老位置上已经没有这一行了（别的请求、对账抢先
+-- 把它改走了），调用方得知道自己什么都没改，见 mergeRepoint。
+--
+-- revive 只有一个调用方会置 TRUE：对账发现一封「不在收件箱了」的信其实躺在
+-- 某个文件夹里，跟过去。那一行可能早先被当成「不见了」放进了回收站，而它现在
+-- 代表的是文件夹里那封活着的信——标记留着的话，这封信在系统里只有回收站看得
+-- 到，三十天后被清掉（issue #694，生产上 15 封）。和改位置写在同一条语句里：
+-- 分两条的话，第二条失败就正好停在那个错的状态上，而自建文件夹不参加对账，
+-- 没有下一次机会。
 UPDATE email_inbound
 SET folder = sqlc.arg(new_folder)::text,
     imap_uid = sqlc.arg(new_uid)::bigint,
     -- 回到了正位，「挪去了哪里」这条记录作废。
     host_folder = '',
     host_uid = 0,
-    not_junk = FALSE
+    not_junk = FALSE,
+    deleted_at = CASE WHEN sqlc.arg(revive)::boolean THEN NULL ELSE deleted_at END
 WHERE tenant_id = sqlc.arg(tenant_id)::bigint
   AND account_id = sqlc.arg(account_id)::bigint
   AND folder = sqlc.arg(old_folder)::text
@@ -1497,6 +1508,19 @@ WHERE tenant_id = sqlc.arg(tenant_id)::bigint
   AND folder = sqlc.arg(folder)::text
   AND NOT not_junk
   AND is_starred <> (imap_uid = ANY(sqlc.arg(starred_uids)::bigint[]));
+
+-- name: BinInboundByID :exec
+-- 把**这一行**软删进回收站，按 id。
+--
+-- 只给 mergeRepoint 清「同步抢先收进来的年轻副本」用：purgeOne 只肯销毁回收站
+-- 里的行，所以要先软删。从前这一步借的是 MirrorHostDelete，按（文件夹, UID）
+-- 找行——可两次读之间那个位置上坐的行可能已经换了人（另一路同时在给同一封
+-- 信收尾，刚把带着历史的那一行改了过来），按位置软删就删到了不该删的那一行。
+-- 认 id，不认位置。
+UPDATE email_inbound
+SET deleted_at = coalesce(deleted_at, now())
+WHERE tenant_id = sqlc.arg(tenant_id)::bigint
+  AND id = sqlc.arg(id)::bigint;
 
 -- name: MirrorHostDelete :exec
 -- Somebody deleted this mail elsewhere. Mirrored as a soft delete, never a
@@ -1995,6 +2019,14 @@ WHERE tenant_id = sqlc.arg(tenant_id)::bigint
   AND folder = sqlc.arg(folder)::text
   AND imap_uid = sqlc.arg(imap_uid)::bigint;
 
+-- name: GetInboundPlace :one
+-- 这封信此刻在库里记在哪个文件夹的哪个号上。只要这两样，不取正文——挪信
+-- 收尾时用来问「它是不是已经被记到目的地了」。
+SELECT folder, imap_uid
+FROM email_inbound
+WHERE tenant_id = sqlc.arg(tenant_id)::bigint
+  AND id = sqlc.arg(id)::bigint;
+
 -- name: SetInboundHostLocation :exec
 -- 信在服务器上被挪去了哪里（从 MOVE/COPY 的 COPYUID 里接到的）。
 UPDATE email_inbound
@@ -2254,6 +2286,27 @@ WHERE f.tenant_id = sqlc.arg(tenant_id)::bigint
   AND f.role = ANY(sqlc.arg(roles)::text[])
 ORDER BY s.last_synced_at ASC NULLS FIRST, f.host_name
 LIMIT sqlc.arg(row_limit)::int;
+
+-- name: FolderSyncCoverage :one
+-- 这个信箱里同步会去看的那些文件夹（ListFoldersToSync 挑的同一批角色），
+-- 一共几个、几个从没同步过、最久没同步的那个是什么时候同步的。
+--
+-- 对账拿它回答一个问题：「发现这封信不在收件箱之后，是不是每个文件夹都已经
+-- 看过一遍了」。没看全之前，信可能就在还没轮到的那个文件夹里（一轮只同步
+-- maxFoldersPerPass 个），这时把它当成「不见了」放进回收站就是放错了。
+--
+-- asked_at 是数据库此刻的钟。「第一次发现」的时刻记的就是它，之后拿来和
+-- last_synced_at 比——两边都是数据库的钟，不拿应用那台机器的钟去比。
+SELECT count(*)::bigint AS folders,
+       (count(*) FILTER (WHERE s.last_synced_at IS NULL))::bigint AS never_synced,
+       min(s.last_synced_at)::timestamptz AS oldest_sync,
+       now()::timestamptz AS asked_at
+FROM mail_folders f
+LEFT JOIN mail_sync_state s
+       ON s.tenant_id = f.tenant_id AND s.account_id = f.account_id AND s.folder = f.host_name
+WHERE f.tenant_id = sqlc.arg(tenant_id)::bigint
+  AND f.account_id = sqlc.arg(account_id)::bigint
+  AND f.role = ANY(sqlc.arg(roles)::text[]);
 
 -- name: FindInboundMovedElsewhere :many
 -- 这些信现在是不是躺在**别的**文件夹里。

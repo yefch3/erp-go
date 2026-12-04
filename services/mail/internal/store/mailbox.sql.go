@@ -11,6 +11,30 @@ import (
 	"github.com/jackc/pgx/v5/pgtype"
 )
 
+const binInboundByID = `-- name: BinInboundByID :exec
+UPDATE email_inbound
+SET deleted_at = coalesce(deleted_at, now())
+WHERE tenant_id = $1::bigint
+  AND id = $2::bigint
+`
+
+type BinInboundByIDParams struct {
+	TenantID int64
+	ID       int64
+}
+
+// 把**这一行**软删进回收站，按 id。
+//
+// 只给 mergeRepoint 清「同步抢先收进来的年轻副本」用：purgeOne 只肯销毁回收站
+// 里的行，所以要先软删。从前这一步借的是 MirrorHostDelete，按（文件夹, UID）
+// 找行——可两次读之间那个位置上坐的行可能已经换了人（另一路同时在给同一封
+// 信收尾，刚把带着历史的那一行改了过来），按位置软删就删到了不该删的那一行。
+// 认 id，不认位置。
+func (q *Queries) BinInboundByID(ctx context.Context, arg BinInboundByIDParams) error {
+	_, err := q.db.Exec(ctx, binInboundByID, arg.TenantID, arg.ID)
+	return err
+}
+
 const bumpSendCounter = `-- name: BumpSendCounter :one
 INSERT INTO mail_send_counters (tenant_id, account_id, window_at, sent_count)
 VALUES ($1::bigint, $2::bigint,
@@ -1011,6 +1035,53 @@ func (q *Queries) FindMessageByKeyAnyTenant(ctx context.Context, messageKey stri
 	return i, err
 }
 
+const folderSyncCoverage = `-- name: FolderSyncCoverage :one
+SELECT count(*)::bigint AS folders,
+       (count(*) FILTER (WHERE s.last_synced_at IS NULL))::bigint AS never_synced,
+       min(s.last_synced_at)::timestamptz AS oldest_sync,
+       now()::timestamptz AS asked_at
+FROM mail_folders f
+LEFT JOIN mail_sync_state s
+       ON s.tenant_id = f.tenant_id AND s.account_id = f.account_id AND s.folder = f.host_name
+WHERE f.tenant_id = $1::bigint
+  AND f.account_id = $2::bigint
+  AND f.role = ANY($3::text[])
+`
+
+type FolderSyncCoverageParams struct {
+	TenantID  int64
+	AccountID int64
+	Roles     []string
+}
+
+type FolderSyncCoverageRow struct {
+	Folders     int64
+	NeverSynced int64
+	OldestSync  pgtype.Timestamptz
+	AskedAt     pgtype.Timestamptz
+}
+
+// 这个信箱里同步会去看的那些文件夹（ListFoldersToSync 挑的同一批角色），
+// 一共几个、几个从没同步过、最久没同步的那个是什么时候同步的。
+//
+// 对账拿它回答一个问题：「发现这封信不在收件箱之后，是不是每个文件夹都已经
+// 看过一遍了」。没看全之前，信可能就在还没轮到的那个文件夹里（一轮只同步
+// maxFoldersPerPass 个），这时把它当成「不见了」放进回收站就是放错了。
+//
+// asked_at 是数据库此刻的钟。「第一次发现」的时刻记的就是它，之后拿来和
+// last_synced_at 比——两边都是数据库的钟，不拿应用那台机器的钟去比。
+func (q *Queries) FolderSyncCoverage(ctx context.Context, arg FolderSyncCoverageParams) (FolderSyncCoverageRow, error) {
+	row := q.db.QueryRow(ctx, folderSyncCoverage, arg.TenantID, arg.AccountID, arg.Roles)
+	var i FolderSyncCoverageRow
+	err := row.Scan(
+		&i.Folders,
+		&i.NeverSynced,
+		&i.OldestSync,
+		&i.AskedAt,
+	)
+	return i, err
+}
+
 const getCompanyMailboxForEmployee = `-- name: GetCompanyMailboxForEmployee :one
 SELECT id, email, username, auth_kind, verified_at, last_error, auth_failed, is_active, created_at
 FROM mail_accounts
@@ -1289,6 +1360,32 @@ func (q *Queries) GetInboundForPurge(ctx context.Context, arg GetInboundForPurge
 		&i.ImapUid,
 		&i.MessageID,
 	)
+	return i, err
+}
+
+const getInboundPlace = `-- name: GetInboundPlace :one
+SELECT folder, imap_uid
+FROM email_inbound
+WHERE tenant_id = $1::bigint
+  AND id = $2::bigint
+`
+
+type GetInboundPlaceParams struct {
+	TenantID int64
+	ID       int64
+}
+
+type GetInboundPlaceRow struct {
+	Folder  string
+	ImapUid int64
+}
+
+// 这封信此刻在库里记在哪个文件夹的哪个号上。只要这两样，不取正文——挪信
+// 收尾时用来问「它是不是已经被记到目的地了」。
+func (q *Queries) GetInboundPlace(ctx context.Context, arg GetInboundPlaceParams) (GetInboundPlaceRow, error) {
+	row := q.db.QueryRow(ctx, getInboundPlace, arg.TenantID, arg.ID)
+	var i GetInboundPlaceRow
+	err := row.Scan(&i.Folder, &i.ImapUid)
 	return i, err
 }
 
@@ -4970,23 +5067,25 @@ func (q *Queries) RenameMailFolderSubtree(ctx context.Context, arg RenameMailFol
 	return err
 }
 
-const repointInbound = `-- name: RepointInbound :exec
+const repointInbound = `-- name: RepointInbound :execrows
 UPDATE email_inbound
 SET folder = $1::text,
     imap_uid = $2::bigint,
     -- 回到了正位，「挪去了哪里」这条记录作废。
     host_folder = '',
     host_uid = 0,
-    not_junk = FALSE
-WHERE tenant_id = $3::bigint
-  AND account_id = $4::bigint
-  AND folder = $5::text
-  AND imap_uid = $6::bigint
+    not_junk = FALSE,
+    deleted_at = CASE WHEN $3::boolean THEN NULL ELSE deleted_at END
+WHERE tenant_id = $4::bigint
+  AND account_id = $5::bigint
+  AND folder = $6::text
+  AND imap_uid = $7::bigint
 `
 
 type RepointInboundParams struct {
 	NewFolder string
 	NewUid    int64
+	Revive    bool
 	TenantID  int64
 	AccountID int64
 	OldFolder string
@@ -4997,16 +5096,30 @@ type RepointInboundParams struct {
 // new UID. Without this the row would still name a UID that belongs to
 // nothing, and the next sync would fetch the message again as though it were
 // newly arrived — one mail, two rows.
-func (q *Queries) RepointInbound(ctx context.Context, arg RepointInboundParams) error {
-	_, err := q.db.Exec(ctx, repointInbound,
+//
+// 回改到了几行。0 行不是成功：老位置上已经没有这一行了（别的请求、对账抢先
+// 把它改走了），调用方得知道自己什么都没改，见 mergeRepoint。
+//
+// revive 只有一个调用方会置 TRUE：对账发现一封「不在收件箱了」的信其实躺在
+// 某个文件夹里，跟过去。那一行可能早先被当成「不见了」放进了回收站，而它现在
+// 代表的是文件夹里那封活着的信——标记留着的话，这封信在系统里只有回收站看得
+// 到，三十天后被清掉（issue #694，生产上 15 封）。和改位置写在同一条语句里：
+// 分两条的话，第二条失败就正好停在那个错的状态上，而自建文件夹不参加对账，
+// 没有下一次机会。
+func (q *Queries) RepointInbound(ctx context.Context, arg RepointInboundParams) (int64, error) {
+	result, err := q.db.Exec(ctx, repointInbound,
 		arg.NewFolder,
 		arg.NewUid,
+		arg.Revive,
 		arg.TenantID,
 		arg.AccountID,
 		arg.OldFolder,
 		arg.OldUid,
 	)
-	return err
+	if err != nil {
+		return 0, err
+	}
+	return result.RowsAffected(), nil
 }
 
 const resolveAttachmentToken = `-- name: ResolveAttachmentToken :one

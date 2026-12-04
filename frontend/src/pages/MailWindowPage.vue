@@ -236,7 +236,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { Delete, MoreFilled, WarningFilled } from '@element-plus/icons-vue'
-import { del, download, get, post, quietErrors, saveBlob } from '../api'
+import { del, download, get, mailHostActionRequest, post, quietErrors, saveBlob } from '../api'
+import { readHostActionError } from '../lib/mailHostAction'
 import { printDocument } from '../lib/printDocument'
 import { useAuthStore } from '../stores/auth'
 import { replyAllRecipients } from '../lib/replyAll'
@@ -487,12 +488,25 @@ async function moveTo(folderId: number) {
   if (!mail.value || busy.value) return
   busy.value = true
   try {
-    await post(`/inbound-mails/${mail.value.id}/move`, { folderId: String(folderId) })
+    // 要等邮箱服务器，给够耐心；没成的三种各说各的，不让拦截器弹一句英文的
+    // 超时（见 lib/mailHostAction）。
+    await post(
+      `/inbound-mails/${mail.value.id}/move`,
+      { folderId: String(folderId) },
+      { ...mailHostActionRequest, ...quietErrors },
+    )
     ElMessage.success(t('emails.moved'))
     notify(true)
     leave()
-  } catch {
-    // 同上
+  } catch (err) {
+    const f = readHostActionError(err)
+    if (f.kind === 'refused') ElMessage.error(f.message)
+    else if (f.kind === 'pending') {
+      // 不是失败：后台收下了就会做完。让主窗口重拉一遍，这扇窗留着——信这会儿
+      // 还在原处，关掉它人就不知道刚才点的是哪一封了。
+      ElMessage({ type: 'warning', message: t('emails.moveStillRunning'), duration: 8000 })
+      notify(false)
+    } else ElMessage.error(t('emails.moveNoAnswer'))
   } finally {
     busy.value = false
   }

@@ -21,7 +21,9 @@
         picked: isPicked(m),
         current: m.id === current,
         dragging: isDragging(m),
+        moving: isMoving(m),
       }"
+      :aria-busy="isMoving(m) || undefined"
       :draggable="canDrag"
       @dragstart="onDragStart(m, $event)"
       @dragend="onDragEnd"
@@ -47,6 +49,7 @@
             v-if="!isRecordOnly(m)"
             class="pick"
             :model-value="isPicked(m)"
+            :disabled="isMoving(m)"
             :aria-label="t('emails.selectOne')"
             @click.stop
             @change="togglePick(m)"
@@ -124,7 +127,10 @@
           </span>
           <!-- 按大小排的时候把大小摆出来——否则排了也看不出排了什么。 -->
           <span v-if="showSize" class="size">{{ humanSize(m.rawSize) }}</span>
-          <time class="when" :datetime="m.receivedAt" :title="zonedStamp(m.receivedAt)">{{ listTime(m.receivedAt) }}</time>
+          <!-- 正在挪：占日期那一格。这一行此刻最要紧的一件事是「它正在走」，
+               而日期等它挪完、列表重拉之后就不在这儿了。 -->
+          <span v-if="isMoving(m)" class="moving-tag">{{ t('emails.movingNow') }}</span>
+          <time v-else class="when" :datetime="m.receivedAt" :title="zonedStamp(m.receivedAt)">{{ listTime(m.receivedAt) }}</time>
         </span>
 
         <!-- 第二行：主题，以及它属于哪儿。标签跟着主题走而不是跟着发件人，
@@ -252,6 +258,12 @@ const props = defineProps<{
   // ——读完一封抬头回来，不知道刚才读的是哪一行，也就不知道该接着读下一行的
   // 哪一封。每个邮件客户端都标这一行，Foxmail 标成蓝的。
   current?: string
+  // 正在往别的文件夹挪的那几封（请求发出去了，还没回来）。
+  //
+  // 挪信要等邮箱服务器，有时要等几十秒。这段时间行还在原地——不标出来，人
+  // 看到的是「拖了，什么都没发生」，于是再拖一次（issue #694）。画淡、标上
+  // 「移动中」，并且不让再拖。
+  moving?: string[]
 }>()
 
 // mark / purge 两个事件随行内按钮一起去掉了：现在列表上没有任何单封操作，
@@ -389,9 +401,12 @@ const isDragging = (m: MailRow) => dragged.value.includes(m.id)
 // 只要有一封能拖就开着 draggable，具体那一行能不能拖在 dragstart 里挡。
 const canDrag = computed(() => props.folder !== 'scheduled' && props.folder !== 'drafts')
 
+const isMoving = (m: MailRow) => (props.moving ?? []).includes(m.id)
+
 function onDragStart(m: MailRow, ev: DragEvent) {
   // 拖整批还是拖一行，规则和它为什么是这样见 lib/dragMails。
-  const rows = draggedRows(m, props.mails, props.selected ?? [], (r) => !isRecordOnly(r))
+  // 正在挪的那几封和投递记录一样拖不动：它们已经在路上了。
+  const rows = draggedRows(m, props.mails, props.selected ?? [], (r) => !isRecordOnly(r) && !isMoving(r))
   if (!rows.length) {
     ev.preventDefault()
     return
@@ -429,7 +444,8 @@ function onDragEnd() {
 // Screen readers get the sentence the row is: who, about what, and whether it
 // still wants attention. Without it the row announces as an unlabelled button.
 function ariaFor(m: MailRow) {
-  const state = m.isRead ? '' : t('emails.unreadOne') + ', '
+  // 「移动中」排在最前：对读屏的人来说，这一行此刻最要紧的也是这一件事。
+  const state = (isMoving(m) ? t('emails.movingNow') + ', ' : '') + (m.isRead ? '' : t('emails.unreadOne') + ', ')
   const who = aboutRecipient.value ? sentWho(m) : m.fromName || m.fromEmail
   return `${state}${who}: ${m.subject || t('emails.noSubject')}`
 }
@@ -499,6 +515,24 @@ function ariaFor(m: MailRow) {
    否则拖多封时看不出到底拿起了哪几封。 */
 .row.dragging {
   opacity: 0.45;
+}
+
+/* 正在往别的文件夹挪。和拖拽中同一种淡法——它们是同一件事的前后两段：先是
+   手上拿着，然后是在路上。
+
+   淡的是这一行里除「移动中…」之外的东西，不是整行：opacity 会传给子元素，
+   整行一淡，那几个字也只剩四成半——而它正是这一行此刻唯一要让人看清的。 */
+.row.moving .marks,
+.row.moving .l2,
+.row.moving .l1 > :not(.moving-tag) {
+  opacity: 0.45;
+}
+.moving-tag {
+  flex: none;
+  font-size: var(--mail-meta);
+  font-weight: 500;
+  white-space: nowrap;
+  color: var(--el-color-primary);
 }
 
 /* 勾选框和星标那一纵。**空着也要占位**：投递记录那几行两样都没有，宽度
