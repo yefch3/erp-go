@@ -95,7 +95,7 @@ func (s *Service) HandoffsFromContract(ctx context.Context, tenantID int64, even
 				return err
 			}
 			var handoffID int64
-			if err := tx.QueryRow(ctx, `SELECT id FROM contract_shipping_handoffs WHERE tenant_id=$1 AND contract_version_id=$2 AND batch_no=$3`, tenantID, event.VersionID, shipment.BatchNo).Scan(&handoffID); err != nil {
+			if err := tx.QueryRow(ctx, `SELECT id FROM contract_shipping_handoffs WHERE tenant_id=$1 AND contract_version_id=$2 AND batch_no=$3 AND inquiry_parent_id IS NULL`, tenantID, event.VersionID, shipment.BatchNo).Scan(&handoffID); err != nil {
 				return err
 			}
 			if _, err := tx.Exec(ctx, `DELETE FROM contract_shipping_handoff_cargo WHERE tenant_id=$1 AND handoff_id=$2`, tenantID, handoffID); err != nil {

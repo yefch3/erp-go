@@ -1,0 +1,99 @@
+package app
+
+import "testing"
+
+func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
+	ctx, pool, tenant := deliveryTestDB(t)
+	svc := New(pool, nil)
+	svc.UseAccessControl(shippingQuoteTestScopes{manager: 3}, nil)
+	a, b, m := Operator{ID: 1}, Operator{ID: 2}, Operator{ID: 3}
+	var batch int64
+	err := pool.QueryRow(ctx, `INSERT INTO contract_shipping_handoffs(tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,currency,status) VALUES($1,1,'QA',1,1,7,'USD','WAITING_REQUOTE') RETURNING id`, tenant).Scan(&batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = pool.Exec(ctx, `INSERT INTO contract_shipping_handoff_cargo(tenant_id,handoff_id,contract_item_id,line_no,product_name,specification,quantity,uom_code) VALUES($1,$2,11,1,'Steel','3 mm',60,'MT'),($1,$2,12,2,'Steel','4 mm',40,'MT')`, tenant, batch)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := func(item int64, amount string) FreightLine {
+		return FreightLine{ContractItemID: item, Amount: amount, LaycanStart: "2026-12-04", LaycanEnd: "2026-12-05"}
+	}
+	in := FinalRequoteInput{FinalForwarderID: 10, FinalForwarderName: "QA A", FinalCurrency: "USD", Lines: []FreightLine{line(11, "1200"), line(999, "1500")}}
+	if _, e := svc.SaveFinalRequoteDraft(ctx, tenant, batch, in, a); e == nil {
+		t.Fatal("foreign cargo accepted")
+	}
+	if r, e := svc.ListShippingRequoteOptions(ctx, tenant, batch, a); e != nil || len(r) != 0 {
+		t.Fatal("partial quote save", r, e)
+	}
+	in.Lines[1] = line(12, "1500")
+	if _, err = svc.SaveFinalRequoteDraft(ctx, tenant, batch, in, a); err != nil {
+		t.Fatal(err)
+	}
+	in.FinalForwarderID = 20
+	in.FinalForwarderName = "QA B"
+	in.FinalCurrency = "CNY"
+	in.Lines = []FreightLine{line(12, "7000")}
+	if _, err = svc.SaveFinalRequoteDraft(ctx, tenant, batch, in, b); err != nil {
+		t.Fatal(err)
+	}
+	offersA, err := svc.ListShippingRequoteOptions(ctx, tenant, batch, a)
+	if err != nil || len(offersA) != 2 {
+		t.Fatal(offersA, err)
+	}
+	offersB, err := svc.ListShippingRequoteOptions(ctx, tenant, batch, b)
+	if err != nil || len(offersB) != 1 {
+		t.Fatal(offersB, err)
+	}
+	var offerA ShippingRequoteOption
+	for _, o := range offersA {
+		if o.ContractItemID == 11 {
+			offerA = o
+		}
+	}
+	for _, o := range []ShippingRequoteOption{offerA, offersB[0]} {
+		change := NegotiationChange{Action: "assign", OptionID: o.ID, AssigneeID: m.ID, Instruction: o.ForwarderName}
+		if err = svc.UpdateNegotiation(ctx, tenant, batch, change, m); err != nil {
+			t.Fatal(err)
+		}
+		if err = svc.UpdateNegotiation(ctx, tenant, batch, change, m); err == nil {
+			t.Fatal("double assignment for same specification")
+		}
+	}
+	ids := map[int64]bool{}
+	for _, owner := range []Operator{a, b} {
+		tasks, e := svc.ListNegotiations(ctx, tenant, batch, owner)
+		if e != nil || len(tasks) != 1 {
+			t.Fatal(tasks, e)
+		}
+		n := tasks[0]
+		if n.AssigneeID != n.Original.CreatedBy || n.Instruction != n.Original.ForwarderName {
+			t.Fatal("assignment lost original quote owner or instruction", n)
+		}
+		if _, e = svc.SelectFinalRequoteDraft(ctx, tenant, batch, n.Original.ID, n.ID, m); e == nil {
+			t.Fatal("draft before agreement")
+		}
+		change := NegotiationChange{Action: "complete", TaskID: n.ID, NegotiationTerms: NegotiationTerms{Amount: "900", LaycanStart: n.LaycanStart, LaycanEnd: n.LaycanEnd, Remark: "Agreed"}}
+		if e = svc.UpdateNegotiation(ctx, tenant, batch, change, owner); e != nil {
+			t.Fatal(e)
+		}
+		draft, e := svc.SelectFinalRequoteDraft(ctx, tenant, batch, n.Original.ID, n.ID, owner)
+		if e != nil || draft.ID == batch || ids[draft.ID] || draft.InquiryParentID != batch || draft.BatchNo != 7 || len(draft.CargoItems) != 1 || draft.CargoItems[0].ContractItemID != n.Original.ContractItemID || draft.FinalCurrency != n.Original.Currency || draft.FinalForwarderID != n.Original.ForwarderID || draft.FinalFreightAmount != "900.00" {
+			t.Fatal("incorrect split", draft, e)
+		}
+		ids[draft.ID] = true
+		retry, e := svc.SelectFinalRequoteDraft(ctx, tenant, batch, n.Original.ID, n.ID, owner)
+		if e != nil || retry.ID != draft.ID {
+			t.Fatal("duplicate draft", retry, e)
+		}
+	}
+	parent, e := svc.ReadHandoff(ctx, tenant, batch, true, a)
+	if e != nil || len(parent.CargoItems) != 2 {
+		t.Fatal(parent, e)
+	}
+	for _, c := range parent.CargoItems {
+		if !c.QuoteClosed || (c.DraftHandoffID > 0) != (c.ContractItemID == 11) {
+			t.Fatal("wrong draft visibility", c)
+		}
+	}
+}

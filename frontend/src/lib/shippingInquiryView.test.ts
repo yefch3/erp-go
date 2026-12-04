@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText, quoteFieldErrors } from './shippingInquiryView'
+import { isActiveNegotiation, cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText, quoteFieldErrors, quoteProgressKey } from './shippingInquiryView'
 
 describe('shipping inquiry presentation', () => {
   it('distinguishes the first execution inquiry from returned work', () => {
@@ -52,4 +52,18 @@ describe('candidate quote fields', () => {
       expect(quoteFieldErrors({...complete,finalFreightAmount}).amount).toBeTruthy()
     }
   })
+})
+
+describe('execution quote progress', () => {
+  it('distinguishes personal progress, comparison and closed batches', () => {
+    expect(quoteProgressKey(true, false, 0)).toBe('shipping.waitingMyQuote')
+    expect(quoteProgressKey(true, false, 1)).toBe('shipping.alreadyQuoted')
+    expect(quoteProgressKey(true, true, 2)).toBe('shipping.quoteCountToSelect')
+    expect(quoteProgressKey(false, false, 1)).toBe('shipping.quoteClosed')
+  })
+})
+
+it('keeps a completed negotiation active until a draft is generated or the assignment is cancelled', () => {
+  expect(['ASSIGNED', 'COMPLETED', 'CANCELLED', 'GENERATED', undefined].map(isActiveNegotiation))
+    .toEqual([true, true, false, false, false])
 })

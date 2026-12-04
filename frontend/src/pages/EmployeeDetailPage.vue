@@ -527,7 +527,7 @@ function findingType(severity: string): 'success' | 'warning' | 'info' | 'error'
 }
 
 function scopeLabel(scope: string, module: string): string {
-  if (scope === 'SELF' && module === 'procurement_factory_quote') return t('roles.scopeFactoryQuoteSelf')
+  if (scope === 'SELF' && ['shipping_execution_quote', 'procurement_factory_quote'].includes(module)) return t('roles.scopeFactoryQuoteSelf')
   if (module === 'supplier_read') return t(scope === 'ALL' ? 'roles.scopeSupplierAll' : 'roles.scopeSupplierSelf')
   const labels: Record<string, string> = {
     SELF: t('roles.scopes.SELF'), DEPT: t('roles.scopes.DEPT'),
@@ -541,6 +541,7 @@ function scopeModuleLabel(module: string): string {
   const labels: Record<string, string> = {
     export: t('roles.scopeExport'), procurement_sourcing: t('roles.scopeSourcing'),
     procurement_order: t('roles.scopeOrder'), procurement_requirement: t('roles.scopeRequirement'),
+    shipping_execution_quote: t('roles.scopeShippingQuote'),
     procurement_factory_quote: t('roles.scopeFactoryQuote'),
     supplier_read: t('roles.scopeSupplier'),
     business_report: t('managerReport.title'),

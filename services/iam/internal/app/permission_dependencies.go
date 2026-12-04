@@ -83,6 +83,8 @@ var permissionDependencies = map[string][]string{
 	"shipping:document:view":       {"shipping:schedule:read"},
 	"shipping:progress:write":      {"shipping:schedule:read"},
 	"shipping:route:write":         {"shipping:schedule:read"},
+	"shipping:quote:select":        {"shipping:schedule:read", "shipping:schedule:write"},
+	"shipping:order:handle":        {"shipping:schedule:read"},
 	"shipping:schedule:write":      {"shipping:schedule:read"},
 	"shipping:sourcing:approve":    {"shipping:sourcing:read"},
 	"shipping:sourcing:write":      {"shipping:sourcing:read"},

@@ -29,7 +29,8 @@ var presetRoles = []presetRole{
 		"procurement:sourcing:price", "procurement:sourcing:approve", "procurement:execution-quote:select", "procurement:execution-rfq:delete", "procurement:order:write", "procurement:order:submit",
 		// 员工邮箱监管（迁移 00074）。给 BOSS，不给别人——读自己的邮件和读
 		// 别人的邮件是两件事。两条分开：看信箱，和看"谁看过谁的信箱"。
-		"mail:supervision:read", "mail:supervision:audit", reimbursementApprovalPermission}, Scopes: []presetScope{{"business_report", "ALL"}, {"procurement_sourcing", "ALL"}, {factoryQuoteScopeModule, "ALL"}, {"procurement_order", "ALL"}, {"procurement_requirement", "ALL"}, {"export", "ALL"}}},
+		"mail:supervision:read", "mail:supervision:audit", reimbursementApprovalPermission,
+		"shipping:schedule:read", "shipping:schedule:write", "shipping:quote:select", "shipping:order:handle"}, Scopes: []presetScope{{"business_report", "ALL"}, {"shipping_execution_quote", "ALL"}, {"procurement_sourcing", "ALL"}, {factoryQuoteScopeModule, "ALL"}, {"procurement_order", "ALL"}, {"procurement_requirement", "ALL"}, {"export", "ALL"}}},
 	{
 		Code: "SALES", Name: "销售专员",
 		Description: "维护本人客户询盘、客户报价和外销合同",
@@ -87,12 +88,12 @@ var presetRoles = []presetRole{
 		Code: "SHIPPING_MANAGER", Name: "船运经理",
 		Description: "管理售前船运询价、主责人员、统一方案与正式船期",
 		Permissions: []string{"report:business:read",
-			"shipping:sourcing:read", "shipping:sourcing:write", "shipping:sourcing:approve",
+			"shipping:sourcing:read", "shipping:sourcing:write", "shipping:sourcing:approve", "shipping:quote:select", "shipping:order:handle",
 			"approval:task:act",
 			"shipping:schedule:read", "shipping:schedule:write",
 			"masterdata:supplier:read", "masterdata:port:read", "product:product:read",
 		},
-		Scopes: []presetScope{{"business_report", "DEPT_AND_SUB"}, {"shipping", "ALL"}, {"procurement_sourcing", "ALL"}},
+		Scopes: []presetScope{{"business_report", "DEPT_AND_SUB"}, {"shipping", "ALL"}, {"shipping_execution_quote", "ALL"}, {"procurement_sourcing", "ALL"}},
 	},
 	{
 		Code: "FINANCE", Name: "财务",
@@ -106,7 +107,7 @@ var presetRoles = []presetRole{
 			"procurement:payment:read", "procurement:payment:write",
 			"procurement:recon:read", "procurement:recon:write",
 			"procurement:reimbursement:manage",
-			"shipping:document:download", "shipping:document:view", "shipping:schedule:read",
+			"shipping:document:download", "shipping:document:view", "shipping:schedule:read", "shipping:order:handle",
 		},
 		Scopes: []presetScope{
 			{"export", "ALL"}, {"mail", "SELF"},
@@ -127,7 +128,7 @@ var presetRoles = []presetRole{
 			"procurement:order:read",
 			"procurement:payment:read", "procurement:payment:write",
 			"procurement:recon:read", "procurement:recon:write", "procurement:reimbursement:manage",
-			"shipping:document:download", "shipping:document:view", "shipping:schedule:read",
+			"shipping:document:download", "shipping:document:view", "shipping:schedule:read", "shipping:order:handle",
 		},
 		Scopes: []presetScope{{"business_report", "DEPT_AND_SUB"}, {"export", "ALL"}, {"mail", "SELF"}, {"procurement_order", "ALL"}, {"procurement_requirement", "SELF"}, {"procurement_sourcing", "SELF"}, {"shipping", "ALL"}},
 	},

@@ -53,3 +53,13 @@ export function quoteFieldErrors(form: {
       !validDate(start) || !validDate(end) || end < start ? 'shipping.quoteLaycanRange' : '',
   }
 }
+
+export function quoteProgressKey(open: boolean, compare: boolean, count: number) {
+  if (!open) return 'shipping.quoteClosed'
+  if (compare) return 'shipping.quoteCountToSelect'
+  return count > 0 ? 'shipping.alreadyQuoted' : 'shipping.waitingMyQuote'
+}
+
+export function isActiveNegotiation(status?: string) {
+  return status === 'ASSIGNED' || status === 'COMPLETED'
+}

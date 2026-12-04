@@ -336,7 +336,7 @@ type employeeAccessDiagnostic struct {
 }
 
 var diagnosticScopeModules = []string{
-	"export", "procurement_requirement", "procurement_sourcing", "procurement_factory_quote",
+	"export", "procurement_requirement", "procurement_sourcing", "procurement_factory_quote", "shipping_execution_quote",
 	"procurement_order", "shipping", "quality", "mail", "business_report", "supplier_read",
 }
 
@@ -344,6 +344,7 @@ var diagnosticScopePermissionPrefixes = map[string][]string{
 	"export":                    {"export:", "sales:"},
 	"procurement_requirement":   {"procurement:requirement:"},
 	"procurement_sourcing":      {"procurement:sourcing:"},
+	"shipping_execution_quote":  {"shipping:schedule:"},
 	"procurement_factory_quote": {"procurement:sourcing:", "procurement:requirement:"},
 	"procurement_order":         {"procurement:order:"},
 	"shipping":                  {"shipping:"},
@@ -358,6 +359,7 @@ var diagnosticScopeNames = map[string]string{
 	"procurement_requirement":   "采购需求",
 	"procurement_sourcing":      "采购寻源",
 	"procurement_factory_quote": "工厂报价",
+	"shipping_execution_quote":  "物流实单报价",
 	"procurement_order":         "采购订单",
 	"shipping":                  "船期管理",
 	"quality":                   "质检任务",
