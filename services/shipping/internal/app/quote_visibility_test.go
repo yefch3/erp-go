@@ -15,10 +15,25 @@ func (shippingAdminTestDirectory) IsSuperAdmin(_ context.Context, id int64) (boo
 type shippingQuoteTestScopes struct{ manager int64 }
 
 func (s shippingQuoteTestScopes) VisibleEmployees(_ context.Context, id int64, module string) (Visibility, error) {
-	return Visibility{All: (module == "shipping" && id == s.manager) || (module == "shipping_execution_quote" && (id == s.manager || id == 90))}, nil
+	return Visibility{All: (module == "shipping" && id == s.manager) || (module == "shipping_execution_quote" && (id == s.manager || id == 90 || id == 92))}, nil
 }
 func (s shippingQuoteTestScopes) CheckPermission(_ context.Context, id int64, permission string) (bool, error) {
-	return (permission == "shipping:schedule:write" && (id == 1 || id == 2)) || id == s.manager || (id == 80 && permission == "shipping:order:handle"), nil
+	return (permission == "shipping:negotiation:delegate" && (id == 92 || id == 93)) || (permission == "shipping:schedule:write" && (id == 1 || id == 2)) || id == s.manager || (id == 80 && permission == "shipping:order:handle"), nil
+}
+
+func TestShippingNegotiationDelegateAuthorization(t *testing.T) {
+	svc := New(nil, nil)
+	svc.UseAccessControl(shippingQuoteTestScopes{manager: 3}, nil)
+	svc.UseDirectory(shippingAdminTestDirectory{})
+	for _, tc := range []struct {
+		id   int64
+		want bool
+	}{{91, true}, {92, true}, {90, false}, {93, false}, {1, false}} {
+		got, err := svc.canDelegateNegotiation(context.Background(), Operator{ID: tc.id})
+		if err != nil || got != tc.want {
+			t.Errorf("employee %d: got %v, err %v", tc.id, got, err)
+		}
+	}
 }
 
 func TestShippingQuoteVisibilityAndConcurrentSelection(t *testing.T) {
@@ -123,16 +138,27 @@ func TestShippingQuoteVisibilityAndConcurrentSelection(t *testing.T) {
 	if err = svc.UpdateNegotiation(ctx, tenant, id, complete, b); err == nil {
 		t.Fatal("foreign completion")
 	}
-	if err = svc.UpdateNegotiation(ctx, tenant, id, complete, a); err != nil {
-		t.Fatal(err)
+	for _, operator := range []Operator{{ID: 90}, {ID: 93}} {
+		if err = svc.UpdateNegotiation(ctx, tenant, id, complete, operator); err == nil {
+			t.Fatal("delegation requires scope and permission", operator.ID)
+		}
+	}
+	details := NegotiationChange{Action: "confirm_draft", TaskID: task.ID, OptionID: own[0].ID,
+		NegotiationTerms: NegotiationTerms{Amount: "89", Remark: "Draft note"}}
+	if err := svc.UpdateNegotiation(ctx, tenant, id, details, b); err == nil {
+		t.Fatal("foreign bidder confirmed a draft")
 	}
 	var group sync.WaitGroup
 	for i := 0; i < 2; i++ {
 		group.Add(1)
 		go func() {
 			defer group.Done()
+			if err := svc.UpdateNegotiation(ctx, tenant, id, details, Operator{ID: 92}); err != nil {
+				t.Error(err)
+				return
+			}
 			draft, e := svc.SelectFinalRequoteDraft(ctx, tenant, id, own[0].ID, task.ID, m)
-			if e != nil || draft.ID != id || draft.Status != "DRAFT" || draft.Remark != "admin edit" || draft.NegotiationRemark != "Agreed" || draft.FinalFreightAmount != "90.00" {
+			if e != nil || draft.ID != id || draft.Status != "DRAFT" || draft.Remark != "admin edit" || draft.NegotiationRemark != "Draft note" || draft.FinalFreightAmount != "89.00" || draft.LaycanStart != quote.LaycanStart || draft.LaycanEnd != quote.LaycanEnd {
 				t.Errorf("draft: %v %v", draft, e)
 			}
 		}()
