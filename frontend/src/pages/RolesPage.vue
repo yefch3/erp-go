@@ -119,7 +119,7 @@
                   :disabled="!canEditSelected"
                 >
                   <el-option
-                    v-for="k in (scopeModule.key === 'procurement_factory_quote' || scopeModule.key === 'supplier_read') ? OWNER_SCOPE_TYPES : SCOPE_TYPES"
+                    v-for="k in (scopeModule.key === 'shipping_execution_quote' || scopeModule.key === 'procurement_factory_quote' || scopeModule.key === 'supplier_read') ? OWNER_SCOPE_TYPES : SCOPE_TYPES"
                     :key="k"
                     :value="k"
                     :label="scopeOptionLabel(scopeModule.key, k)"
@@ -235,6 +235,7 @@ const DATA_SCOPE_MODULES = [
   { key: 'procurement_sourcing', label: 'roles.scopeSourcing' },
   { key: 'procurement_order', label: 'roles.scopeOrder' },
   { key: 'procurement_requirement', label: 'roles.scopeRequirement' },
+  { key: 'shipping_execution_quote', label: 'roles.scopeShippingQuote' },
   { key: 'procurement_factory_quote', label: 'roles.scopeFactoryQuote' },
   { key: 'supplier_read', label: 'roles.scopeSupplier' },
   { key: 'daily_base_price', label: 'roles.scopeDailyPrice' },
@@ -323,6 +324,7 @@ const scopePermissionPrefixes: Record<string, string[]> = {
     'procurement:invoice:', 'procurement:reimbursement:',
   ],
   procurement_requirement: ['procurement:requirement:'],
+  shipping_execution_quote: ['shipping:schedule:'],
   procurement_factory_quote: ['procurement:sourcing:', 'procurement:requirement:'],
   business_report: ['report:business:'],
   daily_base_price: ['procurement:daily-price:'],
@@ -402,7 +404,7 @@ function syncScopeValues(roleId: string) {
 }
 
 function scopeOptionLabel(module: string, scope: string): string {
-  if (module === 'procurement_factory_quote' && scope === 'SELF') return t('roles.scopeFactoryQuoteSelf')
+  if (['shipping_execution_quote', 'procurement_factory_quote'].includes(module) && scope === 'SELF') return t('roles.scopeFactoryQuoteSelf')
   if (module === 'supplier_read') return t(scope === 'SELF' ? 'roles.scopeSupplierSelf' : 'roles.scopeSupplierAll')
   return t(`roles.scopes.${scope}`)
 }

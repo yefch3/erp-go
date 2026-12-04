@@ -15,12 +15,18 @@ import (
 
 const BizTypeShippingRequote = "SHIPPING_REQUOTE"
 
+type FreightLine struct {
+	ContractItemID                 int64
+	Amount, LaycanStart, LaycanEnd string
+}
 type FinalRequoteInput struct {
+	Lines                                                                                                                                                       []FreightLine
 	OptionID, FinalForwarderID, ActualCarrierID                                                                                                                 int64
 	LaycanStart, LaycanEnd                                                                                                                                      string
 	FinalForwarderName, ActualCarrierName, FinalServiceOption, FinalCurrency, FinalFreightAmount, FinalETD, FinalETA, PaymentTerms, ForwarderContractNo, Remark string
 }
 type ShippingRequoteOption struct {
+	ContractItemID                                          int64
 	ID, HandoffID, ForwarderID, ActualCarrierID, CreatedBy  int64
 	ForwarderName, ActualCarrierName, ServiceOption         string
 	Currency, FreightAmount, ETD, ETA, PaymentTerms, Remark string
@@ -32,6 +38,13 @@ type ContractUpload struct {
 	Expires  int32
 }
 type ContractHandoff struct {
+	InquiryParentID                                                                                                                                                                                                                                                                                                             int64
+	NegotiationStatus                                                                                                                                                                                                                                                                                                           string
+	NegotiationRemark                                                                                                                                                                                                                                                                                                           string
+	SelectedQuoteID, SelectedByID, SelectedAuthorID                                                                                                                                                                                                                                                                             int64
+	VisibleQuoteCount                                                                                                                                                                                                                                                                                                           int32
+	CompareQuotes, CanOpenOrder                                                                                                                                                                                                                                                                                                 bool
+	BatchQuantity                                                                                                                                                                                                                                                                                                               string
 	LaycanStart, LaycanEnd                                                                                                                                                                                                                                                                                                      string
 	ForwarderContractNoGenerated                                                                                                                                                                                                                                                                                                bool
 	PresaleReferencesJSON, AllocationStatus                                                                                                                                                                                                                                                                                     string
@@ -50,16 +63,19 @@ type ContractHandoff struct {
 	CargoItems                                                                                                                                                                                                                                                                                                                  []ContractShippingCargoItem
 }
 type ContractShippingCargoItem struct {
+	QuoteClosed                                                        bool
+	DraftHandoffID                                                     int64
 	ID, ContractItemID                                                 int64
 	LineNo                                                             int32
 	ProductCode, ProductName, Specification, Quantity, UomCode, Remark string
 }
 
-const handoffSelect = `SELECT presale_references_json,allocation_status,id,contract_id,contract_no,contract_version_id,version_no,customer_id,customer_name,batch_no,shipment_group_key,carrier_forwarder,service_option_name,customer_managed,currency,freight_amount::text,charge_basis,port_of_loading,port_of_discharge,coalesce(estimated_departure::text,''),coalesce(estimated_arrival::text,''),coalesce(valid_until::text,''),remark,source_sales_remark,status,coalesce(schedule_id,0),created_at::text,final_forwarder_id,final_forwarder_name,actual_carrier_id,actual_carrier_name,final_service_option,final_currency,final_freight_amount::text,coalesce(final_etd::text,''),coalesce(final_eta::text,''),payment_terms,forwarder_contract_no,coalesce(approval_instance_id,0),return_reason,operator_name,signed_contract_key,signed_contract_name,coalesce(signed_contract_uploaded_at::text,''),coalesce(contract_verified_at::text,''),contract_verified_by_name,coalesce(payment_requested_at::text,''),updated_at::text,coalesce((SELECT m.order_no FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),''),coalesce((SELECT m.amount_missing FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),false),coalesce((SELECT m.linked_contract_id FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),0),forwarder_contract_no_generated,coalesce(laycan_start::text,''),coalesce(laycan_end::text,'') FROM contract_shipping_handoffs`
+const handoffSelect = `SELECT presale_references_json,allocation_status,id,contract_id,contract_no,contract_version_id,version_no,customer_id,customer_name,batch_no,shipment_group_key,carrier_forwarder,service_option_name,customer_managed,currency,freight_amount::text,charge_basis,port_of_loading,port_of_discharge,coalesce(estimated_departure::text,''),coalesce(estimated_arrival::text,''),coalesce(valid_until::text,''),remark,source_sales_remark,status,coalesce(schedule_id,0),created_at::text,final_forwarder_id,final_forwarder_name,actual_carrier_id,actual_carrier_name,final_service_option,final_currency,final_freight_amount::text,coalesce(final_etd::text,''),coalesce(final_eta::text,''),payment_terms,forwarder_contract_no,coalesce(approval_instance_id,0),return_reason,operator_name,signed_contract_key,signed_contract_name,coalesce(signed_contract_uploaded_at::text,''),coalesce(contract_verified_at::text,''),contract_verified_by_name,coalesce(payment_requested_at::text,''),updated_at::text,coalesce((SELECT m.order_no FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),''),coalesce((SELECT m.amount_missing FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),false),coalesce((SELECT m.linked_contract_id FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),0),forwarder_contract_no_generated,coalesce(laycan_start::text,''),coalesce(laycan_end::text,''),coalesce(selected_quote_id,0),coalesce(quote_selected_by,0),
+ coalesce((SELECT o.created_by FROM shipping_execution_requote_options o WHERE o.tenant_id=contract_shipping_handoffs.tenant_id AND o.handoff_id=coalesce(contract_shipping_handoffs.inquiry_parent_id,contract_shipping_handoffs.id) AND o.id=contract_shipping_handoffs.selected_quote_id),0),negotiation_remark,coalesce(inquiry_parent_id,0) FROM contract_shipping_handoffs`
 
 func scanHandoff(row pgx.Row) (ContractHandoff, error) {
 	var v ContractHandoff
-	err := row.Scan(&v.PresaleReferencesJSON, &v.AllocationStatus, &v.ID, &v.ContractID, &v.ContractNo, &v.ContractVersionID, &v.VersionNo, &v.CustomerID, &v.CustomerName, &v.BatchNo, &v.ShipmentGroupKey, &v.CarrierForwarder, &v.ServiceOptionName, &v.CustomerManaged, &v.Currency, &v.FreightAmount, &v.ChargeBasis, &v.PortOfLoading, &v.PortOfDischarge, &v.EstimatedDeparture, &v.EstimatedArrival, &v.ValidUntil, &v.Remark, &v.SourceSalesRemark, &v.Status, &v.ScheduleID, &v.CreatedAt, &v.FinalForwarderID, &v.FinalForwarderName, &v.ActualCarrierID, &v.ActualCarrierName, &v.FinalServiceOption, &v.FinalCurrency, &v.FinalFreightAmount, &v.FinalETD, &v.FinalETA, &v.PaymentTerms, &v.ForwarderContractNo, &v.ApprovalInstanceID, &v.ReturnReason, &v.OperatorName, &v.SignedContractKey, &v.SignedContractName, &v.SignedContractUploadedAt, &v.ContractVerifiedAt, &v.ContractVerifiedByName, &v.PaymentRequestedAt, &v.UpdatedAt, &v.ManualOrderNo, &v.AmountMissing, &v.LinkedContractID, &v.ForwarderContractNoGenerated, &v.LaycanStart, &v.LaycanEnd)
+	err := row.Scan(&v.PresaleReferencesJSON, &v.AllocationStatus, &v.ID, &v.ContractID, &v.ContractNo, &v.ContractVersionID, &v.VersionNo, &v.CustomerID, &v.CustomerName, &v.BatchNo, &v.ShipmentGroupKey, &v.CarrierForwarder, &v.ServiceOptionName, &v.CustomerManaged, &v.Currency, &v.FreightAmount, &v.ChargeBasis, &v.PortOfLoading, &v.PortOfDischarge, &v.EstimatedDeparture, &v.EstimatedArrival, &v.ValidUntil, &v.Remark, &v.SourceSalesRemark, &v.Status, &v.ScheduleID, &v.CreatedAt, &v.FinalForwarderID, &v.FinalForwarderName, &v.ActualCarrierID, &v.ActualCarrierName, &v.FinalServiceOption, &v.FinalCurrency, &v.FinalFreightAmount, &v.FinalETD, &v.FinalETA, &v.PaymentTerms, &v.ForwarderContractNo, &v.ApprovalInstanceID, &v.ReturnReason, &v.OperatorName, &v.SignedContractKey, &v.SignedContractName, &v.SignedContractUploadedAt, &v.ContractVerifiedAt, &v.ContractVerifiedByName, &v.PaymentRequestedAt, &v.UpdatedAt, &v.ManualOrderNo, &v.AmountMissing, &v.LinkedContractID, &v.ForwarderContractNoGenerated, &v.LaycanStart, &v.LaycanEnd, &v.SelectedQuoteID, &v.SelectedByID, &v.SelectedAuthorID, &v.NegotiationRemark, &v.InquiryParentID)
 	return v, err
 }
 func (s *Service) GetContractHandoff(ctx context.Context, tenantID, id int64) (ContractHandoff, error) {
@@ -126,7 +142,7 @@ func scanRequoteOption(row pgx.Row) (ShippingRequoteOption, error) {
 	var v ShippingRequoteOption
 	err := row.Scan(&v.ID, &v.HandoffID, &v.ForwarderID, &v.ForwarderName, &v.ActualCarrierID, &v.ActualCarrierName,
 		&v.ServiceOption, &v.Currency, &v.FreightAmount, &v.ETD, &v.ETA, &v.PaymentTerms, &v.Remark,
-		&v.CreatedBy, &v.CreatedByName, &v.CreatedAt, &v.UpdatedAt, &v.LaycanStart, &v.LaycanEnd)
+		&v.CreatedBy, &v.CreatedByName, &v.CreatedAt, &v.UpdatedAt, &v.LaycanStart, &v.LaycanEnd, &v.ContractItemID)
 	return v, err
 }
 
@@ -134,10 +150,14 @@ func scanRequoteOption(row pgx.Row) (ShippingRequoteOption, error) {
 // without preliminary ETD/ETA and the service is rolled back to this version.
 const requoteOptionSelect = `SELECT id,handoff_id,forwarder_id,forwarder_name,actual_carrier_id,actual_carrier_name,
 	service_option,currency,freight_amount::text,coalesce(etd::text,''),coalesce(eta::text,''),payment_terms,remark,
-	created_by,created_by_name,created_at::text,updated_at::text,coalesce(laycan_start::text,''),coalesce(laycan_end::text,'') FROM shipping_execution_requote_options`
+	created_by,created_by_name,created_at::text,updated_at::text,coalesce(laycan_start::text,''),coalesce(laycan_end::text,''),contract_item_id FROM shipping_execution_requote_options`
 
-func (s *Service) ListShippingRequoteOptions(ctx context.Context, tenantID, handoffID int64) ([]ShippingRequoteOption, error) {
-	rows, err := s.pool.Query(ctx, requoteOptionSelect+` WHERE tenant_id=$1 AND handoff_id=$2 ORDER BY updated_at DESC,id DESC`, tenantID, handoffID)
+func (s *Service) ListShippingRequoteOptions(ctx context.Context, tenantID, handoffID int64, op Operator) ([]ShippingRequoteOption, error) {
+	all, err := s.allExecutionQuotes(ctx, op)
+	if err != nil {
+		return nil, err
+	}
+	rows, err := s.pool.Query(ctx, requoteOptionSelect+` WHERE tenant_id=$1 AND handoff_id=$2 AND ($3 OR (created_by=$4 AND $4>0)) ORDER BY updated_at DESC,id DESC`, tenantID, handoffID, all, op.ID)
 	if err != nil {
 		return nil, err
 	}
@@ -151,14 +171,6 @@ func (s *Service) ListShippingRequoteOptions(ctx context.Context, tenantID, hand
 		out = append(out, v)
 	}
 	return out, rows.Err()
-}
-
-func (s *Service) shippingRequoteOption(ctx context.Context, tenantID, handoffID, optionID int64) (ShippingRequoteOption, error) {
-	v, err := scanRequoteOption(s.pool.QueryRow(ctx, requoteOptionSelect+` WHERE tenant_id=$1 AND handoff_id=$2 AND id=$3`, tenantID, handoffID, optionID))
-	if err == pgx.ErrNoRows {
-		return v, apierr.NotFound("SHIPPING_REQUOTE_OPTION_NOT_FOUND", "候选物流方案不存在")
-	}
-	return v, err
 }
 
 func validateLaycan(start, end string) error {
@@ -194,73 +206,169 @@ func (s *Service) SaveFinalRequoteDraft(ctx context.Context, tenantID, id int64,
 	if err := s.checkHandoffExecution(ctx, tenantID, id); err != nil {
 		return ContractHandoff{}, err
 	}
-	amount, err := validateCandidateQuote(in)
-	if err != nil {
-		return ContractHandoff{}, err
+	lines := in.Lines
+	legacy := len(lines) == 0
+	if legacy {
+		lines = []FreightLine{{Amount: in.FinalFreightAmount, LaycanStart: in.LaycanStart, LaycanEnd: in.LaycanEnd}}
+	}
+	if in.OptionID != 0 && len(lines) != 1 {
+		return ContractHandoff{}, apierr.Invalid("SHIPPING_QUOTE_LINE_INVALID", "编辑报价时请选择一条规格")
+	}
+	var admin bool
+	var err error
+	if in.OptionID != 0 {
+		admin, err = s.CanManageOthersQuotes(ctx, op)
+		if err != nil {
+			return ContractHandoff{}, err
+		}
 	}
 	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
-		cmd, e := tx.Exec(ctx, `UPDATE contract_shipping_handoffs SET operator_id=$3,operator_name=$4,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND status IN ('WAITING_REQUOTE','RETURNED')`, tenantID, id, op.ID, op.Name)
-		if e != nil {
-			return e
-		}
-		if cmd.RowsAffected() == 0 {
+		var lockedID int64
+		e := tx.QueryRow(ctx, `SELECT id FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 AND inquiry_parent_id IS NULL AND status IN ('WAITING_REQUOTE','RETURNED') FOR UPDATE`, tenantID, id).Scan(&lockedID)
+		if e == pgx.ErrNoRows {
 			return apierr.Conflict("SHIPPING_REQUOTE_NOT_EDITABLE", "当前任务不能保存候选物流方案")
 		}
-		if in.OptionID == 0 {
-			_, e = tx.Exec(ctx, `INSERT INTO shipping_execution_requote_options
-				(tenant_id,handoff_id,forwarder_id,forwarder_name,actual_carrier_id,actual_carrier_name,service_option,currency,freight_amount,laycan_start,laycan_end,remark,created_by,created_by_name)
-				VALUES($1,$2,$3,$4,$5,$6,$7,upper($8),$9::numeric,$10::date,$11::date,$12,$13,$14)`, tenantID, id, in.FinalForwarderID, strings.TrimSpace(in.FinalForwarderName), in.ActualCarrierID, strings.TrimSpace(in.ActualCarrierName), strings.TrimSpace(in.FinalServiceOption), strings.TrimSpace(in.FinalCurrency), amount.StringFixed(2), in.LaycanStart, in.LaycanEnd, strings.TrimSpace(in.Remark), op.ID, op.Name)
-			return e
-		}
-		cmd, e = tx.Exec(ctx, `UPDATE shipping_execution_requote_options SET forwarder_id=$4,forwarder_name=$5,actual_carrier_id=$6,actual_carrier_name=$7,service_option=$8,currency=upper($9),freight_amount=$10::numeric,laycan_start=$11::date,laycan_end=$12::date,remark=$13,updated_at=now() WHERE tenant_id=$1 AND handoff_id=$2 AND id=$3`, tenantID, id, in.OptionID, in.FinalForwarderID, strings.TrimSpace(in.FinalForwarderName), in.ActualCarrierID, strings.TrimSpace(in.ActualCarrierName), strings.TrimSpace(in.FinalServiceOption), strings.TrimSpace(in.FinalCurrency), amount.StringFixed(2), in.LaycanStart, in.LaycanEnd, strings.TrimSpace(in.Remark))
 		if e != nil {
 			return e
 		}
-		if cmd.RowsAffected() == 0 {
-			return apierr.NotFound("SHIPPING_REQUOTE_OPTION_NOT_FOUND", "候选物流方案不存在")
+		seen := map[int64]bool{}
+		for _, line := range lines {
+			if seen[line.ContractItemID] || (!legacy && line.ContractItemID <= 0) {
+				return apierr.Invalid("SHIPPING_QUOTE_LINE_INVALID", "请选择有效的产品规格")
+			}
+			seen[line.ContractItemID] = true
+			if err := checkLineAvailable(ctx, tx, tenantID, id, line.ContractItemID); err != nil {
+				return err
+			}
+			in.FinalFreightAmount, in.LaycanStart, in.LaycanEnd = line.Amount, line.LaycanStart, line.LaycanEnd
+			amount, err := validateCandidateQuote(in)
+			if err != nil {
+				return err
+			}
+			if in.OptionID == 0 {
+				_, e = tx.Exec(ctx, `INSERT INTO shipping_execution_requote_options
+				(tenant_id,handoff_id,forwarder_id,forwarder_name,actual_carrier_id,actual_carrier_name,service_option,currency,freight_amount,laycan_start,laycan_end,remark,created_by,created_by_name,contract_item_id)
+				VALUES($1,$2,$3,$4,$5,$6,$7,upper($8),$9::numeric,$10::date,$11::date,$12,$13,$14,$15)`, tenantID, id, in.FinalForwarderID, strings.TrimSpace(in.FinalForwarderName), in.ActualCarrierID, strings.TrimSpace(in.ActualCarrierName), strings.TrimSpace(in.FinalServiceOption), strings.TrimSpace(in.FinalCurrency), amount.StringFixed(2), in.LaycanStart, in.LaycanEnd, strings.TrimSpace(in.Remark), op.ID, op.Name, line.ContractItemID)
+				if e != nil {
+					return e
+				}
+				continue
+			}
+			cmd, e := tx.Exec(ctx, `UPDATE shipping_execution_requote_options SET forwarder_id=$4,forwarder_name=$5,actual_carrier_id=$6,actual_carrier_name=$7,service_option=$8,currency=upper($9),freight_amount=$10::numeric,laycan_start=$11::date,laycan_end=$12::date,remark=$13,updated_at=now() WHERE tenant_id=$1 AND handoff_id=$2 AND id=$3 AND (created_by=$14 OR $16) AND $14>0 AND contract_item_id=$15
+ AND NOT EXISTS (SELECT 1 FROM shipping_negotiations n WHERE n.tenant_id=$1 AND n.handoff_id=$2 AND n.contract_item_id=$15 AND n.status IN ('ASSIGNED','COMPLETED'))`, tenantID, id, in.OptionID, in.FinalForwarderID, strings.TrimSpace(in.FinalForwarderName), in.ActualCarrierID, strings.TrimSpace(in.ActualCarrierName), strings.TrimSpace(in.FinalServiceOption), strings.TrimSpace(in.FinalCurrency), amount.StringFixed(2), in.LaycanStart, in.LaycanEnd, strings.TrimSpace(in.Remark), op.ID, line.ContractItemID, admin)
+			if e != nil {
+				return e
+			}
+			if cmd.RowsAffected() == 0 {
+				return apierr.NotFound("SHIPPING_REQUOTE_OPTION_NOT_FOUND", "候选物流方案不存在")
+			}
 		}
 		return nil
 	})
 	if err != nil {
 		return ContractHandoff{}, err
 	}
-	return s.GetContractHandoff(ctx, tenantID, id)
+	return s.ReadHandoff(ctx, tenantID, id, true, op)
 }
-func (s *Service) DeleteShippingRequoteOption(ctx context.Context, tenantID, handoffID, optionID int64) error {
-	cmd, err := s.pool.Exec(ctx, `DELETE FROM shipping_execution_requote_options o USING contract_shipping_handoffs h WHERE o.tenant_id=$1 AND o.handoff_id=$2 AND o.id=$3 AND h.tenant_id=o.tenant_id AND h.id=o.handoff_id AND h.status IN ('WAITING_REQUOTE','RETURNED')`, tenantID, handoffID, optionID)
+func (s *Service) DeleteShippingRequoteOption(ctx context.Context, tenantID, handoffID, optionID int64, op Operator) error {
+	admin, err := s.CanManageOthersQuotes(ctx, op)
 	if err != nil {
 		return err
 	}
-	if cmd.RowsAffected() == 0 {
+	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var status string
+		err := tx.QueryRow(ctx, `SELECT status FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, tenantID, handoffID).Scan(&status)
+		if err != nil && err != pgx.ErrNoRows {
+			return err
+		}
+		if status == "WAITING_REQUOTE" || status == "RETURNED" {
+			cmd, err := tx.Exec(ctx, `DELETE FROM shipping_execution_requote_options o
+    WHERE tenant_id=$1 AND handoff_id=$2 AND id=$3 AND (created_by=$4 OR $5) AND $4>0
+    AND NOT EXISTS(SELECT 1 FROM shipping_negotiations n WHERE n.tenant_id=$1 AND n.handoff_id=$2 AND (n.option_id=$3 AND n.status<>'CANCELLED' OR n.contract_item_id=o.contract_item_id AND n.status IN ('ASSIGNED','COMPLETED')))
+    AND NOT EXISTS(SELECT 1 FROM contract_shipping_handoffs h WHERE h.tenant_id=$1 AND h.inquiry_parent_id=$2 AND h.inquiry_item_id=o.contract_item_id AND h.status<>'RETURNED')`, tenantID, handoffID, optionID, op.ID, admin)
+			if err != nil {
+				return err
+			}
+			if cmd.RowsAffected() == 1 {
+				return nil
+			}
+		}
 		return apierr.NotFound("SHIPPING_REQUOTE_OPTION_NOT_FOUND", "候选物流方案不存在或当前不可删除")
-	}
-	return nil
+	})
 }
-func (s *Service) SelectFinalRequoteDraft(ctx context.Context, tenantID, id, optionID int64, op Operator) (ContractHandoff, error) {
+func (s *Service) SelectFinalRequoteDraft(ctx context.Context, tenantID, id, optionID, taskID int64, op Operator) (ContractHandoff, error) {
 	if err := s.checkHandoffExecution(ctx, tenantID, id); err != nil {
 		return ContractHandoff{}, err
 	}
-	option, err := s.shippingRequoteOption(ctx, tenantID, id, optionID)
+	manager, err := s.canAssignNegotiation(ctx, op)
 	if err != nil {
 		return ContractHandoff{}, err
 	}
-	amount, err := validateFinalRequote(FinalRequoteInput{FinalForwarderID: option.ForwarderID, FinalForwarderName: option.ForwarderName, FinalCurrency: option.Currency, FinalFreightAmount: option.FreightAmount})
+	draftID := id
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var status string
+		var selected int64
+		err := tx.QueryRow(ctx, `SELECT status,coalesce(selected_quote_id,0) FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, tenantID, id).Scan(&status, &selected)
+		if err != nil {
+			return err
+		}
+		n, err := scanNegotiation(tx.QueryRow(ctx, negotiationSelect+` WHERE tenant_id=$1 AND handoff_id=$2 AND id=$3`, tenantID, id, taskID))
+		if err == pgx.ErrNoRows {
+			return negotiationUnavailable()
+		}
+		if err != nil {
+			return err
+		}
+		if (!manager && n.AssigneeID != op.ID) || n.Original.ID != optionID {
+			return apierr.Permission("SHIPPING_NEGOTIATION_DENIED", "无权使用该议价结果")
+		}
+		if n.Status == "GENERATED" && n.DraftID > 0 {
+			draftID = n.DraftID
+			return nil
+		}
+		if n.Status == "GENERATED" && status == "DRAFT" && selected == optionID {
+			return nil
+		}
+		if n.Status != "COMPLETED" || (status != "WAITING_REQUOTE" && status != "RETURNED") {
+			return negotiationUnavailable()
+		}
+		option := n.Original
+		if option.ContractItemID != 0 {
+			draftID, err = lineDraft(ctx, tx, tenantID, id, option.ContractItemID)
+			if err != nil {
+				return err
+			}
+		}
+		option.FreightAmount = n.Amount
+		option.LaycanStart, option.LaycanEnd = n.LaycanStart, n.LaycanEnd
+		option.ActualCarrierID, option.ActualCarrierName = n.CarrierID, n.CarrierName
+		amount, err := validateFinalRequote(FinalRequoteInput{FinalForwarderID: option.ForwarderID, FinalForwarderName: option.ForwarderName, FinalCurrency: option.Currency, FinalFreightAmount: option.FreightAmount})
+		if err != nil {
+			return err
+		}
+		// Preserve historical selections without treating their ETD/ETA as Laycan.
+		etd, eta, payment := option.ETD, option.ETA, option.PaymentTerms
+		if option.LaycanStart != "" {
+			etd, eta, payment = "", "", ""
+		}
+		_, err = tx.Exec(ctx, `UPDATE contract_shipping_handoffs SET final_forwarder_id=$3,final_forwarder_name=$4,actual_carrier_id=$5,actual_carrier_name=$6,final_service_option=$7,final_currency=upper($8),final_freight_amount=$9::numeric,final_etd=NULLIF($10,'')::date,final_eta=NULLIF($11,'')::date,payment_terms=$12,forwarder_contract_no='',forwarder_contract_no_generated=false,remark=$13,approval_instance_id=0,selected_quote_id=$18,quote_selected_by=$19,negotiation_remark=$20,status='DRAFT',return_reason='',operator_id=$14,operator_name=$15,laycan_start=NULLIF($16,'')::date,laycan_end=NULLIF($17,'')::date,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND status IN ('WAITING_REQUOTE','RETURNED')`, tenantID, draftID, option.ForwarderID, strings.TrimSpace(option.ForwarderName), option.ActualCarrierID, strings.TrimSpace(option.ActualCarrierName), strings.TrimSpace(option.ServiceOption), strings.TrimSpace(option.Currency), amount.StringFixed(2), etd, eta, strings.TrimSpace(payment), strings.TrimSpace(option.Remark), op.ID, op.Name, option.LaycanStart, option.LaycanEnd, option.ID, n.AssignedBy, n.Remark)
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE shipping_negotiations SET status='GENERATED',draft_handoff_id=$2,updated_at=now() WHERE id=$1`, taskID, draftID)
+		return err
+	})
 	if err != nil {
 		return ContractHandoff{}, err
 	}
-	// Preserve historical selections without treating their ETD/ETA as Laycan.
-	etd, eta, payment := option.ETD, option.ETA, option.PaymentTerms
-	if option.LaycanStart != "" {
-		etd, eta, payment = "", "", ""
-	}
-	cmd, err := s.pool.Exec(ctx, `UPDATE contract_shipping_handoffs SET final_forwarder_id=$3,final_forwarder_name=$4,actual_carrier_id=$5,actual_carrier_name=$6,final_service_option=$7,final_currency=upper($8),final_freight_amount=$9::numeric,final_etd=NULLIF($10,'')::date,final_eta=NULLIF($11,'')::date,payment_terms=$12,forwarder_contract_no='',forwarder_contract_no_generated=false,remark=$13,approval_instance_id=0,status='DRAFT',return_reason='',operator_id=$14,operator_name=$15,laycan_start=NULLIF($16,'')::date,laycan_end=NULLIF($17,'')::date,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND status IN ('WAITING_REQUOTE','RETURNED')`, tenantID, id, option.ForwarderID, strings.TrimSpace(option.ForwarderName), option.ActualCarrierID, strings.TrimSpace(option.ActualCarrierName), strings.TrimSpace(option.ServiceOption), strings.TrimSpace(option.Currency), amount.StringFixed(2), etd, eta, strings.TrimSpace(payment), strings.TrimSpace(option.Remark), op.ID, op.Name, option.LaycanStart, option.LaycanEnd)
+	h, err := s.GetContractHandoff(ctx, tenantID, draftID)
 	if err != nil {
 		return ContractHandoff{}, err
 	}
-	if cmd.RowsAffected() == 0 {
-		return ContractHandoff{}, apierr.Conflict("SHIPPING_REQUOTE_NOT_SELECTABLE", "当前任务不能提交到物流订单草稿")
+	if !selectedParticipant(h, op) {
+		return inquiryDemand(h), nil
 	}
-	return s.GetContractHandoff(ctx, tenantID, id)
+	return h, nil
 }
 func (s *Service) SubmitFinalRequote(ctx context.Context, tenantID, id int64, in FinalRequoteInput, op Operator) (ContractHandoff, error) {
 	if err := s.checkHandoffExecution(ctx, tenantID, id); err != nil {

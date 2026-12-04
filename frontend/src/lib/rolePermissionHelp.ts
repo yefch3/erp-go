@@ -307,10 +307,12 @@ const permissionNotes: Readonly<Partial<Record<string, HelpText>>> = {
     'View schedules and transport records within scope, review and mark schedule reminders and adjust your own reminder preferences.',
     'Consulta embarques y transporte dentro del alcance, revisa y marca recordatorios y ajusta tus preferencias.',
   ],
+  'shipping:quote:select': ['配合全部实单报价可见范围，选定货代、指派或取消议价，并可在议价完成后生成物流草稿。','With all-quote visibility, select a forwarder, assign or cancel negotiations, and generate a draft after negotiation.','Con visibilidad completa, permite elegir el transitario, asignar o cancelar la negociación y generar el borrador tras completarla.'],
+  'shipping:order:handle': ['查看成交物流实单，后续操作按对应业务权限办理。','View selected orders for downstream processing.','Consulta órdenes adjudicadas para su tramitación.'],
   'shipping:schedule:write': [
-    '新增、编辑、取消或更新船期状态，设定提醒规则；也可新建手工订舱、关联合同，录入或选定物流报价、上传物流合同及申请付款。',
-    'Create, edit or cancel schedules, change statuses and set reminder rules. Create manual bookings, link contracts, enter or choose logistics quotes, upload contracts and request payment.',
-    'Crea, edita o cancela embarques, cambia estados y configura recordatorios. Crea reservas manuales, vincula contratos, registra o elige cotizaciones, sube contratos y solicita pagos.',
+    '新增、编辑、取消或更新船期状态，设定提醒规则；也可新建手工订舱、关联合同，录入自己的物流报价、上传物流合同及申请付款。',
+    'Create, edit or cancel schedules, change statuses and set reminder rules. Create manual bookings, link contracts, enter your own logistics quotes, upload contracts and request payment.',
+    'Crea, edita o cancela embarques, cambia estados y configura recordatorios. Crea reservas manuales, vincula contratos, registra cotizaciones propias, sube contratos y solicita pagos.',
   ],
   'shipping:sourcing:approve': ['指定主责船运人员，建立统一船运方案并提交销售。', 'Assign a shipping lead, create a consolidated shipping plan and submit it to sales.', 'Asigna responsable de embarque, crea un plan consolidado y lo envía a ventas.'],
   'shipping:sourcing:read': ['查看售前船运询价任务及有权访问的船运报价。', 'View presales shipping inquiries and quotes you can access.', 'Consulta solicitudes y cotizaciones logísticas de preventa a las que tienes acceso.'],
@@ -351,6 +353,11 @@ const scopeModules: Readonly<Record<string, HelpText>> = {
     '影响「实单询价」的采购需求。合同生成的需求通常归合同销售负责人，手工需求归创建人。',
     'Applies to execution-sourcing requirements. Contract-generated requirements usually belong to the contract salesperson. Manual ones belong to their creator.',
     'Se aplica a las necesidades de ejecución. Las generadas desde un contrato suelen pertenecer a su vendedor. Las manuales pertenecen a quien las creó.',
+  ],
+  shipping_execution_quote: [
+    '控制现有运输批次中可见的候选报价。普通员工仅看本人录入；选定报价另需选定权限。',
+    'Limits candidate quotes within accessible shipping batches. Selection requires a separate permission.',
+    'Limita las cotizaciones visibles de cada lote accesible. Adjudicarlas requiere otro permiso.',
   ],
   procurement_factory_quote: [
     '按报价录入人筛选售前询价和实单询价里的工厂报价。采购需求继续按自己的可见范围展示。选厂和代做仍需相应的业务权限。',

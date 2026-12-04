@@ -201,7 +201,7 @@ func inputFromProto(in *shippingv1.ScheduleInput) app.ScheduleInput {
 }
 
 func (h *Handler) ListContractShippingHandoffs(ctx context.Context, req *shippingv1.ListContractShippingHandoffsRequest) (*shippingv1.ListContractShippingHandoffsResponse, error) {
-	rows, err := h.svc.ListD4ContractHandoffs(ctx, grpcx.TenantID(ctx), req.GetStatus())
+	rows, err := h.svc.ReadHandoffs(ctx, grpcx.TenantID(ctx), req.GetStatus(), req.GetInquiry(), operator(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -213,24 +213,24 @@ func (h *Handler) ListContractShippingHandoffs(ctx context.Context, req *shippin
 }
 
 func handoffToProto(row app.ContractHandoff) *shippingv1.ContractShippingHandoff {
-	out := &shippingv1.ContractShippingHandoff{LaycanStart: row.LaycanStart, LaycanEnd: row.LaycanEnd, PresaleReferencesJson: row.PresaleReferencesJSON, AllocationStatus: row.AllocationStatus, LinkedContractId: row.LinkedContractID, ManualOrderNo: row.ManualOrderNo, AmountMissing: row.AmountMissing, Id: row.ID, ContractId: row.ContractID, ContractNo: row.ContractNo, ContractVersionId: row.ContractVersionID, VersionNo: row.VersionNo, CustomerId: row.CustomerID, CustomerName: row.CustomerName, BatchNo: row.BatchNo, ShipmentGroupKey: row.ShipmentGroupKey, CarrierForwarder: row.CarrierForwarder, ServiceOptionName: row.ServiceOptionName, CustomerManaged: row.CustomerManaged, Currency: row.Currency, FreightAmount: row.FreightAmount, ChargeBasis: row.ChargeBasis, PortOfLoading: row.PortOfLoading, PortOfDischarge: row.PortOfDischarge, EstimatedDeparture: row.EstimatedDeparture, EstimatedArrival: row.EstimatedArrival, ValidUntil: row.ValidUntil, Remark: row.Remark, SourceSalesRemark: row.SourceSalesRemark, Status: row.Status, ScheduleId: row.ScheduleID, CreatedAt: row.CreatedAt, FinalForwarderId: row.FinalForwarderID, FinalForwarderName: row.FinalForwarderName, ActualCarrierId: row.ActualCarrierID, ActualCarrierName: row.ActualCarrierName, FinalServiceOption: row.FinalServiceOption, FinalCurrency: row.FinalCurrency, FinalFreightAmount: row.FinalFreightAmount, FinalEtd: row.FinalETD, FinalEta: row.FinalETA, PaymentTerms: row.PaymentTerms, ForwarderContractNo: row.ForwarderContractNo, ForwarderContractNoGenerated: row.ForwarderContractNoGenerated, ApprovalInstanceId: row.ApprovalInstanceID, ReturnReason: row.ReturnReason, OperatorName: row.OperatorName, SignedContractName: row.SignedContractName, SignedContractUrl: row.SignedContractURL, SignedContractUploadedAt: row.SignedContractUploadedAt, ContractVerifiedAt: row.ContractVerifiedAt, ContractVerifiedByName: row.ContractVerifiedByName, PaymentRequestedAt: row.PaymentRequestedAt, UpdatedAt: row.UpdatedAt, SignedContractKey: row.SignedContractKey}
+	out := &shippingv1.ContractShippingHandoff{InquiryParentId: row.InquiryParentID, NegotiationStatus: row.NegotiationStatus, NegotiationRemark: row.NegotiationRemark, VisibleQuoteCount: row.VisibleQuoteCount, CompareQuotes: row.CompareQuotes, BatchQuantity: row.BatchQuantity, CanOpenOrder: row.CanOpenOrder, LaycanStart: row.LaycanStart, LaycanEnd: row.LaycanEnd, PresaleReferencesJson: row.PresaleReferencesJSON, AllocationStatus: row.AllocationStatus, LinkedContractId: row.LinkedContractID, ManualOrderNo: row.ManualOrderNo, AmountMissing: row.AmountMissing, Id: row.ID, ContractId: row.ContractID, ContractNo: row.ContractNo, ContractVersionId: row.ContractVersionID, VersionNo: row.VersionNo, CustomerId: row.CustomerID, CustomerName: row.CustomerName, BatchNo: row.BatchNo, ShipmentGroupKey: row.ShipmentGroupKey, CarrierForwarder: row.CarrierForwarder, ServiceOptionName: row.ServiceOptionName, CustomerManaged: row.CustomerManaged, Currency: row.Currency, FreightAmount: row.FreightAmount, ChargeBasis: row.ChargeBasis, PortOfLoading: row.PortOfLoading, PortOfDischarge: row.PortOfDischarge, EstimatedDeparture: row.EstimatedDeparture, EstimatedArrival: row.EstimatedArrival, ValidUntil: row.ValidUntil, Remark: row.Remark, SourceSalesRemark: row.SourceSalesRemark, Status: row.Status, ScheduleId: row.ScheduleID, CreatedAt: row.CreatedAt, FinalForwarderId: row.FinalForwarderID, FinalForwarderName: row.FinalForwarderName, ActualCarrierId: row.ActualCarrierID, ActualCarrierName: row.ActualCarrierName, FinalServiceOption: row.FinalServiceOption, FinalCurrency: row.FinalCurrency, FinalFreightAmount: row.FinalFreightAmount, FinalEtd: row.FinalETD, FinalEta: row.FinalETA, PaymentTerms: row.PaymentTerms, ForwarderContractNo: row.ForwarderContractNo, ForwarderContractNoGenerated: row.ForwarderContractNoGenerated, ApprovalInstanceId: row.ApprovalInstanceID, ReturnReason: row.ReturnReason, OperatorName: row.OperatorName, SignedContractName: row.SignedContractName, SignedContractUrl: row.SignedContractURL, SignedContractUploadedAt: row.SignedContractUploadedAt, ContractVerifiedAt: row.ContractVerifiedAt, ContractVerifiedByName: row.ContractVerifiedByName, PaymentRequestedAt: row.PaymentRequestedAt, UpdatedAt: row.UpdatedAt, SignedContractKey: row.SignedContractKey}
 	for _, item := range row.CargoItems {
-		out.CargoItems = append(out.CargoItems, &shippingv1.ContractShippingCargoItem{Id: item.ID, ContractItemId: item.ContractItemID, LineNo: item.LineNo, ProductCode: item.ProductCode, ProductName: item.ProductName, Specification: item.Specification, Quantity: item.Quantity, UomCode: item.UomCode, Remark: item.Remark})
+		out.CargoItems = append(out.CargoItems, &shippingv1.ContractShippingCargoItem{QuoteClosed: item.QuoteClosed, DraftHandoffId: item.DraftHandoffID, Id: item.ID, ContractItemId: item.ContractItemID, LineNo: item.LineNo, ProductCode: item.ProductCode, ProductName: item.ProductName, Specification: item.Specification, Quantity: item.Quantity, UomCode: item.UomCode, Remark: item.Remark})
 	}
 	return out
 }
 func (h *Handler) GetContractShippingHandoff(ctx context.Context, req *shippingv1.GetContractShippingHandoffRequest) (*shippingv1.GetContractShippingHandoffResponse, error) {
-	v, err := h.svc.GetContractHandoff(ctx, grpcx.TenantID(ctx), req.GetId())
+	v, err := h.svc.ReadHandoff(ctx, grpcx.TenantID(ctx), req.GetId(), req.GetInquiry(), operator(ctx))
 	if err != nil {
 		return nil, err
 	}
 	return &shippingv1.GetContractShippingHandoffResponse{Handoff: handoffToProto(v)}, nil
 }
 func requoteOptionToProto(row app.ShippingRequoteOption) *shippingv1.ShippingRequoteOption {
-	return &shippingv1.ShippingRequoteOption{LaycanStart: row.LaycanStart, LaycanEnd: row.LaycanEnd, Id: row.ID, HandoffId: row.HandoffID, ForwarderId: row.ForwarderID, ForwarderName: row.ForwarderName, ActualCarrierId: row.ActualCarrierID, ActualCarrierName: row.ActualCarrierName, ServiceOption: row.ServiceOption, Currency: row.Currency, FreightAmount: row.FreightAmount, Etd: row.ETD, Eta: row.ETA, PaymentTerms: row.PaymentTerms, Remark: row.Remark, CreatedBy: row.CreatedBy, CreatedByName: row.CreatedByName, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
+	return &shippingv1.ShippingRequoteOption{ContractItemId: row.ContractItemID, LaycanStart: row.LaycanStart, LaycanEnd: row.LaycanEnd, Id: row.ID, HandoffId: row.HandoffID, ForwarderId: row.ForwarderID, ForwarderName: row.ForwarderName, ActualCarrierId: row.ActualCarrierID, ActualCarrierName: row.ActualCarrierName, ServiceOption: row.ServiceOption, Currency: row.Currency, FreightAmount: row.FreightAmount, Etd: row.ETD, Eta: row.ETA, PaymentTerms: row.PaymentTerms, Remark: row.Remark, CreatedBy: row.CreatedBy, CreatedByName: row.CreatedByName, CreatedAt: row.CreatedAt, UpdatedAt: row.UpdatedAt}
 }
 func (h *Handler) ListContractShippingRequoteOptions(ctx context.Context, req *shippingv1.ListContractShippingRequoteOptionsRequest) (*shippingv1.ListContractShippingRequoteOptionsResponse, error) {
-	rows, err := h.svc.ListShippingRequoteOptions(ctx, grpcx.TenantID(ctx), req.GetHandoffId())
+	rows, err := h.svc.ListShippingRequoteOptions(ctx, grpcx.TenantID(ctx), req.GetHandoffId(), operator(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -238,9 +238,16 @@ func (h *Handler) ListContractShippingRequoteOptions(ctx context.Context, req *s
 	for _, row := range rows {
 		out = append(out, requoteOptionToProto(row))
 	}
-	return &shippingv1.ListContractShippingRequoteOptionsResponse{Options: out}, nil
+	admin, err := h.svc.CanManageOthersQuotes(ctx, operator(ctx))
+	if err != nil {
+		return nil, err
+	}
+	return &shippingv1.ListContractShippingRequoteOptionsResponse{Options: out, CanManageOthers: admin}, nil
 }
 func (h *Handler) SubmitContractShippingRequote(ctx context.Context, req *shippingv1.SubmitContractShippingRequoteRequest) (*shippingv1.SubmitContractShippingRequoteResponse, error) {
+	if _, err := h.svc.ReadHandoff(ctx, grpcx.TenantID(ctx), req.GetId(), false, operator(ctx)); err != nil {
+		return nil, err
+	}
 	v, err := h.svc.SubmitFinalRequote(ctx, grpcx.TenantID(ctx), req.GetId(), app.FinalRequoteInput{OptionID: req.GetOptionId(), FinalForwarderID: req.GetFinalForwarderId(), FinalForwarderName: req.GetFinalForwarderName(), ActualCarrierID: req.GetActualCarrierId(), ActualCarrierName: req.GetActualCarrierName(), FinalServiceOption: req.GetFinalServiceOption(), FinalCurrency: req.GetFinalCurrency(), FinalFreightAmount: req.GetFinalFreightAmount(), FinalETD: req.GetFinalEtd(), FinalETA: req.GetFinalEta(), PaymentTerms: req.GetPaymentTerms(), ForwarderContractNo: req.GetForwarderContractNo(), Remark: req.GetRemark()}, operator(ctx))
 	if err != nil {
 		return nil, err
@@ -248,26 +255,51 @@ func (h *Handler) SubmitContractShippingRequote(ctx context.Context, req *shippi
 	return &shippingv1.SubmitContractShippingRequoteResponse{Handoff: handoffToProto(v)}, nil
 }
 func (h *Handler) SaveContractShippingRequoteDraft(ctx context.Context, req *shippingv1.SaveContractShippingRequoteDraftRequest) (*shippingv1.SaveContractShippingRequoteDraftResponse, error) {
-	v, err := h.svc.SaveFinalRequoteDraft(ctx, grpcx.TenantID(ctx), req.GetId(), app.FinalRequoteInput{OptionID: req.GetOptionId(), FinalForwarderID: req.GetFinalForwarderId(), FinalForwarderName: req.GetFinalForwarderName(), ActualCarrierID: req.GetActualCarrierId(), ActualCarrierName: req.GetActualCarrierName(), FinalServiceOption: req.GetFinalServiceOption(), FinalCurrency: req.GetFinalCurrency(), FinalFreightAmount: req.GetFinalFreightAmount(), LaycanStart: req.GetLaycanStart(), LaycanEnd: req.GetLaycanEnd(), Remark: req.GetRemark()}, operator(ctx))
+	lines := make([]app.FreightLine, 0, len(req.Lines))
+	for _, l := range req.Lines {
+		lines = append(lines, app.FreightLine{ContractItemID: l.GetContractItemId(), Amount: l.GetAmount(), LaycanStart: l.GetLaycanStart(), LaycanEnd: l.GetLaycanEnd()})
+	}
+	v, err := h.svc.SaveFinalRequoteDraft(ctx, grpcx.TenantID(ctx), req.GetId(), app.FinalRequoteInput{Lines: lines, OptionID: req.GetOptionId(), FinalForwarderID: req.GetFinalForwarderId(), FinalForwarderName: req.GetFinalForwarderName(), ActualCarrierID: req.GetActualCarrierId(), ActualCarrierName: req.GetActualCarrierName(), FinalServiceOption: req.GetFinalServiceOption(), FinalCurrency: req.GetFinalCurrency(), FinalFreightAmount: req.GetFinalFreightAmount(), LaycanStart: req.GetLaycanStart(), LaycanEnd: req.GetLaycanEnd(), Remark: req.GetRemark()}, operator(ctx))
 	if err != nil {
 		return nil, err
 	}
 	return &shippingv1.SaveContractShippingRequoteDraftResponse{Handoff: handoffToProto(v)}, nil
 }
 func (h *Handler) DeleteContractShippingRequoteOption(ctx context.Context, req *shippingv1.DeleteContractShippingRequoteOptionRequest) (*shippingv1.DeleteContractShippingRequoteOptionResponse, error) {
-	if err := h.svc.DeleteShippingRequoteOption(ctx, grpcx.TenantID(ctx), req.GetHandoffId(), req.GetOptionId()); err != nil {
+	if err := h.svc.DeleteShippingRequoteOption(ctx, grpcx.TenantID(ctx), req.GetHandoffId(), req.GetOptionId(), operator(ctx)); err != nil {
 		return nil, err
 	}
 	return &shippingv1.DeleteContractShippingRequoteOptionResponse{}, nil
 }
+func (h *Handler) ListShippingNegotiations(ctx context.Context, r *shippingv1.ListShippingNegotiationsRequest) (*shippingv1.ListShippingNegotiationsResponse, error) {
+	rows, e := h.svc.ListNegotiations(ctx, grpcx.TenantID(ctx), r.HandoffId, operator(ctx))
+	if e != nil {
+		return nil, e
+	}
+	out := &shippingv1.ListShippingNegotiationsResponse{}
+	for _, n := range rows {
+		out.Tasks = append(out.Tasks, &shippingv1.ShippingNegotiation{DraftHandoffId: n.DraftID, Id: n.ID, Status: n.Status, Original: requoteOptionToProto(n.Original), AssigneeId: n.AssigneeID, AssigneeName: n.AssigneeName, Instruction: n.Instruction, Amount: n.Amount, LaycanStart: n.LaycanStart, LaycanEnd: n.LaycanEnd, CarrierId: n.CarrierID, CarrierName: n.CarrierName, Remark: n.Remark})
+	}
+	return out, nil
+}
+func (h *Handler) UpdateShippingNegotiation(ctx context.Context, r *shippingv1.UpdateShippingNegotiationRequest) (*shippingv1.UpdateShippingNegotiationResponse, error) {
+	e := h.svc.UpdateNegotiation(ctx, grpcx.TenantID(ctx), r.HandoffId, app.NegotiationChange{Action: r.Action, TaskID: r.TaskId, OptionID: r.OptionId, AssigneeID: r.AssigneeId, Instruction: r.Instruction, NegotiationTerms: app.NegotiationTerms{Amount: r.Amount, LaycanStart: r.LaycanStart, LaycanEnd: r.LaycanEnd, CarrierID: r.CarrierId, CarrierName: r.CarrierName, Remark: r.Remark}}, operator(ctx))
+	if e != nil {
+		return nil, e
+	}
+	return &shippingv1.UpdateShippingNegotiationResponse{}, nil
+}
 func (h *Handler) SelectContractShippingRequoteDraft(ctx context.Context, req *shippingv1.SelectContractShippingRequoteDraftRequest) (*shippingv1.SelectContractShippingRequoteDraftResponse, error) {
-	v, err := h.svc.SelectFinalRequoteDraft(ctx, grpcx.TenantID(ctx), req.GetHandoffId(), req.GetOptionId(), operator(ctx))
+	v, err := h.svc.SelectFinalRequoteDraft(ctx, grpcx.TenantID(ctx), req.GetHandoffId(), req.GetOptionId(), req.GetTaskId(), operator(ctx))
 	if err != nil {
 		return nil, err
 	}
 	return &shippingv1.SelectContractShippingRequoteDraftResponse{Handoff: handoffToProto(v)}, nil
 }
 func (h *Handler) PresignContractShippingContractUpload(ctx context.Context, req *shippingv1.PresignContractShippingContractUploadRequest) (*shippingv1.PresignContractShippingContractUploadResponse, error) {
+	if _, err := h.svc.ReadHandoff(ctx, grpcx.TenantID(ctx), req.GetId(), false, operator(ctx)); err != nil {
+		return nil, err
+	}
 	v, err := h.svc.PresignShippingContract(ctx, grpcx.TenantID(ctx), req.GetId(), req.GetFileName())
 	if err != nil {
 		return nil, err
@@ -275,6 +307,9 @@ func (h *Handler) PresignContractShippingContractUpload(ctx context.Context, req
 	return &shippingv1.PresignContractShippingContractUploadResponse{FileKey: v.Key, UploadUrl: v.URL, ExpiresSeconds: v.Expires}, nil
 }
 func (h *Handler) SaveContractShippingContract(ctx context.Context, req *shippingv1.SaveContractShippingContractRequest) (*shippingv1.SaveContractShippingContractResponse, error) {
+	if _, err := h.svc.ReadHandoff(ctx, grpcx.TenantID(ctx), req.GetId(), false, operator(ctx)); err != nil {
+		return nil, err
+	}
 	v, err := h.svc.SaveShippingContract(ctx, grpcx.TenantID(ctx), req.GetId(), req.GetFileKey(), req.GetFileName(), req.GetContractNo())
 	if err != nil {
 		return nil, err
@@ -282,6 +317,9 @@ func (h *Handler) SaveContractShippingContract(ctx context.Context, req *shippin
 	return &shippingv1.SaveContractShippingContractResponse{Handoff: handoffToProto(v)}, nil
 }
 func (h *Handler) VerifyContractShippingContract(ctx context.Context, req *shippingv1.VerifyContractShippingContractRequest) (*shippingv1.VerifyContractShippingContractResponse, error) {
+	if _, err := h.svc.ReadHandoff(ctx, grpcx.TenantID(ctx), req.GetId(), false, operator(ctx)); err != nil {
+		return nil, err
+	}
 	v, err := h.svc.VerifyShippingContract(ctx, grpcx.TenantID(ctx), req.GetId(), operator(ctx))
 	if err != nil {
 		return nil, err
@@ -289,6 +327,9 @@ func (h *Handler) VerifyContractShippingContract(ctx context.Context, req *shipp
 	return &shippingv1.VerifyContractShippingContractResponse{Handoff: handoffToProto(v)}, nil
 }
 func (h *Handler) MarkContractShippingPaymentRequested(ctx context.Context, req *shippingv1.MarkContractShippingPaymentRequestedRequest) (*shippingv1.MarkContractShippingPaymentRequestedResponse, error) {
+	if _, err := h.svc.ReadHandoff(ctx, grpcx.TenantID(ctx), req.GetId(), false, operator(ctx)); err != nil {
+		return nil, err
+	}
 	v, err := h.svc.MarkShippingPaymentRequested(ctx, grpcx.TenantID(ctx), req.GetId())
 	if err != nil {
 		return nil, err
@@ -614,6 +655,11 @@ func (h *Handler) InvalidateDocument(ctx context.Context, req *shippingv1.Invali
 }
 
 func (h *Handler) CreateSchedule(ctx context.Context, req *shippingv1.CreateScheduleRequest) (*shippingv1.CreateScheduleResponse, error) {
+	if req.GetSchedule().GetContractHandoffId() > 0 {
+		if _, err := h.svc.ReadHandoff(ctx, grpcx.TenantID(ctx), req.GetSchedule().GetContractHandoffId(), false, operator(ctx)); err != nil {
+			return nil, err
+		}
+	}
 	s, err := h.svc.CreateSchedule(ctx, grpcx.TenantID(ctx), inputFromProto(req.GetSchedule()), operator(ctx), req.GetConfirmDuplicate())
 	if err != nil {
 		return nil, err

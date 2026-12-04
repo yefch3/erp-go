@@ -75,7 +75,7 @@ func (s *Service) VisibleEmployees(ctx context.Context, tenantID, employeeID int
 	if errors.Is(err, pgx.ErrNoRows) || scopeType == "" {
 		scopeType = "SELF"
 	}
-	if module == factoryQuoteScopeModule && scopeType != "ALL" {
+	if (module == factoryQuoteScopeModule || module == "shipping_execution_quote") && scopeType != "ALL" {
 		scopeType = "SELF"
 	}
 
@@ -192,8 +192,8 @@ func (s *Service) SetDataScope(ctx context.Context, tenantID, roleID int64, modu
 	if module == supplierReadScope && scopeType != "SELF" && scopeType != "ALL" {
 		return apierr.Invalid("IAM_SCOPE_TYPE_INVALID", "供应商及货代数据范围仅支持本人负责或本公司全部")
 	}
-	if module == factoryQuoteScopeModule && scopeType != "SELF" && scopeType != "ALL" {
-		return apierr.Invalid("IAM_SCOPE_TYPE_INVALID", "工厂报价可见范围只支持「仅本人录入」或「全部」")
+	if (module == factoryQuoteScopeModule || module == "shipping_execution_quote") && scopeType != "SELF" && scopeType != "ALL" {
+		return apierr.Invalid("IAM_SCOPE_TYPE_INVALID", "报价可见范围只支持「仅本人录入」或「全部」")
 	}
 	// A custom scope naming no departments would silently behave as "only
 	// myself", which is not what anyone picking CUSTOM meant.

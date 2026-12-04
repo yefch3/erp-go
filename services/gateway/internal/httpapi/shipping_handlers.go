@@ -124,7 +124,7 @@ func (s *Server) listShippingSchedules(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) listContractShippingHandoffs(w http.ResponseWriter, r *http.Request) {
-	resp, err := s.Shipping.ListContractShippingHandoffs(r.Context(), &shippingv1.ListContractShippingHandoffsRequest{Status: r.URL.Query().Get("status")})
+	resp, err := s.Shipping.ListContractShippingHandoffs(r.Context(), &shippingv1.ListContractShippingHandoffsRequest{Inquiry: r.URL.Query().Get("view") == "inquiry", Status: r.URL.Query().Get("status")})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return
@@ -133,7 +133,7 @@ func (s *Server) listContractShippingHandoffs(w http.ResponseWriter, r *http.Req
 }
 
 func (s *Server) getContractShippingHandoff(w http.ResponseWriter, r *http.Request) {
-	resp, err := s.Shipping.GetContractShippingHandoff(r.Context(), &shippingv1.GetContractShippingHandoffRequest{Id: idFromPath(r)})
+	resp, err := s.Shipping.GetContractShippingHandoff(r.Context(), &shippingv1.GetContractShippingHandoffRequest{Inquiry: r.URL.Query().Get("view") == "inquiry", Id: idFromPath(r)})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return
@@ -829,4 +829,26 @@ func (s *Server) correctShippingPortMetadata(w http.ResponseWriter, r *http.Requ
 		return
 	}
 	s.writeProto(w, out)
+}
+
+func (s *Server) listShippingNegotiations(w http.ResponseWriter, r *http.Request) {
+	resp, err := s.Shipping.ListShippingNegotiations(r.Context(), &shippingv1.ListShippingNegotiationsRequest{HandoffId: idFromPath(r)})
+	if err != nil {
+		s.writeGRPCError(w, err)
+		return
+	}
+	s.writeProto(w, resp)
+}
+func (s *Server) updateShippingNegotiation(w http.ResponseWriter, r *http.Request) {
+	req := &shippingv1.UpdateShippingNegotiationRequest{}
+	if !s.decodeBody(w, r, req) {
+		return
+	}
+	req.HandoffId = idFromPath(r)
+	resp, err := s.Shipping.UpdateShippingNegotiation(r.Context(), req)
+	if err != nil {
+		s.writeGRPCError(w, err)
+		return
+	}
+	s.writeProto(w, resp)
 }

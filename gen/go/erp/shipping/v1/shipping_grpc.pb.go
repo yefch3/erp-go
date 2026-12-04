@@ -60,6 +60,8 @@ const (
 	ShippingService_ListContractShippingRequoteOptions_FullMethodName    = "/erp.shipping.v1.ShippingService/ListContractShippingRequoteOptions"
 	ShippingService_SaveContractShippingRequoteDraft_FullMethodName      = "/erp.shipping.v1.ShippingService/SaveContractShippingRequoteDraft"
 	ShippingService_DeleteContractShippingRequoteOption_FullMethodName   = "/erp.shipping.v1.ShippingService/DeleteContractShippingRequoteOption"
+	ShippingService_ListShippingNegotiations_FullMethodName              = "/erp.shipping.v1.ShippingService/ListShippingNegotiations"
+	ShippingService_UpdateShippingNegotiation_FullMethodName             = "/erp.shipping.v1.ShippingService/UpdateShippingNegotiation"
 	ShippingService_SelectContractShippingRequoteDraft_FullMethodName    = "/erp.shipping.v1.ShippingService/SelectContractShippingRequoteDraft"
 	ShippingService_SubmitContractShippingRequote_FullMethodName         = "/erp.shipping.v1.ShippingService/SubmitContractShippingRequote"
 	ShippingService_SaveContractShippingContract_FullMethodName          = "/erp.shipping.v1.ShippingService/SaveContractShippingContract"
@@ -122,6 +124,8 @@ type ShippingServiceClient interface {
 	ListContractShippingRequoteOptions(ctx context.Context, in *ListContractShippingRequoteOptionsRequest, opts ...grpc.CallOption) (*ListContractShippingRequoteOptionsResponse, error)
 	SaveContractShippingRequoteDraft(ctx context.Context, in *SaveContractShippingRequoteDraftRequest, opts ...grpc.CallOption) (*SaveContractShippingRequoteDraftResponse, error)
 	DeleteContractShippingRequoteOption(ctx context.Context, in *DeleteContractShippingRequoteOptionRequest, opts ...grpc.CallOption) (*DeleteContractShippingRequoteOptionResponse, error)
+	ListShippingNegotiations(ctx context.Context, in *ListShippingNegotiationsRequest, opts ...grpc.CallOption) (*ListShippingNegotiationsResponse, error)
+	UpdateShippingNegotiation(ctx context.Context, in *UpdateShippingNegotiationRequest, opts ...grpc.CallOption) (*UpdateShippingNegotiationResponse, error)
 	SelectContractShippingRequoteDraft(ctx context.Context, in *SelectContractShippingRequoteDraftRequest, opts ...grpc.CallOption) (*SelectContractShippingRequoteDraftResponse, error)
 	SubmitContractShippingRequote(ctx context.Context, in *SubmitContractShippingRequoteRequest, opts ...grpc.CallOption) (*SubmitContractShippingRequoteResponse, error)
 	SaveContractShippingContract(ctx context.Context, in *SaveContractShippingContractRequest, opts ...grpc.CallOption) (*SaveContractShippingContractResponse, error)
@@ -551,6 +555,26 @@ func (c *shippingServiceClient) DeleteContractShippingRequoteOption(ctx context.
 	return out, nil
 }
 
+func (c *shippingServiceClient) ListShippingNegotiations(ctx context.Context, in *ListShippingNegotiationsRequest, opts ...grpc.CallOption) (*ListShippingNegotiationsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListShippingNegotiationsResponse)
+	err := c.cc.Invoke(ctx, ShippingService_ListShippingNegotiations_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *shippingServiceClient) UpdateShippingNegotiation(ctx context.Context, in *UpdateShippingNegotiationRequest, opts ...grpc.CallOption) (*UpdateShippingNegotiationResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UpdateShippingNegotiationResponse)
+	err := c.cc.Invoke(ctx, ShippingService_UpdateShippingNegotiation_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *shippingServiceClient) SelectContractShippingRequoteDraft(ctx context.Context, in *SelectContractShippingRequoteDraftRequest, opts ...grpc.CallOption) (*SelectContractShippingRequoteDraftResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(SelectContractShippingRequoteDraftResponse)
@@ -683,6 +707,8 @@ type ShippingServiceServer interface {
 	ListContractShippingRequoteOptions(context.Context, *ListContractShippingRequoteOptionsRequest) (*ListContractShippingRequoteOptionsResponse, error)
 	SaveContractShippingRequoteDraft(context.Context, *SaveContractShippingRequoteDraftRequest) (*SaveContractShippingRequoteDraftResponse, error)
 	DeleteContractShippingRequoteOption(context.Context, *DeleteContractShippingRequoteOptionRequest) (*DeleteContractShippingRequoteOptionResponse, error)
+	ListShippingNegotiations(context.Context, *ListShippingNegotiationsRequest) (*ListShippingNegotiationsResponse, error)
+	UpdateShippingNegotiation(context.Context, *UpdateShippingNegotiationRequest) (*UpdateShippingNegotiationResponse, error)
 	SelectContractShippingRequoteDraft(context.Context, *SelectContractShippingRequoteDraftRequest) (*SelectContractShippingRequoteDraftResponse, error)
 	SubmitContractShippingRequote(context.Context, *SubmitContractShippingRequoteRequest) (*SubmitContractShippingRequoteResponse, error)
 	SaveContractShippingContract(context.Context, *SaveContractShippingContractRequest) (*SaveContractShippingContractResponse, error)
@@ -824,6 +850,12 @@ func (UnimplementedShippingServiceServer) SaveContractShippingRequoteDraft(conte
 }
 func (UnimplementedShippingServiceServer) DeleteContractShippingRequoteOption(context.Context, *DeleteContractShippingRequoteOptionRequest) (*DeleteContractShippingRequoteOptionResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method DeleteContractShippingRequoteOption not implemented")
+}
+func (UnimplementedShippingServiceServer) ListShippingNegotiations(context.Context, *ListShippingNegotiationsRequest) (*ListShippingNegotiationsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListShippingNegotiations not implemented")
+}
+func (UnimplementedShippingServiceServer) UpdateShippingNegotiation(context.Context, *UpdateShippingNegotiationRequest) (*UpdateShippingNegotiationResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method UpdateShippingNegotiation not implemented")
 }
 func (UnimplementedShippingServiceServer) SelectContractShippingRequoteDraft(context.Context, *SelectContractShippingRequoteDraftRequest) (*SelectContractShippingRequoteDraftResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SelectContractShippingRequoteDraft not implemented")
@@ -1608,6 +1640,42 @@ func _ShippingService_DeleteContractShippingRequoteOption_Handler(srv interface{
 	return interceptor(ctx, in, info, handler)
 }
 
+func _ShippingService_ListShippingNegotiations_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListShippingNegotiationsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShippingServiceServer).ListShippingNegotiations(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ShippingService_ListShippingNegotiations_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShippingServiceServer).ListShippingNegotiations(ctx, req.(*ListShippingNegotiationsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _ShippingService_UpdateShippingNegotiation_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UpdateShippingNegotiationRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(ShippingServiceServer).UpdateShippingNegotiation(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: ShippingService_UpdateShippingNegotiation_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(ShippingServiceServer).UpdateShippingNegotiation(ctx, req.(*UpdateShippingNegotiationRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _ShippingService_SelectContractShippingRequoteDraft_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(SelectContractShippingRequoteDraftRequest)
 	if err := dec(in); err != nil {
@@ -1922,6 +1990,14 @@ var ShippingService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "DeleteContractShippingRequoteOption",
 			Handler:    _ShippingService_DeleteContractShippingRequoteOption_Handler,
+		},
+		{
+			MethodName: "ListShippingNegotiations",
+			Handler:    _ShippingService_ListShippingNegotiations_Handler,
+		},
+		{
+			MethodName: "UpdateShippingNegotiation",
+			Handler:    _ShippingService_UpdateShippingNegotiation_Handler,
 		},
 		{
 			MethodName: "SelectContractShippingRequoteDraft",

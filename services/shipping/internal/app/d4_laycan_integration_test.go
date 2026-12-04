@@ -18,6 +18,7 @@ func (r *laycanApprovalRecorder) Submit(_ context.Context, in ApprovalSubmission
 func TestD4LaycanPersistsThroughApprovalWithoutBecomingScheduleDates(t *testing.T) {
 	ctx, pool, tenant := deliveryTestDB(t)
 	svc := New(pool, documentFilesStub{size: 1024, contentType: "application/pdf"})
+	svc.UseAccessControl(shippingQuoteTestScopes{manager: 1}, nil)
 	svc.UseContractGuard(workflowAllowedContract{})
 	approvals := &laycanApprovalRecorder{}
 	svc.UseApprovals(approvals)
@@ -40,7 +41,7 @@ func TestD4LaycanPersistsThroughApprovalWithoutBecomingScheduleDates(t *testing.
 	if _, err := svc.SaveFinalRequoteDraft(ctx, tenant, id, in, op); err != nil {
 		t.Fatal(err)
 	}
-	options, err := svc.ListShippingRequoteOptions(ctx, tenant, id)
+	options, err := svc.ListShippingRequoteOptions(ctx, tenant, id, op)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -53,7 +54,17 @@ func TestD4LaycanPersistsThroughApprovalWithoutBecomingScheduleDates(t *testing.
 	if _, err := svc.SaveFinalRequoteDraft(ctx, tenant, id, in, op); err != nil {
 		t.Fatal(err)
 	}
-	draft, err := svc.SelectFinalRequoteDraft(ctx, tenant, id, in.OptionID, op)
+	if err = svc.UpdateNegotiation(ctx, tenant, id, NegotiationChange{Action: "assign", AssigneeID: op.ID, OptionID: in.OptionID}, op); err != nil {
+		t.Fatal(err)
+	}
+	tasks, err := svc.ListNegotiations(ctx, tenant, id, op)
+	if err != nil || len(tasks) != 1 {
+		t.Fatal(tasks, err)
+	}
+	if err = svc.UpdateNegotiation(ctx, tenant, id, NegotiationChange{TaskID: tasks[0].ID, Action: "complete", NegotiationTerms: NegotiationTerms{Amount: "250", LaycanStart: in.LaycanStart, LaycanEnd: in.LaycanEnd}}, op); err != nil {
+		t.Fatal(err)
+	}
+	draft, err := svc.SelectFinalRequoteDraft(ctx, tenant, id, in.OptionID, tasks[0].ID, op)
 	if err != nil {
 		t.Fatal(err)
 	}

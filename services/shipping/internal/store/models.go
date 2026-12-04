@@ -63,6 +63,11 @@ type ContractShippingHandoff struct {
 	ForwarderContractNoGenerated bool
 	LaycanStart                  pgtype.Date
 	LaycanEnd                    pgtype.Date
+	SelectedQuoteID              *int64
+	QuoteSelectedBy              *int64
+	NegotiationRemark            string
+	InquiryParentID              *int64
+	InquiryItemID                int64
 }
 
 type ContractShippingHandoffCargo struct {
@@ -230,6 +235,30 @@ type ShippingExecutionRequoteOption struct {
 	UpdatedAt         pgtype.Timestamptz
 	LaycanStart       pgtype.Date
 	LaycanEnd         pgtype.Date
+	ContractItemID    int64
+}
+
+type ShippingNegotiation struct {
+	ID             int64
+	TenantID       int64
+	HandoffID      int64
+	OptionID       int64
+	Original       []byte
+	AssignedBy     int64
+	AssigneeID     int64
+	AssigneeName   string
+	Instruction    string
+	Status         string
+	Amount         pgtype.Numeric
+	LaycanStart    pgtype.Date
+	LaycanEnd      pgtype.Date
+	CarrierID      int64
+	CarrierName    string
+	Remark         string
+	CreatedAt      pgtype.Timestamptz
+	UpdatedAt      pgtype.Timestamptz
+	ContractItemID int64
+	DraftHandoffID *int64
 }
 
 type ShippingOperationalAlert struct {

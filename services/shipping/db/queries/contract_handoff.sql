@@ -14,7 +14,7 @@ INSERT INTO contract_shipping_handoffs (
  CASE WHEN sqlc.arg(customer_managed)::bool THEN 'CUSTOMER_MANAGED'
       ELSE coalesce(nullif(sqlc.arg(initial_status)::text,''),'PENDING') END
 )
-ON CONFLICT (tenant_id,contract_version_id,batch_no) DO NOTHING;
+ON CONFLICT (tenant_id,contract_version_id,batch_no) WHERE inquiry_parent_id IS NULL DO NOTHING;
 
 -- name: SupersedeOldContractShippingHandoffs :exec
 UPDATE contract_shipping_handoffs SET status='SUPERSEDED'

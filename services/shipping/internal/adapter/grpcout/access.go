@@ -2,6 +2,8 @@ package grpcout
 
 import (
 	"context"
+	"github.com/sgao19/erp-go/pkg/apierr"
+	"slices"
 
 	"google.golang.org/grpc"
 
@@ -27,6 +29,14 @@ func (s *Scopes) VisibleEmployees(ctx context.Context, employeeID int64, module 
 	return app.Visibility{
 		All: resp.GetAll(), EmployeeIDs: resp.GetEmployeeIds(), ScopeType: resp.GetScopeType(),
 	}, nil
+}
+
+func (s *Scopes) CheckPermission(ctx context.Context, employeeID int64, code string) (bool, error) {
+	r, err := s.client.CheckPermission(ctx, &iamv1.CheckPermissionRequest{EmployeeId: employeeID, PermissionCode: code})
+	if err != nil {
+		return false, err
+	}
+	return r.GetAllowed(), nil
 }
 
 type CustomerAccess struct{ client mdv1.CustomerServiceClient }
@@ -89,4 +99,36 @@ func (d *Directory) EmployeeIDsByRole(ctx context.Context, roleCode string) ([]i
 		out = append(out, e.GetId())
 	}
 	return out, nil
+}
+
+func (d *Directory) ActiveEmployeeName(ctx context.Context, id int64) (string, error) {
+	r, err := d.directory.GetEmployee(ctx, &iamv1.GetEmployeeRequest{Id: id})
+	if err != nil {
+		return "", err
+	}
+	if r.GetEmployee().GetStatus() != "ACTIVE" {
+		return "", apierr.Invalid("SHIPPING_ASSIGNEE_INACTIVE", "请选择在职员工")
+	}
+	return r.GetEmployee().GetName(), nil
+}
+
+func (d *Directory) IsSuperAdmin(ctx context.Context, employeeID int64) (bool, error) {
+	employee, err := d.directory.GetEmployee(ctx, &iamv1.GetEmployeeRequest{Id: employeeID})
+	if err != nil {
+		return false, err
+	}
+	actor := employee.GetEmployee()
+	if actor.GetId() != employeeID || actor.GetStatus() != "ACTIVE" {
+		return false, nil
+	}
+	roles, err := d.access.ListRoles(ctx, &iamv1.ListRolesRequest{})
+	if err != nil {
+		return false, err
+	}
+	for _, role := range roles.GetRoles() {
+		if role.GetCode() == "SUPER_ADMIN" && role.GetStatus() == "ACTIVE" && slices.Contains(actor.GetRoleIds(), role.GetId()) {
+			return true, nil
+		}
+	}
+	return false, nil
 }
