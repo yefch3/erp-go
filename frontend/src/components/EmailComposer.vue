@@ -133,7 +133,7 @@
            里面有人时自动展开——回复全部预填的抄送不会被藏起来，草稿存的
            也一样。 -->
       <el-form-item :label="t('emails.recipients')">
-        <RecipientField v-model="selected">
+        <RecipientField v-model="selected" :label="t('emails.recipients')">
           <template v-if="form.sendMode === 'MERGED'" #extra>
             <el-button v-if="!ccShown" size="small" link type="primary" @click="ccOpen = true">
               {{ t('emails.ccLabel') }}
@@ -146,7 +146,7 @@
       </el-form-item>
 
       <el-form-item v-if="ccShown" :label="t('emails.ccLabel')">
-        <RecipientField v-model="ccSelected" />
+        <RecipientField v-model="ccSelected" :label="t('emails.ccLabel')" />
       </el-form-item>
 
       <!-- Blind copies. Only in merged mode, like CC: in separate mode every
@@ -154,7 +154,7 @@
            mean one person receiving the mail N times. -->
       <el-form-item v-if="bccShown" :label="t('emails.bccLabel')">
         <div class="body-box">
-          <RecipientField v-model="bccSelected" />
+          <RecipientField v-model="bccSelected" :label="t('emails.bccLabel')" />
           <div class="var-hint">{{ t('emails.bccHint') }}</div>
         </div>
       </el-form-item>

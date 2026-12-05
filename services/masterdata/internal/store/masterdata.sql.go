@@ -2555,7 +2555,7 @@ WITH hits AS (
       AND cc.email_permission = 'ALLOWED'
       AND (c.name ILIKE '%' || $2::text || '%'
            OR c.short_name ILIKE '%' || $2::text || '%')
-)
+), candidates AS NOT MATERIALIZED (
 SELECT
     cc.id           AS contact_id,
     cc.name,
@@ -2567,7 +2567,17 @@ SELECT
     c.country,
     c.country_code,
     cc.language,
-    cc.email_categories
+    cc.email_categories,
+    cc.sort_order,
+    CASE
+        WHEN NOT $3::bool THEN 0
+        WHEN lower($4::text) IN (lower(cc.name), lower(cc.email), lower(c.name), lower(c.short_name)) THEN 0
+        WHEN cc.name ILIKE $2::text || '%'
+          OR cc.email ILIKE $2::text || '%'
+          OR c.name ILIKE $2::text || '%'
+          OR c.short_name ILIKE $2::text || '%' THEN 1
+        ELSE 2
+    END AS match_rank
 FROM customer_contacts cc
 JOIN customers c ON c.id = cc.customer_id AND c.tenant_id = cc.tenant_id
 WHERE cc.tenant_id = $1::bigint
@@ -2576,24 +2586,49 @@ WHERE cc.tenant_id = $1::bigint
   AND cc.status = 'ACTIVE'
   AND cc.email_permission = 'ALLOWED'
   -- An empty keyword lists the book; anything else must have matched above.
-  AND ($2::text = '' OR cc.id IN (SELECT id FROM hits))
+  AND ($4::text = '' OR cc.id IN (SELECT id FROM hits))
   AND (
-      cardinality($3::bigint[]) = 0
-      OR c.id = ANY($3::bigint[])
+      cardinality($5::bigint[]) = 0
+      OR c.id = ANY($5::bigint[])
   )
-  AND ($4::bigint = 0 OR EXISTS (
+  AND ($6::bigint = 0 OR EXISTS (
       SELECT 1 FROM customer_owners access_owner
       WHERE access_owner.tenant_id=c.tenant_id AND access_owner.customer_id=c.id
-        AND access_owner.employee_id=$4 AND access_owner.status='ACTIVE'
+        AND access_owner.employee_id=$6 AND access_owner.status='ACTIVE'
         AND (access_owner.start_date IS NULL OR access_owner.start_date <= CURRENT_DATE)
         AND (access_owner.end_date IS NULL OR access_owner.end_date >= CURRENT_DATE)
   ))
-ORDER BY COALESCE(NULLIF(btrim(c.short_name), ''), c.name), cc.is_primary DESC, cc.sort_order, cc.id
-LIMIT 500
+), best_match_per_email AS (
+    SELECT DISTINCT ON (lower(btrim(email))) candidates.contact_id, candidates.name, candidates.title, candidates.email, candidates.is_primary, candidates.customer_id, candidates.customer_name, candidates.country, candidates.country_code, candidates.language, candidates.email_categories, candidates.sort_order, candidates.match_rank,
+        count(*) OVER (PARTITION BY lower(btrim(email)), match_rank) AS identities
+    FROM candidates
+    WHERE $3::bool
+    ORDER BY lower(btrim(email)), match_rank, customer_name, is_primary DESC, sort_order, contact_id
+), selected AS (
+    (
+        SELECT candidates.contact_id, candidates.name, candidates.title, candidates.email, candidates.is_primary, candidates.customer_id, candidates.customer_name, candidates.country, candidates.country_code, candidates.language, candidates.email_categories, candidates.sort_order, candidates.match_rank, 1::bigint AS identities
+        FROM candidates
+        WHERE NOT $3::bool
+        ORDER BY customer_name, is_primary DESC, sort_order, contact_id
+        LIMIT 500
+    )
+    UNION ALL
+    (
+        SELECT contact_id, name, title, email, is_primary, customer_id, customer_name, country, country_code, language, email_categories, sort_order, match_rank, identities FROM best_match_per_email
+        ORDER BY match_rank, customer_name, is_primary DESC, sort_order, contact_id
+        LIMIT 12
+    )
+)
+SELECT contact_id, name, title, email, is_primary, customer_id, customer_name,
+    country, country_code, language, email_categories, identities::bigint
+FROM selected
+ORDER BY match_rank, customer_name, is_primary DESC, sort_order, contact_id
 `
 
 type ListMailingContactsParams struct {
 	TenantID         int64
+	KeywordPattern   string
+	Suggest          bool
 	Keyword          string
 	CustomerIds      []int64
 	AccessEmployeeID int64
@@ -2611,6 +2646,7 @@ type ListMailingContactsRow struct {
 	CountryCode     string
 	Language        string
 	EmailCategories []string
+	Identities      int64
 }
 
 // The address book for the mail composer.
@@ -2626,6 +2662,8 @@ type ListMailingContactsRow struct {
 func (q *Queries) ListMailingContacts(ctx context.Context, arg ListMailingContactsParams) ([]ListMailingContactsRow, error) {
 	rows, err := q.db.Query(ctx, listMailingContacts,
 		arg.TenantID,
+		arg.KeywordPattern,
+		arg.Suggest,
 		arg.Keyword,
 		arg.CustomerIds,
 		arg.AccessEmployeeID,
@@ -2649,6 +2687,7 @@ func (q *Queries) ListMailingContacts(ctx context.Context, arg ListMailingContac
 			&i.CountryCode,
 			&i.Language,
 			&i.EmailCategories,
+			&i.Identities,
 		); err != nil {
 			return nil, err
 		}

@@ -509,7 +509,7 @@ func (h *Handler) ListOwnerCountries(ctx context.Context, _ *mdv1.ListOwnerCount
 }
 
 func (h *Handler) ListMailingContacts(ctx context.Context, req *mdv1.ListMailingContactsRequest) (*mdv1.ListMailingContactsResponse, error) {
-	rows, err := h.svc.ListMailingContacts(ctx, grpcx.TenantID(ctx), req.GetKeyword(), req.GetCustomerIds())
+	rows, err := h.svc.ListMailingContacts(ctx, grpcx.TenantID(ctx), req.GetKeyword(), req.GetCustomerIds(), req.GetSuggest())
 	if err != nil {
 		return nil, err
 	}

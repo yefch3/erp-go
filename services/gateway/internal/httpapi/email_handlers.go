@@ -318,6 +318,7 @@ func (s *Server) listMailingContacts(w http.ResponseWriter, r *http.Request) {
 	resp, err := s.Customers.ListMailingContacts(r.Context(), &mdv1.ListMailingContactsRequest{
 		Keyword:     q.Get("keyword"),
 		CustomerIds: customerIDs,
+		Suggest:     q.Get("suggest") == "true",
 	})
 	if err != nil {
 		s.writeGRPCError(w, err)
