@@ -133,7 +133,7 @@
            里面有人时自动展开——回复全部预填的抄送不会被藏起来，草稿存的
            也一样。 -->
       <el-form-item :label="t('emails.recipients')">
-        <RecipientField v-model="selected" :label="t('emails.recipients')">
+        <RecipientField v-model="selected" :label="t('emails.recipients')" :account-id="fromAccount">
           <template v-if="form.sendMode === 'MERGED'" #extra>
             <el-button v-if="!ccShown" size="small" link type="primary" @click="ccOpen = true">
               {{ t('emails.ccLabel') }}
@@ -146,7 +146,7 @@
       </el-form-item>
 
       <el-form-item v-if="ccShown" :label="t('emails.ccLabel')">
-        <RecipientField v-model="ccSelected" :label="t('emails.ccLabel')" />
+        <RecipientField v-model="ccSelected" :label="t('emails.ccLabel')" :account-id="fromAccount" />
       </el-form-item>
 
       <!-- Blind copies. Only in merged mode, like CC: in separate mode every
@@ -154,7 +154,7 @@
            mean one person receiving the mail N times. -->
       <el-form-item v-if="bccShown" :label="t('emails.bccLabel')">
         <div class="body-box">
-          <RecipientField v-model="bccSelected" :label="t('emails.bccLabel')" />
+          <RecipientField v-model="bccSelected" :label="t('emails.bccLabel')" :account-id="fromAccount" />
           <div class="var-hint">{{ t('emails.bccHint') }}</div>
         </div>
       </el-form-item>
@@ -807,8 +807,8 @@ function markClean() {
 // 声明在上面的话 hasContent 会读到还没初始化的 form。
 watch(
   () => [props.modelValue, props.currentAccount] as const,
-  ([open, cur]) => {
-    if (!open) return
+  ([open, cur], previous) => {
+    if (!open || (previous?.[0] && fromAccount.value)) return
     fromAccount.value = Number(cur ?? 0)
     // 归位是程序干的，不是人干的，所以不能算成「有未保存的改动」。不重新
     // 取基准的话：上一封信里改过发件箱、关掉、再打开一个空白写信框，点叉

@@ -2570,8 +2570,8 @@ SELECT
     cc.email_categories,
     cc.sort_order,
     CASE
-        WHEN NOT $3::bool THEN 0
-        WHEN lower($4::text) IN (lower(cc.name), lower(cc.email), lower(c.name), lower(c.short_name)) THEN 0
+        WHEN NOT $3::bool OR cardinality($4::text[]) > 0 THEN 0
+        WHEN lower($5::text) IN (lower(cc.name), lower(cc.email), lower(c.name), lower(c.short_name)) THEN 0
         WHEN cc.name ILIKE $2::text || '%'
           OR cc.email ILIKE $2::text || '%'
           OR c.name ILIKE $2::text || '%'
@@ -2586,15 +2586,16 @@ WHERE cc.tenant_id = $1::bigint
   AND cc.status = 'ACTIVE'
   AND cc.email_permission = 'ALLOWED'
   -- An empty keyword lists the book; anything else must have matched above.
-  AND ($4::text = '' OR cc.id IN (SELECT id FROM hits))
+  AND ($5::text = '' OR cc.id IN (SELECT id FROM hits))
+  AND (cardinality($4::text[]) = 0 OR lower(btrim(cc.email)) = ANY($4::text[]))
   AND (
-      cardinality($5::bigint[]) = 0
-      OR c.id = ANY($5::bigint[])
+      cardinality($6::bigint[]) = 0
+      OR c.id = ANY($6::bigint[])
   )
-  AND ($6::bigint = 0 OR EXISTS (
+  AND ($7::bigint = 0 OR EXISTS (
       SELECT 1 FROM customer_owners access_owner
       WHERE access_owner.tenant_id=c.tenant_id AND access_owner.customer_id=c.id
-        AND access_owner.employee_id=$6 AND access_owner.status='ACTIVE'
+        AND access_owner.employee_id=$7 AND access_owner.status='ACTIVE'
         AND (access_owner.start_date IS NULL OR access_owner.start_date <= CURRENT_DATE)
         AND (access_owner.end_date IS NULL OR access_owner.end_date >= CURRENT_DATE)
   ))
@@ -2629,6 +2630,7 @@ type ListMailingContactsParams struct {
 	TenantID         int64
 	KeywordPattern   string
 	Suggest          bool
+	Emails           []string
 	Keyword          string
 	CustomerIds      []int64
 	AccessEmployeeID int64
@@ -2664,6 +2666,7 @@ func (q *Queries) ListMailingContacts(ctx context.Context, arg ListMailingContac
 		arg.TenantID,
 		arg.KeywordPattern,
 		arg.Suggest,
+		arg.Emails,
 		arg.Keyword,
 		arg.CustomerIds,
 		arg.AccessEmployeeID,

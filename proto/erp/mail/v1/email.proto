@@ -138,6 +138,8 @@ service EmailService {
   rpc SetMailListMode(SetMailListModeRequest) returns (SetMailListModeResponse);
   // Search across every folder, rather than inside the one being viewed.
   rpc SearchMail(SearchMailRequest) returns (SearchMailResponse);
+  // Recipient autocomplete from the caller's currently unlocked mailbox.
+  rpc ListRecipientHistorySuggestions(ListRecipientHistorySuggestionsRequest) returns (ListRecipientHistorySuggestionsResponse);
   rpc GetInbound(GetInboundRequest) returns (GetInboundResponse);
   // Turns either an explicitly selected part of this mail's text or one of
   // its stored attachments into a real Excel workbook. Exactly one source is
@@ -494,6 +496,25 @@ message SearchMailResponse {
   repeated SearchHit hits = 1;
   erp.common.v1.PageMeta meta = 2;
   string next_cursor = 3;
+}
+
+message ListRecipientHistorySuggestionsRequest {
+  int64 account_id = 1;
+  string keyword = 2;
+}
+
+message ListRecipientHistorySuggestionsResponse {
+  repeated RecipientHistorySuggestion contacts = 1;
+}
+
+message RecipientHistorySuggestion {
+  string email = 1;
+  string name = 2;
+  // Unix seconds of the most recent matching correspondence.
+  int64 last_contact_at = 3;
+  // 0 for exact, 1 for prefix, 2 for substring. Keep the historical match
+  // when the gateway fills in the address book's preferred display name.
+  int32 match_rank = 4;
 }
 
 message ListInboundResponse {

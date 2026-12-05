@@ -93,7 +93,7 @@ http.interceptors.request.use((cfg) => {
   // see the gateway's UnlockStore) and 退出邮箱, which revokes the token
   // immediately. The token only opens mail for the person it was minted for.
   const unlock = localStorage.getItem('mailUnlock')
-  if (unlock) cfg.headers['X-Mail-Unlock'] = unlock
+  if (unlock && !cfg.headers.has('X-Mail-Unlock')) cfg.headers['X-Mail-Unlock'] = unlock
   return cfg
 })
 

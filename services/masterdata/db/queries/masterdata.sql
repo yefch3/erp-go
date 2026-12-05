@@ -641,7 +641,7 @@ SELECT
     cc.email_categories,
     cc.sort_order,
     CASE
-        WHEN NOT sqlc.arg(suggest)::bool THEN 0
+        WHEN NOT sqlc.arg(suggest)::bool OR cardinality(sqlc.arg(emails)::text[]) > 0 THEN 0
         WHEN lower(sqlc.arg(keyword)::text) IN (lower(cc.name), lower(cc.email), lower(c.name), lower(c.short_name)) THEN 0
         WHEN cc.name ILIKE sqlc.arg(keyword_pattern)::text || '%'
           OR cc.email ILIKE sqlc.arg(keyword_pattern)::text || '%'
@@ -658,6 +658,7 @@ WHERE cc.tenant_id = sqlc.arg(tenant_id)::bigint
   AND cc.email_permission = 'ALLOWED'
   -- An empty keyword lists the book; anything else must have matched above.
   AND (sqlc.arg(keyword)::text = '' OR cc.id IN (SELECT id FROM hits))
+  AND (cardinality(sqlc.arg(emails)::text[]) = 0 OR lower(btrim(cc.email)) = ANY(sqlc.arg(emails)::text[]))
   AND (
       cardinality(sqlc.arg(customer_ids)::bigint[]) = 0
       OR c.id = ANY(sqlc.arg(customer_ids)::bigint[])

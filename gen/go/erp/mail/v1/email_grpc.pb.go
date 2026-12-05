@@ -19,95 +19,96 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	EmailService_GetDailyMailReport_FullMethodName           = "/erp.mail.v1.EmailService/GetDailyMailReport"
-	EmailService_ListCampaigns_FullMethodName                = "/erp.mail.v1.EmailService/ListCampaigns"
-	EmailService_GetCampaign_FullMethodName                  = "/erp.mail.v1.EmailService/GetCampaign"
-	EmailService_PreviewCampaign_FullMethodName              = "/erp.mail.v1.EmailService/PreviewCampaign"
-	EmailService_CreateCampaign_FullMethodName               = "/erp.mail.v1.EmailService/CreateCampaign"
-	EmailService_SendProcurementRfq_FullMethodName           = "/erp.mail.v1.EmailService/SendProcurementRfq"
-	EmailService_SendProcurementOrder_FullMethodName         = "/erp.mail.v1.EmailService/SendProcurementOrder"
-	EmailService_ListMessages_FullMethodName                 = "/erp.mail.v1.EmailService/ListMessages"
-	EmailService_GetMessage_FullMethodName                   = "/erp.mail.v1.EmailService/GetMessage"
-	EmailService_RequeueMessage_FullMethodName               = "/erp.mail.v1.EmailService/RequeueMessage"
-	EmailService_AbandonMessage_FullMethodName               = "/erp.mail.v1.EmailService/AbandonMessage"
-	EmailService_SaveDraft_FullMethodName                    = "/erp.mail.v1.EmailService/SaveDraft"
-	EmailService_ListDrafts_FullMethodName                   = "/erp.mail.v1.EmailService/ListDrafts"
-	EmailService_GetDraft_FullMethodName                     = "/erp.mail.v1.EmailService/GetDraft"
-	EmailService_DeleteDraft_FullMethodName                  = "/erp.mail.v1.EmailService/DeleteDraft"
-	EmailService_SendDraft_FullMethodName                    = "/erp.mail.v1.EmailService/SendDraft"
-	EmailService_ListScheduled_FullMethodName                = "/erp.mail.v1.EmailService/ListScheduled"
-	EmailService_SendScheduledNow_FullMethodName             = "/erp.mail.v1.EmailService/SendScheduledNow"
-	EmailService_CancelScheduled_FullMethodName              = "/erp.mail.v1.EmailService/CancelScheduled"
-	EmailService_ListSignatures_FullMethodName               = "/erp.mail.v1.EmailService/ListSignatures"
-	EmailService_CreateSignature_FullMethodName              = "/erp.mail.v1.EmailService/CreateSignature"
-	EmailService_UpdateSignature_FullMethodName              = "/erp.mail.v1.EmailService/UpdateSignature"
-	EmailService_DeleteSignature_FullMethodName              = "/erp.mail.v1.EmailService/DeleteSignature"
-	EmailService_ListEmailTemplates_FullMethodName           = "/erp.mail.v1.EmailService/ListEmailTemplates"
-	EmailService_CreateEmailTemplate_FullMethodName          = "/erp.mail.v1.EmailService/CreateEmailTemplate"
-	EmailService_UpdateEmailTemplate_FullMethodName          = "/erp.mail.v1.EmailService/UpdateEmailTemplate"
-	EmailService_DeleteEmailTemplate_FullMethodName          = "/erp.mail.v1.EmailService/DeleteEmailTemplate"
-	EmailService_PresignAttachment_FullMethodName            = "/erp.mail.v1.EmailService/PresignAttachment"
-	EmailService_PreviewDraftAttachments_FullMethodName      = "/erp.mail.v1.EmailService/PreviewDraftAttachments"
-	EmailService_RegisterAttachment_FullMethodName           = "/erp.mail.v1.EmailService/RegisterAttachment"
-	EmailService_ListAttachments_FullMethodName              = "/erp.mail.v1.EmailService/ListAttachments"
-	EmailService_PresignImage_FullMethodName                 = "/erp.mail.v1.EmailService/PresignImage"
-	EmailService_RegisterImage_FullMethodName                = "/erp.mail.v1.EmailService/RegisterImage"
-	EmailService_ImportImage_FullMethodName                  = "/erp.mail.v1.EmailService/ImportImage"
-	EmailService_FetchImage_FullMethodName                   = "/erp.mail.v1.EmailService/FetchImage"
-	EmailService_ListImages_FullMethodName                   = "/erp.mail.v1.EmailService/ListImages"
-	EmailService_WithdrawImage_FullMethodName                = "/erp.mail.v1.EmailService/WithdrawImage"
-	EmailService_ListSenders_FullMethodName                  = "/erp.mail.v1.EmailService/ListSenders"
-	EmailService_ListSuppressions_FullMethodName             = "/erp.mail.v1.EmailService/ListSuppressions"
-	EmailService_AddSuppression_FullMethodName               = "/erp.mail.v1.EmailService/AddSuppression"
-	EmailService_RemoveSuppression_FullMethodName            = "/erp.mail.v1.EmailService/RemoveSuppression"
-	EmailService_GetMailHost_FullMethodName                  = "/erp.mail.v1.EmailService/GetMailHost"
-	EmailService_SaveMailHost_FullMethodName                 = "/erp.mail.v1.EmailService/SaveMailHost"
-	EmailService_GetMyMailAccount_FullMethodName             = "/erp.mail.v1.EmailService/GetMyMailAccount"
-	EmailService_RecordOpen_FullMethodName                   = "/erp.mail.v1.EmailService/RecordOpen"
-	EmailService_VerifyMailAccess_FullMethodName             = "/erp.mail.v1.EmailService/VerifyMailAccess"
-	EmailService_CompleteGoogleOAuth_FullMethodName          = "/erp.mail.v1.EmailService/CompleteGoogleOAuth"
-	EmailService_ListInbound_FullMethodName                  = "/erp.mail.v1.EmailService/ListInbound"
-	EmailService_GetMailListMode_FullMethodName              = "/erp.mail.v1.EmailService/GetMailListMode"
-	EmailService_SetMailListMode_FullMethodName              = "/erp.mail.v1.EmailService/SetMailListMode"
-	EmailService_SearchMail_FullMethodName                   = "/erp.mail.v1.EmailService/SearchMail"
-	EmailService_GetInbound_FullMethodName                   = "/erp.mail.v1.EmailService/GetInbound"
-	EmailService_StartInboundExcelConversion_FullMethodName  = "/erp.mail.v1.EmailService/StartInboundExcelConversion"
-	EmailService_GetInboundExcelConversionJob_FullMethodName = "/erp.mail.v1.EmailService/GetInboundExcelConversionJob"
-	EmailService_CleanPastedTable_FullMethodName             = "/erp.mail.v1.EmailService/CleanPastedTable"
-	EmailService_PreviewInboundAttachment_FullMethodName     = "/erp.mail.v1.EmailService/PreviewInboundAttachment"
-	EmailService_OfficePreviewConfig_FullMethodName          = "/erp.mail.v1.EmailService/OfficePreviewConfig"
-	EmailService_DownloadInboundAttachments_FullMethodName   = "/erp.mail.v1.EmailService/DownloadInboundAttachments"
-	EmailService_ListMailFolders_FullMethodName              = "/erp.mail.v1.EmailService/ListMailFolders"
-	EmailService_CreateMailFolder_FullMethodName             = "/erp.mail.v1.EmailService/CreateMailFolder"
-	EmailService_RenameMailFolder_FullMethodName             = "/erp.mail.v1.EmailService/RenameMailFolder"
-	EmailService_DeleteMailFolder_FullMethodName             = "/erp.mail.v1.EmailService/DeleteMailFolder"
-	EmailService_MoveInbound_FullMethodName                  = "/erp.mail.v1.EmailService/MoveInbound"
-	EmailService_MoveInboundBatch_FullMethodName             = "/erp.mail.v1.EmailService/MoveInboundBatch"
-	EmailService_GetMailThread_FullMethodName                = "/erp.mail.v1.EmailService/GetMailThread"
-	EmailService_ListMyMailboxes_FullMethodName              = "/erp.mail.v1.EmailService/ListMyMailboxes"
-	EmailService_SetDefaultMailbox_FullMethodName            = "/erp.mail.v1.EmailService/SetDefaultMailbox"
-	EmailService_SetKeepSentCopy_FullMethodName              = "/erp.mail.v1.EmailService/SetKeepSentCopy"
-	EmailService_FetchAttachmentLink_FullMethodName          = "/erp.mail.v1.EmailService/FetchAttachmentLink"
-	EmailService_WithdrawAttachmentLink_FullMethodName       = "/erp.mail.v1.EmailService/WithdrawAttachmentLink"
-	EmailService_UnbindMailbox_FullMethodName                = "/erp.mail.v1.EmailService/UnbindMailbox"
-	EmailService_AssignCompanyMailbox_FullMethodName         = "/erp.mail.v1.EmailService/AssignCompanyMailbox"
-	EmailService_GetCompanyMailbox_FullMethodName            = "/erp.mail.v1.EmailService/GetCompanyMailbox"
-	EmailService_ExcelUsage_FullMethodName                   = "/erp.mail.v1.EmailService/ExcelUsage"
-	EmailService_ListExcelQuotas_FullMethodName              = "/erp.mail.v1.EmailService/ListExcelQuotas"
-	EmailService_SetExcelQuota_FullMethodName                = "/erp.mail.v1.EmailService/SetExcelQuota"
-	EmailService_ExportMailThread_FullMethodName             = "/erp.mail.v1.EmailService/ExportMailThread"
-	EmailService_ListMailExports_FullMethodName              = "/erp.mail.v1.EmailService/ListMailExports"
-	EmailService_MarkInbound_FullMethodName                  = "/erp.mail.v1.EmailService/MarkInbound"
-	EmailService_PurgeInbound_FullMethodName                 = "/erp.mail.v1.EmailService/PurgeInbound"
-	EmailService_MarkViewRead_FullMethodName                 = "/erp.mail.v1.EmailService/MarkViewRead"
-	EmailService_EmptyTrash_FullMethodName                   = "/erp.mail.v1.EmailService/EmptyTrash"
-	EmailService_EmptyJunk_FullMethodName                    = "/erp.mail.v1.EmailService/EmptyJunk"
-	EmailService_ListMailboxSent_FullMethodName              = "/erp.mail.v1.EmailService/ListMailboxSent"
-	EmailService_SyncMailbox_FullMethodName                  = "/erp.mail.v1.EmailService/SyncMailbox"
-	EmailService_ListSupervisableEmployees_FullMethodName    = "/erp.mail.v1.EmailService/ListSupervisableEmployees"
-	EmailService_SuperviseFolder_FullMethodName              = "/erp.mail.v1.EmailService/SuperviseFolder"
-	EmailService_SuperviseMail_FullMethodName                = "/erp.mail.v1.EmailService/SuperviseMail"
-	EmailService_ListSupervisionLog_FullMethodName           = "/erp.mail.v1.EmailService/ListSupervisionLog"
+	EmailService_GetDailyMailReport_FullMethodName              = "/erp.mail.v1.EmailService/GetDailyMailReport"
+	EmailService_ListCampaigns_FullMethodName                   = "/erp.mail.v1.EmailService/ListCampaigns"
+	EmailService_GetCampaign_FullMethodName                     = "/erp.mail.v1.EmailService/GetCampaign"
+	EmailService_PreviewCampaign_FullMethodName                 = "/erp.mail.v1.EmailService/PreviewCampaign"
+	EmailService_CreateCampaign_FullMethodName                  = "/erp.mail.v1.EmailService/CreateCampaign"
+	EmailService_SendProcurementRfq_FullMethodName              = "/erp.mail.v1.EmailService/SendProcurementRfq"
+	EmailService_SendProcurementOrder_FullMethodName            = "/erp.mail.v1.EmailService/SendProcurementOrder"
+	EmailService_ListMessages_FullMethodName                    = "/erp.mail.v1.EmailService/ListMessages"
+	EmailService_GetMessage_FullMethodName                      = "/erp.mail.v1.EmailService/GetMessage"
+	EmailService_RequeueMessage_FullMethodName                  = "/erp.mail.v1.EmailService/RequeueMessage"
+	EmailService_AbandonMessage_FullMethodName                  = "/erp.mail.v1.EmailService/AbandonMessage"
+	EmailService_SaveDraft_FullMethodName                       = "/erp.mail.v1.EmailService/SaveDraft"
+	EmailService_ListDrafts_FullMethodName                      = "/erp.mail.v1.EmailService/ListDrafts"
+	EmailService_GetDraft_FullMethodName                        = "/erp.mail.v1.EmailService/GetDraft"
+	EmailService_DeleteDraft_FullMethodName                     = "/erp.mail.v1.EmailService/DeleteDraft"
+	EmailService_SendDraft_FullMethodName                       = "/erp.mail.v1.EmailService/SendDraft"
+	EmailService_ListScheduled_FullMethodName                   = "/erp.mail.v1.EmailService/ListScheduled"
+	EmailService_SendScheduledNow_FullMethodName                = "/erp.mail.v1.EmailService/SendScheduledNow"
+	EmailService_CancelScheduled_FullMethodName                 = "/erp.mail.v1.EmailService/CancelScheduled"
+	EmailService_ListSignatures_FullMethodName                  = "/erp.mail.v1.EmailService/ListSignatures"
+	EmailService_CreateSignature_FullMethodName                 = "/erp.mail.v1.EmailService/CreateSignature"
+	EmailService_UpdateSignature_FullMethodName                 = "/erp.mail.v1.EmailService/UpdateSignature"
+	EmailService_DeleteSignature_FullMethodName                 = "/erp.mail.v1.EmailService/DeleteSignature"
+	EmailService_ListEmailTemplates_FullMethodName              = "/erp.mail.v1.EmailService/ListEmailTemplates"
+	EmailService_CreateEmailTemplate_FullMethodName             = "/erp.mail.v1.EmailService/CreateEmailTemplate"
+	EmailService_UpdateEmailTemplate_FullMethodName             = "/erp.mail.v1.EmailService/UpdateEmailTemplate"
+	EmailService_DeleteEmailTemplate_FullMethodName             = "/erp.mail.v1.EmailService/DeleteEmailTemplate"
+	EmailService_PresignAttachment_FullMethodName               = "/erp.mail.v1.EmailService/PresignAttachment"
+	EmailService_PreviewDraftAttachments_FullMethodName         = "/erp.mail.v1.EmailService/PreviewDraftAttachments"
+	EmailService_RegisterAttachment_FullMethodName              = "/erp.mail.v1.EmailService/RegisterAttachment"
+	EmailService_ListAttachments_FullMethodName                 = "/erp.mail.v1.EmailService/ListAttachments"
+	EmailService_PresignImage_FullMethodName                    = "/erp.mail.v1.EmailService/PresignImage"
+	EmailService_RegisterImage_FullMethodName                   = "/erp.mail.v1.EmailService/RegisterImage"
+	EmailService_ImportImage_FullMethodName                     = "/erp.mail.v1.EmailService/ImportImage"
+	EmailService_FetchImage_FullMethodName                      = "/erp.mail.v1.EmailService/FetchImage"
+	EmailService_ListImages_FullMethodName                      = "/erp.mail.v1.EmailService/ListImages"
+	EmailService_WithdrawImage_FullMethodName                   = "/erp.mail.v1.EmailService/WithdrawImage"
+	EmailService_ListSenders_FullMethodName                     = "/erp.mail.v1.EmailService/ListSenders"
+	EmailService_ListSuppressions_FullMethodName                = "/erp.mail.v1.EmailService/ListSuppressions"
+	EmailService_AddSuppression_FullMethodName                  = "/erp.mail.v1.EmailService/AddSuppression"
+	EmailService_RemoveSuppression_FullMethodName               = "/erp.mail.v1.EmailService/RemoveSuppression"
+	EmailService_GetMailHost_FullMethodName                     = "/erp.mail.v1.EmailService/GetMailHost"
+	EmailService_SaveMailHost_FullMethodName                    = "/erp.mail.v1.EmailService/SaveMailHost"
+	EmailService_GetMyMailAccount_FullMethodName                = "/erp.mail.v1.EmailService/GetMyMailAccount"
+	EmailService_RecordOpen_FullMethodName                      = "/erp.mail.v1.EmailService/RecordOpen"
+	EmailService_VerifyMailAccess_FullMethodName                = "/erp.mail.v1.EmailService/VerifyMailAccess"
+	EmailService_CompleteGoogleOAuth_FullMethodName             = "/erp.mail.v1.EmailService/CompleteGoogleOAuth"
+	EmailService_ListInbound_FullMethodName                     = "/erp.mail.v1.EmailService/ListInbound"
+	EmailService_GetMailListMode_FullMethodName                 = "/erp.mail.v1.EmailService/GetMailListMode"
+	EmailService_SetMailListMode_FullMethodName                 = "/erp.mail.v1.EmailService/SetMailListMode"
+	EmailService_SearchMail_FullMethodName                      = "/erp.mail.v1.EmailService/SearchMail"
+	EmailService_ListRecipientHistorySuggestions_FullMethodName = "/erp.mail.v1.EmailService/ListRecipientHistorySuggestions"
+	EmailService_GetInbound_FullMethodName                      = "/erp.mail.v1.EmailService/GetInbound"
+	EmailService_StartInboundExcelConversion_FullMethodName     = "/erp.mail.v1.EmailService/StartInboundExcelConversion"
+	EmailService_GetInboundExcelConversionJob_FullMethodName    = "/erp.mail.v1.EmailService/GetInboundExcelConversionJob"
+	EmailService_CleanPastedTable_FullMethodName                = "/erp.mail.v1.EmailService/CleanPastedTable"
+	EmailService_PreviewInboundAttachment_FullMethodName        = "/erp.mail.v1.EmailService/PreviewInboundAttachment"
+	EmailService_OfficePreviewConfig_FullMethodName             = "/erp.mail.v1.EmailService/OfficePreviewConfig"
+	EmailService_DownloadInboundAttachments_FullMethodName      = "/erp.mail.v1.EmailService/DownloadInboundAttachments"
+	EmailService_ListMailFolders_FullMethodName                 = "/erp.mail.v1.EmailService/ListMailFolders"
+	EmailService_CreateMailFolder_FullMethodName                = "/erp.mail.v1.EmailService/CreateMailFolder"
+	EmailService_RenameMailFolder_FullMethodName                = "/erp.mail.v1.EmailService/RenameMailFolder"
+	EmailService_DeleteMailFolder_FullMethodName                = "/erp.mail.v1.EmailService/DeleteMailFolder"
+	EmailService_MoveInbound_FullMethodName                     = "/erp.mail.v1.EmailService/MoveInbound"
+	EmailService_MoveInboundBatch_FullMethodName                = "/erp.mail.v1.EmailService/MoveInboundBatch"
+	EmailService_GetMailThread_FullMethodName                   = "/erp.mail.v1.EmailService/GetMailThread"
+	EmailService_ListMyMailboxes_FullMethodName                 = "/erp.mail.v1.EmailService/ListMyMailboxes"
+	EmailService_SetDefaultMailbox_FullMethodName               = "/erp.mail.v1.EmailService/SetDefaultMailbox"
+	EmailService_SetKeepSentCopy_FullMethodName                 = "/erp.mail.v1.EmailService/SetKeepSentCopy"
+	EmailService_FetchAttachmentLink_FullMethodName             = "/erp.mail.v1.EmailService/FetchAttachmentLink"
+	EmailService_WithdrawAttachmentLink_FullMethodName          = "/erp.mail.v1.EmailService/WithdrawAttachmentLink"
+	EmailService_UnbindMailbox_FullMethodName                   = "/erp.mail.v1.EmailService/UnbindMailbox"
+	EmailService_AssignCompanyMailbox_FullMethodName            = "/erp.mail.v1.EmailService/AssignCompanyMailbox"
+	EmailService_GetCompanyMailbox_FullMethodName               = "/erp.mail.v1.EmailService/GetCompanyMailbox"
+	EmailService_ExcelUsage_FullMethodName                      = "/erp.mail.v1.EmailService/ExcelUsage"
+	EmailService_ListExcelQuotas_FullMethodName                 = "/erp.mail.v1.EmailService/ListExcelQuotas"
+	EmailService_SetExcelQuota_FullMethodName                   = "/erp.mail.v1.EmailService/SetExcelQuota"
+	EmailService_ExportMailThread_FullMethodName                = "/erp.mail.v1.EmailService/ExportMailThread"
+	EmailService_ListMailExports_FullMethodName                 = "/erp.mail.v1.EmailService/ListMailExports"
+	EmailService_MarkInbound_FullMethodName                     = "/erp.mail.v1.EmailService/MarkInbound"
+	EmailService_PurgeInbound_FullMethodName                    = "/erp.mail.v1.EmailService/PurgeInbound"
+	EmailService_MarkViewRead_FullMethodName                    = "/erp.mail.v1.EmailService/MarkViewRead"
+	EmailService_EmptyTrash_FullMethodName                      = "/erp.mail.v1.EmailService/EmptyTrash"
+	EmailService_EmptyJunk_FullMethodName                       = "/erp.mail.v1.EmailService/EmptyJunk"
+	EmailService_ListMailboxSent_FullMethodName                 = "/erp.mail.v1.EmailService/ListMailboxSent"
+	EmailService_SyncMailbox_FullMethodName                     = "/erp.mail.v1.EmailService/SyncMailbox"
+	EmailService_ListSupervisableEmployees_FullMethodName       = "/erp.mail.v1.EmailService/ListSupervisableEmployees"
+	EmailService_SuperviseFolder_FullMethodName                 = "/erp.mail.v1.EmailService/SuperviseFolder"
+	EmailService_SuperviseMail_FullMethodName                   = "/erp.mail.v1.EmailService/SuperviseMail"
+	EmailService_ListSupervisionLog_FullMethodName              = "/erp.mail.v1.EmailService/ListSupervisionLog"
 )
 
 // EmailServiceClient is the client API for EmailService service.
@@ -233,6 +234,8 @@ type EmailServiceClient interface {
 	SetMailListMode(ctx context.Context, in *SetMailListModeRequest, opts ...grpc.CallOption) (*SetMailListModeResponse, error)
 	// Search across every folder, rather than inside the one being viewed.
 	SearchMail(ctx context.Context, in *SearchMailRequest, opts ...grpc.CallOption) (*SearchMailResponse, error)
+	// Recipient autocomplete from the caller's currently unlocked mailbox.
+	ListRecipientHistorySuggestions(ctx context.Context, in *ListRecipientHistorySuggestionsRequest, opts ...grpc.CallOption) (*ListRecipientHistorySuggestionsResponse, error)
 	GetInbound(ctx context.Context, in *GetInboundRequest, opts ...grpc.CallOption) (*GetInboundResponse, error)
 	// Turns either an explicitly selected part of this mail's text or one of
 	// its stored attachments into a real Excel workbook. Exactly one source is
@@ -872,6 +875,16 @@ func (c *emailServiceClient) SearchMail(ctx context.Context, in *SearchMailReque
 	return out, nil
 }
 
+func (c *emailServiceClient) ListRecipientHistorySuggestions(ctx context.Context, in *ListRecipientHistorySuggestionsRequest, opts ...grpc.CallOption) (*ListRecipientHistorySuggestionsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRecipientHistorySuggestionsResponse)
+	err := c.cc.Invoke(ctx, EmailService_ListRecipientHistorySuggestions_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *emailServiceClient) GetInbound(ctx context.Context, in *GetInboundRequest, opts ...grpc.CallOption) (*GetInboundResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetInboundResponse)
@@ -1376,6 +1389,8 @@ type EmailServiceServer interface {
 	SetMailListMode(context.Context, *SetMailListModeRequest) (*SetMailListModeResponse, error)
 	// Search across every folder, rather than inside the one being viewed.
 	SearchMail(context.Context, *SearchMailRequest) (*SearchMailResponse, error)
+	// Recipient autocomplete from the caller's currently unlocked mailbox.
+	ListRecipientHistorySuggestions(context.Context, *ListRecipientHistorySuggestionsRequest) (*ListRecipientHistorySuggestionsResponse, error)
 	GetInbound(context.Context, *GetInboundRequest) (*GetInboundResponse, error)
 	// Turns either an explicitly selected part of this mail's text or one of
 	// its stored attachments into a real Excel workbook. Exactly one source is
@@ -1657,6 +1672,9 @@ func (UnimplementedEmailServiceServer) SetMailListMode(context.Context, *SetMail
 }
 func (UnimplementedEmailServiceServer) SearchMail(context.Context, *SearchMailRequest) (*SearchMailResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SearchMail not implemented")
+}
+func (UnimplementedEmailServiceServer) ListRecipientHistorySuggestions(context.Context, *ListRecipientHistorySuggestionsRequest) (*ListRecipientHistorySuggestionsResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ListRecipientHistorySuggestions not implemented")
 }
 func (UnimplementedEmailServiceServer) GetInbound(context.Context, *GetInboundRequest) (*GetInboundResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetInbound not implemented")
@@ -2711,6 +2729,24 @@ func _EmailService_SearchMail_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EmailService_ListRecipientHistorySuggestions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRecipientHistorySuggestionsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmailServiceServer).ListRecipientHistorySuggestions(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmailService_ListRecipientHistorySuggestions_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmailServiceServer).ListRecipientHistorySuggestions(ctx, req.(*ListRecipientHistorySuggestionsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EmailService_GetInbound_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetInboundRequest)
 	if err := dec(in); err != nil {
@@ -3605,6 +3641,10 @@ var EmailService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SearchMail",
 			Handler:    _EmailService_SearchMail_Handler,
+		},
+		{
+			MethodName: "ListRecipientHistorySuggestions",
+			Handler:    _EmailService_ListRecipientHistorySuggestions_Handler,
 		},
 		{
 			MethodName: "GetInbound",
