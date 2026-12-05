@@ -43,6 +43,7 @@
           <span v-if="c.name && c.name !== c.email" class="opt-name">{{ c.name }}</span>
           <span class="opt-mail">{{ c.email }}</span>
           <span v-if="c.customerName" class="opt-company">{{ c.customerName }}</span>
+          <span v-else-if="c.lastContactAt" class="opt-company">{{ t('recipients.mailHistory') }}</span>
         </div>
       </el-option>
       <template #empty>
@@ -191,6 +192,8 @@ import type { SelectInstance } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { get, quietErrors } from '../api'
 import { countryName } from '../lib/countries'
+import { currentToken, tokenForMailbox } from '../lib/mailUnlock'
+import { mergeRecipientSuggestions, recipientEmailKey as emailKey, type RecipientSuggestion } from '../lib/recipientSuggestions'
 
 export interface Recipient {
   contactId?: string
@@ -210,7 +213,7 @@ interface CountryGroup {
   oneEachCount: string
 }
 
-const props = defineProps<{ modelValue: Recipient[]; label?: string }>()
+const props = defineProps<{ modelValue: Recipient[]; label?: string; accountId?: number }>()
 const emit = defineEmits<{ 'update:modelValue': [Recipient[]] }>()
 
 const { t, locale } = useI18n()
@@ -220,7 +223,7 @@ const picked = ref<string[]>([])
 const picker = ref<SelectInstance>()
 const pickerOpen = ref(false)
 const keyword = ref('')
-const suggestions = ref<Recipient[]>([])
+const suggestions = ref<RecipientSuggestion[]>([])
 const searching = ref(false)
 const searchFailed = ref(false)
 const bookOpen = ref(false)
@@ -254,7 +257,6 @@ function countAdded(g: CountryGroup): number {
 // details after the suggestion list has moved on to another query.
 const known = new Map<string, Recipient>()
 
-const emailKey = (email: string) => email.trim().toLowerCase()
 const isTypedAddress = (email: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)
 const allowCustomAddress = computed(() => isTypedAddress(keyword.value))
 const availableSuggestions = computed(() => {
@@ -268,6 +270,11 @@ const availableSuggestions = computed(() => {
 const unknownCount = computed(() => props.modelValue.filter((r) => !r.name).length)
 
 watch(() => props.modelValue, syncFromModel, { deep: true, immediate: true })
+watch(() => props.accountId, () => {
+  known.clear()
+  syncFromModel()
+  search(keyword.value)
+}, { flush: 'sync' })
 
 function syncFromModel() {
   props.modelValue.forEach((r) => known.set(emailKey(r.email), r))
@@ -300,16 +307,22 @@ function search(query: string) {
 }
 
 async function runSearch(q: string, mine: number) {
-  try {
-    const d = await get<{ contacts: Recipient[] }>('/mailing-contacts', { keyword: q, suggest: true }, quietErrors)
-    if (mine !== searchSeq) return
-    suggestions.value = d.contacts ?? []
-    suggestions.value.forEach((c) => known.set(emailKey(c.email), c))
-  } catch {
-    if (mine === searchSeq) searchFailed.value = true
-  } finally {
-    if (mine === searchSeq) searching.value = false
-  }
+  const accountId = props.accountId || 0
+  const proof = accountId > 0 ? tokenForMailbox(accountId) || currentToken() : ''
+  const [book, history] = await Promise.allSettled([
+    get<{ contacts: Recipient[] }>('/mailing-contacts', { keyword: q, suggest: true }, quietErrors),
+    proof
+      ? get<{ contacts: RecipientSuggestion[] }>('/mail-recipient-suggestions', { account_id: accountId, keyword: q },
+        { ...quietErrors, timeout: 3000, headers: { 'X-Mail-Unlock': proof } })
+      : Promise.resolve({ contacts: [] as RecipientSuggestion[] }),
+  ])
+  if (mine !== searchSeq) return
+  const fromBook = book.status === 'fulfilled' ? book.value.contacts ?? [] : []
+  const fromHistory = history.status === 'fulfilled' ? history.value.contacts ?? [] : []
+  suggestions.value = mergeRecipientSuggestions(fromBook, fromHistory, q)
+  fromBook.forEach((c) => known.set(emailKey(c.email), c))
+  searchFailed.value = book.status === 'rejected' && suggestions.value.length === 0
+  searching.value = false
 }
 
 function onPickerVisibility(open: boolean) {
@@ -344,8 +357,9 @@ function onChange(emails: string[]) {
   for (const email of emails) {
     const key = emailKey(email)
     if (recipients.has(key)) continue
-    const contact = existing.get(key) ?? known.get(key)
-    if (contact) recipients.set(key, contact)
+    const suggested = suggestions.value.find((c) => emailKey(c.email) === key)
+    const contact = existing.get(key) ?? suggested ?? known.get(key)
+    if (contact) recipients.set(key, { ...contact, customerName: contact.customerName ?? '' })
     else if (isTypedAddress(key)) recipients.set(key, { name: '', email: key, customerName: '' })
   }
   const next = [...recipients.values()]

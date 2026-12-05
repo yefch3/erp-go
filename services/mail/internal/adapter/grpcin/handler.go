@@ -1043,6 +1043,20 @@ func (h *Handler) SearchMail(ctx context.Context, req *mailv1.SearchMailRequest)
 	}, nil
 }
 
+func (h *Handler) ListRecipientHistorySuggestions(ctx context.Context, req *mailv1.ListRecipientHistorySuggestionsRequest) (*mailv1.ListRecipientHistorySuggestionsResponse, error) {
+	matches, err := h.svc.RecipientHistorySuggestions(ctx, grpcx.TenantID(ctx), operator(ctx).ID, req.GetAccountId(), req.GetKeyword())
+	if err != nil {
+		return nil, err
+	}
+	contacts := make([]*mailv1.RecipientHistorySuggestion, 0, len(matches))
+	for _, match := range matches {
+		contacts = append(contacts, &mailv1.RecipientHistorySuggestion{
+			Email: match.Email, Name: match.Name, LastContactAt: match.LastContactAt.Unix(), MatchRank: match.MatchRank,
+		})
+	}
+	return &mailv1.ListRecipientHistorySuggestionsResponse{Contacts: contacts}, nil
+}
+
 func (h *Handler) GetInbound(ctx context.Context, req *mailv1.GetInboundRequest) (*mailv1.GetInboundResponse, error) {
 	op := operator(ctx)
 	v, err := h.svc.GetInbound(ctx, grpcx.TenantID(ctx), op.ID, req.GetId())

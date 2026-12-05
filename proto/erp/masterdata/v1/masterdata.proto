@@ -505,6 +505,8 @@ message ListMailingContactsRequest {
   repeated int64 customer_ids = 2;
   // Short list of ranked, unique email addresses for autocomplete.
   bool suggest = 3;
+  // Exact addresses for resolving contact details in mailbox suggestions.
+  repeated string emails = 4;
 }
 
 message ListMailingContactsResponse {

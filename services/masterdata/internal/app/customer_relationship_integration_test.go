@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -97,6 +98,33 @@ func TestMailingContactSuggestions(t *testing.T) {
 		if err != nil || len(rows) != 0 {
 			t.Fatalf("want no suggestions for %q: rows=%#v, err=%v", keyword, rows, err)
 		}
+	}
+
+	rows, err = svc.ListMailingContactsByEmails(ownerCtx, tenant, []string{
+		" BUYER@EXAMPLE.COM ", "buyer@example.com", "buyer", "%", "blocked@example.com", "private@example.com",
+	}, nil)
+	if err != nil || len(rows) != 1 || rows[0].Email != "buyer@example.com" || rows[0].Name != "Purchasing" || rows[0].CustomerID != company {
+		t.Fatalf("exact lookup must only return the accessible, opted-in address: rows=%#v, err=%v", rows, err)
+	}
+
+	contact(company, "Receiving", "Shared@example.com", "ALLOWED")
+	rows, err = svc.ListMailingContactsByEmails(ownerCtx, tenant, []string{"shared@example.com"}, nil)
+	if err != nil || len(rows) != 1 || !strings.EqualFold(rows[0].Email, "shared@example.com") || rows[0].ContactID != 0 || rows[0].CustomerID != 0 || rows[0].Name != "" {
+		t.Fatalf("exact lookup must not guess between matching customer identities: rows=%#v, err=%v", rows, err)
+	}
+
+	rows, err = svc.ListMailingContactsByEmails(ownerCtx, tenant, []string{" "}, nil)
+	if err != nil || len(rows) != 0 {
+		t.Fatalf("a blank lookup must not list the address book: rows=%#v, err=%v", rows, err)
+	}
+
+	addresses := make([]string, 0, 15)
+	for i := range 15 {
+		addresses = append(addresses, fmt.Sprintf("support%d@example.com", i))
+	}
+	rows, err = svc.ListMailingContactsByEmails(ownerCtx, tenant, addresses, nil)
+	if err != nil || len(rows) != 12 {
+		t.Fatalf("exact lookup must be capped at 12: rows=%#v, err=%v", rows, err)
 	}
 }
 

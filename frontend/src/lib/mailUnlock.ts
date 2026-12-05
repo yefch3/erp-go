@@ -181,10 +181,16 @@ export function initialMailbox(from: {
  * 绑上的。调用方据此把登录门重新摆出来。
  */
 export function useMailbox(accountId: number): boolean {
-  const tok = readMap()[String(accountId)]
+  const tok = tokenForMailbox(accountId)
   if (!tok) return false
   localStorage.setItem(CURRENT, tok)
   return true
+}
+
+/** Read a mailbox proof for one request without switching the active mailbox. */
+export function tokenForMailbox(accountId: number): string {
+  const token = readMap()[String(accountId)]
+  return typeof token === 'string' ? token : ''
 }
 
 /** 此刻要发出去的那一把。没有就是空串。 */

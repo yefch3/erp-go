@@ -872,6 +872,7 @@ func (s *Server) Router() http.Handler {
 		// The address book the composer picks from. Gated on sending: it is
 		// only ever used to choose who a mail goes to.
 		r.With(s.perm("mail:email:write")).Get("/api/mailing-contacts", s.listMailingContacts)
+		r.With(s.perm("mail:email:read"), s.perm("mail:email:write")).Get("/api/mail-recipient-suggestions", s.listMailRecipientSuggestions)
 		// The same book grouped by country, and one country's worth of it.
 		// Same permission: this is the composer's picker, not the customer list.
 		r.With(s.perm("mail:email:write")).Get("/api/customer-countries", s.listCustomerCountries)

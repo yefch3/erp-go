@@ -327,6 +327,91 @@ func (s *Server) listMailingContacts(w http.ResponseWriter, r *http.Request) {
 	s.writeProto(w, resp)
 }
 
+type mailRecipientSuggestion struct {
+	Email         string `json:"email"`
+	Name          string `json:"name"`
+	LastContactAt int64  `json:"lastContactAt"`
+	MatchRank     int32  `json:"matchRank"`
+	ContactID     string `json:"contactId,omitempty"`
+	CustomerID    string `json:"customerId,omitempty"`
+	CustomerName  string `json:"customerName,omitempty"`
+}
+
+func (s *Server) listMailRecipientSuggestions(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "private, no-store")
+	ctx := r.Context()
+	query := r.URL.Query()
+	accountID, err := strconv.ParseInt(query.Get("account_id"), 10, 64)
+	op, hasOperator := grpcx.OperatorFromContext(ctx)
+	if err != nil || accountID <= 0 || !hasOperator || s.Unlock == nil {
+		s.writeError(w, http.StatusForbidden, "MAIL_HISTORY_LOCKED", "请先解锁发件邮箱")
+		return
+	}
+	// The composer may be sending from a different mailbox than the mailbox
+	// view. A failure here stays local to the selected sender's suggestions.
+	allowedAccountID, ok := s.Unlock.Check(ctx, op.TenantID, op.EmployeeID, r.Header.Get(mailUnlockHeader))
+	if !ok || allowedAccountID != accountID {
+		s.writeError(w, http.StatusForbidden, "MAIL_HISTORY_LOCKED", "请先解锁发件邮箱")
+		return
+	}
+
+	contacts := make([]mailRecipientSuggestion, 0)
+	if keyword := strings.TrimSpace(query.Get("keyword")); keyword != "" {
+		resp, err := s.Emails.ListRecipientHistorySuggestions(ctx, &mailv1.ListRecipientHistorySuggestionsRequest{
+			AccountId: allowedAccountID,
+			Keyword:   keyword,
+		})
+		if err != nil {
+			s.writeGRPCError(w, err)
+			return
+		}
+		for _, contact := range resp.GetContacts() {
+			contacts = append(contacts, mailRecipientSuggestion{
+				Email: contact.GetEmail(), Name: contact.GetName(), LastContactAt: contact.GetLastContactAt(), MatchRank: contact.GetMatchRank(),
+			})
+		}
+		s.enrichMailRecipientSuggestions(ctx, contacts)
+	}
+	writeUnlockJSON(w, struct {
+		Contacts []mailRecipientSuggestion `json:"contacts"`
+	}{Contacts: contacts})
+}
+
+func (s *Server) enrichMailRecipientSuggestions(ctx context.Context, contacts []mailRecipientSuggestion) {
+	if s.Customers == nil || len(contacts) == 0 {
+		return
+	}
+	emails := make([]string, 0, len(contacts))
+	for _, contact := range contacts {
+		emails = append(emails, contact.Email)
+	}
+	ctx, cancel := context.WithTimeout(ctx, time.Second)
+	defer cancel()
+	resp, err := s.Customers.ListMailingContacts(ctx, &mdv1.ListMailingContactsRequest{Emails: emails})
+	if err != nil {
+		return
+	}
+	byEmail := make(map[string]*mdv1.MailingContact, len(resp.GetContacts()))
+	for _, contact := range resp.GetContacts() {
+		// A bare address returned for an ambiguous match has no canonical identity.
+		if contact.GetContactId() > 0 && contact.GetCustomerId() > 0 {
+			byEmail[strings.ToLower(strings.TrimSpace(contact.GetEmail()))] = contact
+		}
+	}
+	for i := range contacts {
+		match := byEmail[strings.ToLower(strings.TrimSpace(contacts[i].Email))]
+		if match == nil {
+			continue
+		}
+		if name := match.GetName(); name != "" {
+			contacts[i].Name = name
+		}
+		contacts[i].ContactID = strconv.FormatInt(match.GetContactId(), 10)
+		contacts[i].CustomerID = strconv.FormatInt(match.GetCustomerId(), 10)
+		contacts[i].CustomerName = match.GetCustomerName()
+	}
+}
+
 // 写信窗口里还没发出去的附件，要一份能看一眼的地址。
 //
 // 不挂 requireMailUnlock：这几个文件是这个人自己刚从本机传上去的，还没进任何

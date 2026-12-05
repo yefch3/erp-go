@@ -872,11 +872,38 @@ func (s *Service) ListMailingContacts(ctx context.Context, tenantID int64, keywo
 		}
 		pattern = mailingSuggestionPattern.Replace(keyword)
 	}
+	return s.listMailingContacts(ctx, tenantID, keyword, pattern, customerIDs, []string{}, suggest)
+}
+
+// ListMailingContactsByEmails resolves the address book identity of mailbox
+// suggestions, including when the sender name differed from the book entry.
+func (s *Service) ListMailingContactsByEmails(ctx context.Context, tenantID int64, emails []string, customerIDs []int64) ([]store.ListMailingContactsRow, error) {
+	const maxAddresses = 12
+	normalized := make([]string, 0, maxAddresses)
+	seen := make(map[string]bool, maxAddresses)
+	for _, email := range emails {
+		email = strings.ToLower(strings.TrimSpace(email))
+		if email == "" || seen[email] {
+			continue
+		}
+		seen[email] = true
+		normalized = append(normalized, email)
+		if len(normalized) == maxAddresses {
+			break
+		}
+	}
+	if len(normalized) == 0 {
+		return nil, nil
+	}
+	return s.listMailingContacts(ctx, tenantID, "", "", customerIDs, normalized, true)
+}
+
+func (s *Service) listMailingContacts(ctx context.Context, tenantID int64, keyword, pattern string, customerIDs []int64, emails []string, suggest bool) ([]store.ListMailingContactsRow, error) {
 	if customerIDs == nil {
 		customerIDs = []int64{}
 	}
 	rows, err := s.q.ListMailingContacts(ctx, store.ListMailingContactsParams{AccessEmployeeID: customerAccessEmployee(ctx),
-		TenantID: tenantID, Keyword: keyword, KeywordPattern: pattern, CustomerIds: customerIDs, Suggest: suggest,
+		TenantID: tenantID, Keyword: keyword, KeywordPattern: pattern, CustomerIds: customerIDs, Emails: emails, Suggest: suggest,
 	})
 	for i, row := range rows {
 		// Equally ranked contacts at one address do not resolve to a single customer.
