@@ -2,11 +2,103 @@ package app
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"testing"
+	"time"
 
 	"github.com/sgao19/erp-go/pkg/pgdb"
 )
+
+func TestMailingContactSuggestions(t *testing.T) {
+	dsn := os.Getenv("MD_TEST_DSN")
+	if dsn == "" {
+		t.Skip("MD_TEST_DSN not set; skipping DB-backed test")
+	}
+	ctx := context.Background()
+	pool, err := pgdb.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+	svc := New(pool)
+	tenant := time.Now().UnixNano() / 1000
+	defer func() {
+		_, _ = pool.Exec(ctx, "DELETE FROM customer_owners WHERE tenant_id=$1", tenant)
+		_, _ = pool.Exec(ctx, "DELETE FROM customers WHERE tenant_id=$1", tenant)
+	}()
+	customer := func(code, name, shortName string, owner int64) int64 {
+		t.Helper()
+		var id int64
+		err := pool.QueryRow(ctx, "INSERT INTO customers(tenant_id, code, name, short_name) VALUES ($1,$2,$3,$4) RETURNING id",
+			tenant, code, name, shortName).Scan(&id)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := pool.Exec(ctx, "INSERT INTO customer_owners(tenant_id, customer_id, employee_id, employee_name, responsibility_code) VALUES ($1,$2,$3,'Sales','SALES')",
+			tenant, id, owner); err != nil {
+			t.Fatal(err)
+		}
+		return id
+	}
+	contact := func(id int64, name, email, permission string) {
+		t.Helper()
+		if _, err := pool.Exec(ctx, "INSERT INTO customer_contacts(tenant_id, customer_id, name, email, email_permission) VALUES ($1,$2,$3,$4,$5)",
+			tenant, id, name, email, permission); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	first := customer("FIRST", "AAA Services", "", 1)
+	second := customer("SECOND", "ZZZ Services", "", 1)
+	company := customer("COMPANY", "Boreal Trading", "Alex Supplies", 1)
+	private := customer("PRIVATE", "Private Customer", "", 2)
+	for i := range 15 {
+		contact(first, fmt.Sprintf("Support Alex %d", i), fmt.Sprintf("support%d@example.com", i), "ALLOWED")
+	}
+	contact(first, "Alex Finance", "shared@example.com", "ALLOWED")
+	contact(second, "Alex Logistics", "SHARED@example.com", "ALLOWED")
+	contact(second, "Alex", "exact@example.com", "ALLOWED")
+	contact(second, "Alex", "other@example.com", "ALLOWED")
+	contact(company, "Purchasing", "buyer@example.com", "ALLOWED")
+	contact(first, "Alex Opted Out", "blocked@example.com", "OPTED_OUT")
+	contact(private, "Alex", "private@example.com", "ALLOWED")
+	contact(first, "Ops%_Europe", "literal@example.com", "ALLOWED")
+	contact(first, "OpsXXEurope", "wildcard@example.com", "ALLOWED")
+
+	ownerCtx := WithCustomerAccess(ctx, 1)
+	rows, err := svc.ListMailingContacts(ownerCtx, tenant, " alex ", nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(rows) != 12 || rows[0].Email != "exact@example.com" || rows[1].Email != "other@example.com" {
+		t.Fatalf("want 12 suggestions starting with both exact names, got %#v", rows)
+	}
+	if rows[2].Email != "shared@example.com" || rows[3].Email != "buyer@example.com" {
+		t.Fatalf("contact and company prefixes must precede substring matches: %#v", rows)
+	}
+	if row := rows[2]; row.ContactID != 0 || row.Name != "" || row.CustomerID != 0 || row.CustomerName != "" {
+		t.Fatalf("shared address must not resolve to either identity: %#v", row)
+	}
+	rows, err = svc.ListMailingContacts(ownerCtx, tenant, "alex logistics", nil, true)
+	if err != nil || len(rows) != 1 || rows[0].CustomerID != second {
+		t.Fatalf("unambiguous name must retain its customer: rows=%#v, err=%v", rows, err)
+	}
+	rows, err = svc.ListMailingContacts(ownerCtx, tenant, "ops%_", nil, true)
+	if err != nil || len(rows) != 1 || rows[0].Email != "literal@example.com" {
+		t.Fatalf("wildcard characters must be literal in suggestions: rows=%#v, err=%v", rows, err)
+	}
+	rows, err = svc.ListMailingContacts(ownerCtx, tenant, "shared@example.com", nil, false)
+	if err != nil || len(rows) != 2 || rows[0].CustomerID != first || rows[1].CustomerID != second {
+		t.Fatalf("book must retain both records in company order: rows=%#v, err=%v", rows, err)
+	}
+	for _, keyword := range []string{"blocked", "private", ""} {
+		rows, err = svc.ListMailingContacts(ownerCtx, tenant, keyword, nil, true)
+		if err != nil || len(rows) != 0 {
+			t.Fatalf("want no suggestions for %q: rows=%#v, err=%v", keyword, rows, err)
+		}
+	}
+}
 
 // TestCustomerRelationshipLifecycle 覆盖 B2 最容易出错的三件事：主要联系人唯一、
 // 同员工同职责不能重复，以及每次关系变化都能在客户历史中追溯。
@@ -47,7 +139,7 @@ func TestCustomerRelationshipLifecycle(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	mailingContacts, err := svc.ListMailingContacts(ctx, 1, "optedout", nil)
+	mailingContacts, err := svc.ListMailingContacts(ctx, 1, "optedout", nil, false)
 	if err != nil {
 		t.Fatal(err)
 	}

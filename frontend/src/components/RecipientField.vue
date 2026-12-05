@@ -1,5 +1,5 @@
 <template>
-  <div class="recip-field">
+  <div class="recip-field" @keydown.capture="onRecipientKeydown">
     <!-- 输入框和它那几颗按钮**排在同一行**。
          从前按钮另起一行（「从通讯录选择 · 已选 N 人 · 清空」），三个收件
          人格子就是三条这样的行，写信框上半截被它们撑得要往下拉才看得见
@@ -13,36 +13,42 @@
          prefix and pick a suggestion, or open the address book and tick.
          Gmail's To field works this way and people expect it to. -->
     <el-select
+      ref="picker"
       v-model="picked"
       multiple
       filterable
       remote
-      allow-create
-      default-first-option
+      :allow-create="allowCustomAddress"
+      :default-first-option="allowCustomAddress"
+      :debounce="0"
       :reserve-keyword="false"
       :remote-method="search"
       :loading="searching"
       :placeholder="t('recipients.placeholder')"
+      :aria-label="label"
+      :fit-input-width="true"
+      popper-class="recipient-suggestion-popper"
       class="picker"
       @change="onChange"
+      @visible-change="onPickerVisibility"
     >
       <el-option
-        v-for="c in suggestions"
+        v-for="c in availableSuggestions"
         :key="c.email"
         :label="c.email"
         :value="c.email"
+        class="recipient-option"
       >
-        <div class="opt">
-          <span class="opt-name">{{ c.name }}</span>
+        <div class="opt" :title="c.email">
+          <span v-if="c.name && c.name !== c.email" class="opt-name">{{ c.name }}</span>
           <span class="opt-mail">{{ c.email }}</span>
-          <span class="opt-co">{{ c.customerName }}</span>
+          <span v-if="c.customerName" class="opt-company">{{ c.customerName }}</span>
         </div>
       </el-option>
-      <!-- Free-form entries carry no contact record, so nothing resolves the
-           {{contact_name}} variable for them. Said here rather than at send
-           time, when it is too late to fix cheaply. -->
       <template #empty>
-        <div class="empty">{{ t('recipients.typeToSearch') }}</div>
+        <div class="empty" role="status">
+          {{ t(searching ? 'recipients.searching' : searchFailed ? 'recipients.searchFailed' : keyword ? 'recipients.noSuggestions' : 'recipients.typeToSearch') }}
+        </div>
       </template>
     </el-select>
 
@@ -180,9 +186,10 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import type { SelectInstance } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import { get } from '../api'
+import { get, quietErrors } from '../api'
 import { countryName } from '../lib/countries'
 
 export interface Recipient {
@@ -203,15 +210,19 @@ interface CountryGroup {
   oneEachCount: string
 }
 
-const props = defineProps<{ modelValue: Recipient[] }>()
+const props = defineProps<{ modelValue: Recipient[]; label?: string }>()
 const emit = defineEmits<{ 'update:modelValue': [Recipient[]] }>()
 
 const { t, locale } = useI18n()
 const common = (k: string) => t(`common.${k}`)
 
 const picked = ref<string[]>([])
+const picker = ref<SelectInstance>()
+const pickerOpen = ref(false)
+const keyword = ref('')
 const suggestions = ref<Recipient[]>([])
 const searching = ref(false)
+const searchFailed = ref(false)
 const bookOpen = ref(false)
 const book = ref<Recipient[]>([])
 const bookKeyword = ref('')
@@ -243,72 +254,104 @@ function countAdded(g: CountryGroup): number {
 // details after the suggestion list has moved on to another query.
 const known = new Map<string, Recipient>()
 
+const emailKey = (email: string) => email.trim().toLowerCase()
+const isTypedAddress = (email: string) => /^[^\s@<>,;]+@[^\s@<>,;]+\.[^\s@<>,;]+$/.test(email)
+const allowCustomAddress = computed(() => isTypedAddress(keyword.value))
+const availableSuggestions = computed(() => {
+  const selected = new Set(picked.value.map(emailKey))
+  return suggestions.value.filter((c) => !selected.has(emailKey(c.email)))
+})
+
 // An address typed by hand resolves no contact name, so {{contact_name}}
 // would land in the needs-attention queue at send time. Warning now costs a
 // glance; finding out later costs a re-send.
 const unknownCount = computed(() => props.modelValue.filter((r) => !r.name).length)
 
-onMounted(() => {
-  syncFromModel()
-  void runSearch('')
-})
-
-watch(() => props.modelValue, syncFromModel, { deep: true })
+watch(() => props.modelValue, syncFromModel, { deep: true, immediate: true })
 
 function syncFromModel() {
-  props.modelValue.forEach((r) => known.set(r.email, r))
+  props.modelValue.forEach((r) => known.set(emailKey(r.email), r))
   const next = props.modelValue.map((r) => r.email)
   if (next.join('\u0000') !== picked.value.join('\u0000')) picked.value = next
 }
 
-// Trigram indexes need three characters to be selective, and el-select fires
-// its remote method on every keystroke — typing "klaus" would otherwise be
-// five round trips and five scans. Debounce plus a floor makes it one.
-const MIN_QUERY = 2
-const DEBOUNCE_MS = 250
+const DEBOUNCE_MS = 180
 let searchTimer: ReturnType<typeof setTimeout> | undefined
-// Guards against an earlier, slower response overwriting a later one.
 let searchSeq = 0
 
-function search(query: string) {
-  const q = query.trim()
+function resetSearch() {
   if (searchTimer) clearTimeout(searchTimer)
-  // An empty box lists the book; one stray character is not worth a query.
-  if (q !== '' && q.length < MIN_QUERY) {
-    searching.value = false
-    return
-  }
-  searching.value = true
-  searchTimer = setTimeout(() => void runSearch(q), DEBOUNCE_MS)
+  // Invalidate an older response as soon as the text changes, during the debounce too.
+  searchSeq++
+  keyword.value = ''
+  suggestions.value = []
+  searching.value = false
+  searchFailed.value = false
 }
 
-async function runSearch(q: string) {
-  const mine = ++searchSeq
+function search(query: string) {
+  resetSearch()
+  const q = query.trim()
+  if (!q) return
+  keyword.value = q
+  searching.value = true
+  const mine = searchSeq
+  searchTimer = setTimeout(() => void runSearch(q, mine), DEBOUNCE_MS)
+}
+
+async function runSearch(q: string, mine: number) {
   try {
-    const d = await get<{ contacts: Recipient[] }>('/mailing-contacts', { keyword: q })
+    const d = await get<{ contacts: Recipient[] }>('/mailing-contacts', { keyword: q, suggest: true }, quietErrors)
     if (mine !== searchSeq) return
     suggestions.value = d.contacts ?? []
-    suggestions.value.forEach((c) => known.set(c.email, c))
+    suggestions.value.forEach((c) => known.set(emailKey(c.email), c))
+  } catch {
+    if (mine === searchSeq) searchFailed.value = true
   } finally {
     if (mine === searchSeq) searching.value = false
   }
 }
 
-onBeforeUnmount(() => {
-  if (searchTimer) clearTimeout(searchTimer)
-})
+function onPickerVisibility(open: boolean) {
+  pickerOpen.value = open
+  if (!open) resetSearch()
+}
+
+async function onRecipientKeydown(event: KeyboardEvent) {
+  if (event.isComposing || !(event.target instanceof HTMLInputElement)) return
+  const email = event.target.value.trim()
+  const addTypedAddress = event.key === 'Enter' && isTypedAddress(email)
+  if (!addTypedAddress && !(event.key === 'Escape' && pickerOpen.value)) return
+  const activeOption = event.target.getAttribute('aria-activedescendant')
+  if (addTypedAddress && pickerOpen.value && activeOption && document.getElementById(activeOption)) return
+  event.preventDefault()
+  event.stopPropagation()
+  // Enter can arrive before Element Plus has rendered the free-form option.
+  if (addTypedAddress) onChange([...picked.value, email])
+  picker.value?.blur()
+  await nextTick()
+  picker.value?.focus()
+}
+
+onBeforeUnmount(resetSearch)
 
 // el-select hands back plain strings — both the ones picked from suggestions
 // and the ones typed freehand. Anything we have a contact for keeps its
 // details; the rest become a bare address, which is exactly what it is.
 function onChange(emails: string[]) {
-  emit(
-    'update:modelValue',
-    emails.map(
-      (e) =>
-        known.get(e) ?? { name: '', email: e.trim().toLowerCase(), customerName: '' },
-    ),
-  )
+  const existing = new Map(props.modelValue.map((r) => [emailKey(r.email), r]))
+  const recipients = new Map<string, Recipient>()
+  for (const email of emails) {
+    const key = emailKey(email)
+    if (recipients.has(key)) continue
+    const contact = existing.get(key) ?? known.get(key)
+    if (contact) recipients.set(key, contact)
+    else if (isTypedAddress(key)) recipients.set(key, { name: '', email: key, customerName: '' })
+  }
+  const next = [...recipients.values()]
+  picked.value = next.map((r) => r.email)
+  if (emails.some((email) => !existing.has(emailKey(email)))) resetSearch()
+  emit('update:modelValue', next)
 }
 
 function clearAll() {
@@ -320,15 +363,15 @@ async function loadBook() {
   loadingBook.value = true
   try {
     book.value = pickedCountries.value.size ? await countryContacts() : await searchContacts()
-    book.value.forEach((c) => known.set(c.email, c))
+    book.value.forEach((c) => known.set(emailKey(c.email), c))
     // Everything a country filter brought in starts ticked, so "everyone in
     // Brazil" is still one decision — but a visible one, with names attached
     // and an untick next to each. Rows the person is already writing to are
     // ticked too: leaving them clear would read as "these will be dropped".
     await nextTick()
-    const already = new Set(props.modelValue.map((r) => r.email))
+    const already = new Set(props.modelValue.map((r) => emailKey(r.email)))
     book.value.forEach((c) => {
-      if (pickedCountries.value.size || already.has(c.email)) {
+      if (pickedCountries.value.size || already.has(emailKey(c.email))) {
         bookTable.value?.toggleRowSelection(c, true)
       }
     })
@@ -364,8 +407,9 @@ async function countryContacts(): Promise<Recipient[]> {
   const seen = new Set<string>()
   const out: Recipient[] = []
   lists.flat().forEach((c) => {
-    if (seen.has(c.email)) return
-    seen.add(c.email)
+    const key = emailKey(c.email)
+    if (seen.has(key)) return
+    seen.add(key)
     out.push(c)
   })
   return out
@@ -450,13 +494,14 @@ function selectAllInBook() {
 // address book and the country chips so both obey the same rule.
 function mergeIn(incoming: Recipient[]): number {
   const merged = [...props.modelValue]
-  const seen = new Set(merged.map((r) => r.email))
+  const seen = new Set(merged.map((r) => emailKey(r.email)))
   let added = 0
   incoming.forEach((c) => {
-    if (seen.has(c.email)) return
-    seen.add(c.email)
+    const key = emailKey(c.email)
+    if (seen.has(key)) return
+    seen.add(key)
     merged.push(c)
-    known.set(c.email, c)
+    known.set(key, c)
     added++
   })
   if (added > 0) emit('update:modelValue', merged)
@@ -482,17 +527,31 @@ function addFromBook() {
 .book {
   flex: none;
 }
+.recipient-option {
+  height: auto;
+  min-height: 34px;
+  padding: 7px 10px;
+  line-height: 1.4;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+:global(.recipient-suggestion-popper .el-select-dropdown__wrap) {
+  max-height: min(300px, 42vh);
+}
 .opt {
   display: flex;
   align-items: baseline;
-  gap: 10px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  font-size: 12px;
+}
+.opt > span {
+  min-width: 0;
 }
 .opt-name {
   font-weight: 500;
 }
-.opt-mail,
-.opt-co {
-  font-size: 12px;
+.opt-company {
   color: var(--el-text-color-secondary);
 }
 .empty {

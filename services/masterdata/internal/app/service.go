@@ -859,16 +859,32 @@ func (s *Service) ActivateSupplier(ctx context.Context, tenantID, id, operatorID
 	})
 }
 
-// ListMailingContacts is the address book the mail composer picks from.
-// Unpaginated on purpose: the composer needs to search and multi-select
-// across the whole book, and the query caps itself at 500 rows.
-func (s *Service) ListMailingContacts(ctx context.Context, tenantID int64, keyword string, customerIDs []int64) ([]store.ListMailingContactsRow, error) {
+// Mailing suggestions match input literally, including LIKE metacharacters.
+var mailingSuggestionPattern = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+
+// ListMailingContacts serves the address book and the smaller ranked suggestions.
+func (s *Service) ListMailingContacts(ctx context.Context, tenantID int64, keyword string, customerIDs []int64, suggest bool) ([]store.ListMailingContactsRow, error) {
+	pattern := keyword
+	if suggest {
+		keyword = strings.TrimSpace(keyword)
+		if keyword == "" {
+			return nil, nil
+		}
+		pattern = mailingSuggestionPattern.Replace(keyword)
+	}
 	if customerIDs == nil {
 		customerIDs = []int64{}
 	}
-	return s.q.ListMailingContacts(ctx, store.ListMailingContactsParams{AccessEmployeeID: customerAccessEmployee(ctx),
-		TenantID: tenantID, Keyword: keyword, CustomerIds: customerIDs,
+	rows, err := s.q.ListMailingContacts(ctx, store.ListMailingContactsParams{AccessEmployeeID: customerAccessEmployee(ctx),
+		TenantID: tenantID, Keyword: keyword, KeywordPattern: pattern, CustomerIds: customerIDs, Suggest: suggest,
 	})
+	for i, row := range rows {
+		// Equally ranked contacts at one address do not resolve to a single customer.
+		if row.Identities > 1 {
+			rows[i] = store.ListMailingContactsRow{Email: row.Email}
+		}
+	}
+	return rows, err
 }
 
 // ListOwnerCountries 说每个业务员负责哪些国家的客户。

@@ -612,8 +612,8 @@ WITH hits AS (
       AND cc.email <> ''
       AND cc.status = 'ACTIVE'
       AND cc.email_permission = 'ALLOWED'
-      AND (cc.name ILIKE '%' || sqlc.arg(keyword)::text || '%'
-           OR cc.email ILIKE '%' || sqlc.arg(keyword)::text || '%')
+      AND (cc.name ILIKE '%' || sqlc.arg(keyword_pattern)::text || '%'
+           OR cc.email ILIKE '%' || sqlc.arg(keyword_pattern)::text || '%')
     UNION
     -- Matches on the company: uses the customer trigram index, then joins.
     SELECT cc.id
@@ -624,9 +624,9 @@ WITH hits AS (
       AND cc.email <> ''
       AND cc.status = 'ACTIVE'
       AND cc.email_permission = 'ALLOWED'
-      AND (c.name ILIKE '%' || sqlc.arg(keyword)::text || '%'
-           OR c.short_name ILIKE '%' || sqlc.arg(keyword)::text || '%')
-)
+      AND (c.name ILIKE '%' || sqlc.arg(keyword_pattern)::text || '%'
+           OR c.short_name ILIKE '%' || sqlc.arg(keyword_pattern)::text || '%')
+), candidates AS NOT MATERIALIZED (
 SELECT
     cc.id           AS contact_id,
     cc.name,
@@ -638,7 +638,17 @@ SELECT
     c.country,
     c.country_code,
     cc.language,
-    cc.email_categories
+    cc.email_categories,
+    cc.sort_order,
+    CASE
+        WHEN NOT sqlc.arg(suggest)::bool THEN 0
+        WHEN lower(sqlc.arg(keyword)::text) IN (lower(cc.name), lower(cc.email), lower(c.name), lower(c.short_name)) THEN 0
+        WHEN cc.name ILIKE sqlc.arg(keyword_pattern)::text || '%'
+          OR cc.email ILIKE sqlc.arg(keyword_pattern)::text || '%'
+          OR c.name ILIKE sqlc.arg(keyword_pattern)::text || '%'
+          OR c.short_name ILIKE sqlc.arg(keyword_pattern)::text || '%' THEN 1
+        ELSE 2
+    END AS match_rank
 FROM customer_contacts cc
 JOIN customers c ON c.id = cc.customer_id AND c.tenant_id = cc.tenant_id
 WHERE cc.tenant_id = sqlc.arg(tenant_id)::bigint
@@ -659,8 +669,31 @@ WHERE cc.tenant_id = sqlc.arg(tenant_id)::bigint
         AND (access_owner.start_date IS NULL OR access_owner.start_date <= CURRENT_DATE)
         AND (access_owner.end_date IS NULL OR access_owner.end_date >= CURRENT_DATE)
   ))
-ORDER BY COALESCE(NULLIF(btrim(c.short_name), ''), c.name), cc.is_primary DESC, cc.sort_order, cc.id
-LIMIT 500;
+), best_match_per_email AS (
+    SELECT DISTINCT ON (lower(btrim(email))) candidates.*,
+        count(*) OVER (PARTITION BY lower(btrim(email)), match_rank) AS identities
+    FROM candidates
+    WHERE sqlc.arg(suggest)::bool
+    ORDER BY lower(btrim(email)), match_rank, customer_name, is_primary DESC, sort_order, contact_id
+), selected AS (
+    (
+        SELECT candidates.*, 1::bigint AS identities
+        FROM candidates
+        WHERE NOT sqlc.arg(suggest)::bool
+        ORDER BY customer_name, is_primary DESC, sort_order, contact_id
+        LIMIT 500
+    )
+    UNION ALL
+    (
+        SELECT * FROM best_match_per_email
+        ORDER BY match_rank, customer_name, is_primary DESC, sort_order, contact_id
+        LIMIT 12
+    )
+)
+SELECT contact_id, name, title, email, is_primary, customer_id, customer_name,
+    country, country_code, language, email_categories, identities::bigint
+FROM selected
+ORDER BY match_rank, customer_name, is_primary DESC, sort_order, contact_id;
 
 
 -- name: ListCustomerCountries :many

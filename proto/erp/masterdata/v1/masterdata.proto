@@ -503,6 +503,8 @@ message ListMailingContactsRequest {
   string keyword = 1;
   // Contacts of these customers only. Empty means every active customer.
   repeated int64 customer_ids = 2;
+  // Short list of ranked, unique email addresses for autocomplete.
+  bool suggest = 3;
 }
 
 message ListMailingContactsResponse {
