@@ -174,6 +174,9 @@ func TestMailRecipientSuggestionsRequireUnlockForTheRequestedAccount(t *testing.
 	if want := []string{"contact@example.test", "shared@example.test"}; !reflect.DeepEqual(book.request.GetEmails(), want) {
 		t.Fatalf("book lookup emails %v, want %v", book.request.GetEmails(), want)
 	}
+	if !book.request.GetSuggest() || book.request.GetKeyword() != "" {
+		t.Fatal("old masterdata must see a blank suggestion query during rollout")
+	}
 	var result struct {
 		Contacts []mailRecipientSuggestion
 	}

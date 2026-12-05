@@ -387,7 +387,9 @@ func (s *Server) enrichMailRecipientSuggestions(ctx context.Context, contacts []
 	}
 	ctx, cancel := context.WithTimeout(ctx, time.Second)
 	defer cancel()
-	resp, err := s.Customers.ListMailingContacts(ctx, &mdv1.ListMailingContactsRequest{Emails: emails})
+	// Old masterdata instances ignore Emails during rollout. Empty keyword in
+	// suggestion mode returns no matches instead of listing the address book.
+	resp, err := s.Customers.ListMailingContacts(ctx, &mdv1.ListMailingContactsRequest{Suggest: true, Emails: emails})
 	if err != nil {
 		return
 	}
