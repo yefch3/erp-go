@@ -445,6 +445,7 @@ func (s *Server) Router() http.Handler {
 		r.With(s.perm("shipping:schedule:read")).Get("/api/shipping/contract-handoffs/{id}/requote-options", s.listContractShippingRequoteOptions)
 		r.With(s.perm("shipping:schedule:write")).Post("/api/shipping/contract-handoffs/{id}/draft", s.saveContractShippingRequoteDraft)
 		r.With(s.perm("shipping:schedule:read")).Get("/api/shipping/contract-handoffs/{id}/negotiations", s.listShippingNegotiations)
+		r.With(s.perm("shipping:schedule:write")).Post("/api/shipping/contract-handoffs/{id}/withdraw", s.withdrawShippingDraft)
 		r.With(s.perm("shipping:schedule:write")).Post("/api/shipping/contract-handoffs/{id}/negotiations", s.updateShippingNegotiation)
 		r.With(s.perm("shipping:schedule:write")).Post("/api/shipping/contract-handoffs/{id}/select-draft", s.selectContractShippingRequoteDraft)
 		r.With(s.perm("shipping:schedule:write")).Delete("/api/shipping/contract-handoffs/{id}/requote-options/{optionID}", s.deleteContractShippingRequoteOption)

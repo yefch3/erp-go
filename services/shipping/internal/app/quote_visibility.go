@@ -180,7 +180,13 @@ func (s *Service) ReadHandoff(ctx context.Context, tenant, id int64, inquiry boo
 	if len(rows) == 0 {
 		return ContractHandoff{}, apierr.NotFound("SHIPPING_HANDOFF_NOT_FOUND", "物流任务不存在")
 	}
-	return rows[0], nil
+	result := rows[0]
+	if !inquiry && result.InquiryParentID > 0 && (result.Status == "DRAFT" || result.Status == "PENDING_APPROVAL") {
+		if err := s.populateDraftDetail(ctx, tenant, &result, op); err != nil {
+			return ContractHandoff{}, err
+		}
+	}
+	return result, nil
 }
 
 func (s *Service) CanManageOthersQuotes(ctx context.Context, op Operator) (bool, error) {
