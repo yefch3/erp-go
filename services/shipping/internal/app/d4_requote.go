@@ -38,6 +38,8 @@ type ContractUpload struct {
 	Expires  int32
 }
 type ContractHandoff struct {
+	OriginalFreightAmount, OriginalFreightCurrency, NegotiationAssignee                                                                                                                                                                                                                                                         string
+	CanWithdrawDraft, CanWithdrawApproval                                                                                                                                                                                                                                                                                       bool
 	InquiryParentID                                                                                                                                                                                                                                                                                                             int64
 	NegotiationStatus                                                                                                                                                                                                                                                                                                           string
 	NegotiationRemark                                                                                                                                                                                                                                                                                                           string
@@ -431,11 +433,22 @@ func (s *Service) SubmitFinalRequote(ctx context.Context, tenantID, id int64, in
 		fields["etd"], fields["payment_terms"] = in.FinalETD, in.PaymentTerms
 	}
 	summary, _ := json.Marshal(fields)
-	instance, err := s.approvals.Submit(ctx, ApprovalSubmission{BizType: BizTypeShippingRequote, BizID: id, BizNo: v.ContractNo, Summary: string(summary), SubmitterID: op.ID, SubmitterName: op.Name, Amount: amount.StringFixed(2)})
-	if err != nil {
-		return v, err
-	}
-	_, err = s.pool.Exec(ctx, `UPDATE contract_shipping_handoffs SET approval_instance_id=$3,status='PENDING_APPROVAL',return_reason='',operator_id=$4,operator_name=$5,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND status='DRAFT'`, tenantID, id, instance, op.ID, op.Name)
+	err = pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
+		var locked int64
+		err := tx.QueryRow(ctx, `SELECT id FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 AND status='DRAFT' AND updated_at::text=$3 FOR UPDATE`, tenantID, id, v.UpdatedAt).Scan(&locked)
+		if err == pgx.ErrNoRows {
+			return negotiationUnavailable()
+		}
+		if err != nil {
+			return err
+		}
+		instance, err := s.approvals.Submit(ctx, ApprovalSubmission{BizType: BizTypeShippingRequote, BizID: id, BizNo: v.ContractNo, Summary: string(summary), SubmitterID: op.ID, SubmitterName: op.Name, Amount: amount.StringFixed(2)})
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `UPDATE contract_shipping_handoffs SET approval_instance_id=$3,status='PENDING_APPROVAL',return_reason='',operator_id=$4,operator_name=$5,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND status='DRAFT'`, tenantID, id, instance, op.ID, op.Name)
+		return err
+	})
 	if err != nil {
 		return v, err
 	}

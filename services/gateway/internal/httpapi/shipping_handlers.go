@@ -831,6 +831,19 @@ func (s *Server) correctShippingPortMetadata(w http.ResponseWriter, r *http.Requ
 	s.writeProto(w, out)
 }
 
+func (s *Server) withdrawShippingDraft(w http.ResponseWriter, r *http.Request) {
+	req := &shippingv1.WithdrawShippingDraftRequest{}
+	if !s.decodeBody(w, r, req) {
+		return
+	}
+	req.Id = idFromPath(r)
+	resp, err := s.Shipping.WithdrawShippingDraft(r.Context(), req)
+	if err != nil {
+		s.writeGRPCError(w, err)
+		return
+	}
+	s.writeProto(w, resp)
+}
 func (s *Server) listShippingNegotiations(w http.ResponseWriter, r *http.Request) {
 	resp, err := s.Shipping.ListShippingNegotiations(r.Context(), &shippingv1.ListShippingNegotiationsRequest{HandoffId: idFromPath(r)})
 	if err != nil {

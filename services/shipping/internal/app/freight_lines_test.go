@@ -1,6 +1,9 @@
 package app
 
-import "testing"
+import (
+	"context"
+	"testing"
+)
 
 func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 	ctx, pool, tenant := deliveryTestDB(t)
@@ -96,4 +99,70 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 			t.Fatal("wrong draft visibility", c)
 		}
 	}
+
+	// Withdrawing approval keeps the draft; withdrawing the draft reopens only its specification.
+	tasks, err := svc.ListNegotiations(ctx, tenant, batch, a)
+	if err != nil || len(tasks) != 1 {
+		t.Fatal(tasks, err)
+	}
+	task := tasks[0]
+	draft, err := svc.ReadHandoff(ctx, tenant, task.DraftID, false, a)
+	if err != nil || !draft.CanWithdrawDraft || draft.OriginalFreightAmount != "1200.00" {
+		t.Fatal(draft, err)
+	}
+	approvals := &draftWithdrawalRecorder{}
+	svc.UseApprovals(approvals)
+	pending, err := svc.SubmitFinalRequote(ctx, tenant, draft.ID, FinalRequoteInput{}, a)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "PENDING_APPROVAL", pending.UpdatedAt, m); err == nil {
+		t.Fatal("non-submitter withdrew approval")
+	}
+	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "PENDING_APPROVAL", pending.UpdatedAt, a); err != nil || approvals.instance != pending.ApprovalInstanceID {
+		t.Fatal(approvals, err)
+	}
+	restored, err := svc.ReadHandoff(ctx, tenant, draft.ID, false, a)
+	if err != nil || restored.Status != "DRAFT" || restored.ApprovalInstanceID != 0 || restored.ID != draft.ID {
+		t.Fatal(restored, err)
+	}
+	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "DRAFT", restored.UpdatedAt, b); err == nil {
+		t.Fatal("foreign draft withdrawn")
+	}
+	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "DRAFT", restored.UpdatedAt, a); err != nil {
+		t.Fatal(err)
+	}
+	taskRows, err := svc.ListNegotiations(ctx, tenant, batch, a)
+	if err != nil || len(taskRows) != 1 || taskRows[0].Status != "ASSIGNED" || taskRows[0].DraftID != 0 || taskRows[0].Amount != "900.00" || taskRows[0].Remark != "Agreed" {
+		t.Fatal(taskRows, err)
+	}
+	other, err := svc.ListNegotiations(ctx, tenant, batch, b)
+	if err != nil || len(other) != 1 || other[0].Status != "GENERATED" {
+		t.Fatal(other, err)
+	}
+	change := NegotiationChange{Action: "confirm_draft", TaskID: task.ID, OptionID: task.Original.ID, NegotiationTerms: NegotiationTerms{Amount: "850", Remark: "Revised"}}
+	if err = svc.UpdateNegotiation(ctx, tenant, batch, change, a); err != nil {
+		t.Fatal(err)
+	}
+	again, err := svc.ReadHandoff(ctx, tenant, draft.ID, false, a)
+	if err != nil || again.Status != "DRAFT" || again.FinalFreightAmount != "850.00" || again.NegotiationRemark != "Revised" {
+		t.Fatal(again, err)
+	}
+	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "DRAFT", restored.UpdatedAt, a); err == nil {
+		t.Fatal("stale click withdrew regenerated draft")
+	}
+	resubmitted, err := svc.SubmitFinalRequote(ctx, tenant, again.ID, FinalRequoteInput{}, a)
+	if err != nil || resubmitted.ID != draft.ID || resubmitted.Status != "PENDING_APPROVAL" || approvals.input.Amount != "850.00" {
+		t.Fatal("resubmit revised draft", resubmitted, err)
+	}
+}
+
+type draftWithdrawalRecorder struct {
+	laycanApprovalRecorder
+	instance int64
+}
+
+func (r *draftWithdrawalRecorder) Withdraw(_ context.Context, instance int64) error {
+	r.instance = instance
+	return nil
 }
