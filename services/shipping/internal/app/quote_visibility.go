@@ -27,7 +27,7 @@ func (s *Service) quotePermission(ctx context.Context, op Operator, permission s
 // Project only demand fields into the inquiry workspace. For example, Remark
 // on the handoff becomes the winning quote's note once an order is selected.
 func inquiryDemand(h ContractHandoff) ContractHandoff {
-	return ContractHandoff{ID: h.ID, InquiryParentID: h.InquiryParentID, ContractID: h.ContractID, ContractNo: h.ContractNo, VersionNo: h.VersionNo,
+	return ContractHandoff{ContractDeliveryDate: h.ContractDeliveryDate, ContractIncoterm: h.ContractIncoterm, ID: h.ID, InquiryParentID: h.InquiryParentID, ContractID: h.ContractID, ContractNo: h.ContractNo, VersionNo: h.VersionNo,
 		ContractVersionID: h.ContractVersionID, BatchNo: h.BatchNo, CustomerID: h.CustomerID, CustomerName: h.CustomerName,
 		PortOfLoading: h.PortOfLoading, PortOfDischarge: h.PortOfDischarge, Status: h.Status, AllocationStatus: h.AllocationStatus,
 		PresaleReferencesJSON: h.PresaleReferencesJSON, CarrierForwarder: h.CarrierForwarder, ServiceOptionName: h.ServiceOptionName, Currency: h.Currency, FreightAmount: h.FreightAmount, EstimatedDeparture: h.EstimatedDeparture, EstimatedArrival: h.EstimatedArrival, SourceSalesRemark: h.SourceSalesRemark, CargoItems: h.CargoItems, CreatedAt: h.CreatedAt}

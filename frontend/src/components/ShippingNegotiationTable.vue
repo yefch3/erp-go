@@ -15,6 +15,7 @@
       <div class="spec">
         <strong>{{cargoById.get(row.original.contractItemId)?.productName || specLabel(row.original.contractItemId)}}</strong>
         <span>{{cargoById.get(row.original.contractItemId)?.specification}}</span>
+        <small v-if="cargoById.get(row.original.contractItemId)?.remark || cargoById.get(row.original.contractItemId)?.cargoSupplement">{{t('shipping.cargoDescription')}} · {{[cargoById.get(row.original.contractItemId)?.remark,cargoById.get(row.original.contractItemId)?.cargoSupplement].filter(Boolean).join(' · ')}}</small>
       </div>
     </template></el-table-column>
     <el-table-column :label="t('shipping.cargoQuantity')" width="116" align="center"><template #default="{row}">
@@ -67,7 +68,7 @@ import {useAuthStore} from '../stores/auth'
 import {post} from '../api'
 import {generateNegotiationDrafts,type ShippingNegotiation} from '../lib/shippingInquiryView'
 
-const props=defineProps<{tasks:ShippingNegotiation[];cargo:{contractItemId:string;productName:string;specification:string;quantity:string;uomCode:string}[];specLabel:(id:string)=>string;editable:boolean;delegate:boolean;manager:boolean;handoff:string}>()
+const props=defineProps<{tasks:ShippingNegotiation[];cargo:{contractItemId:string;productName:string;specification:string;remark?:string;cargoSupplement?:string;quantity:string;uomCode:string}[];specLabel:(id:string)=>string;editable:boolean;delegate:boolean;manager:boolean;handoff:string}>()
 const emit=defineEmits<{updated:[];generated:[]}>()
 const auth=useAuthStore(), router=useRouter(), {t}=useI18n()
 const checked=ref<string[]>([]), busy=ref(false), feedback=ref('')

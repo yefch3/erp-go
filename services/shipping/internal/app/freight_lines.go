@@ -32,16 +32,22 @@ func lineDraft(ctx context.Context, tx pgx.Tx, tenant, batch, item int64) (int64
 		return 0, err
 	}
 	var draft int64
-	err := tx.QueryRow(ctx, `INSERT INTO contract_shipping_handoffs(tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,customer_id,customer_name,currency,port_of_loading,port_of_discharge,shipment_group_key,source_sales_remark,presale_references_json,allocation_status,status,inquiry_parent_id,inquiry_item_id)
- SELECT tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,customer_id,customer_name,currency,port_of_loading,port_of_discharge,shipment_group_key,source_sales_remark,presale_references_json,allocation_status,'WAITING_REQUOTE',id,$3
+	err := tx.QueryRow(ctx, `INSERT INTO contract_shipping_handoffs(tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,customer_id,customer_name,currency,port_of_loading,port_of_discharge,shipment_group_key,source_sales_remark,presale_references_json,allocation_status,contract_delivery_date,contract_incoterm,status,inquiry_parent_id,inquiry_item_id)
+ SELECT tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,customer_id,customer_name,currency,port_of_loading,port_of_discharge,shipment_group_key,source_sales_remark,presale_references_json,allocation_status,contract_delivery_date,contract_incoterm,'WAITING_REQUOTE',id,$3
  FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 AND inquiry_parent_id IS NULL
  ON CONFLICT(tenant_id,inquiry_parent_id,inquiry_item_id) WHERE inquiry_parent_id IS NOT NULL
- DO UPDATE SET updated_at=now() WHERE contract_shipping_handoffs.status='RETURNED' RETURNING id`, tenant, batch, item).Scan(&draft)
+ DO UPDATE SET contract_delivery_date=excluded.contract_delivery_date,contract_incoterm=excluded.contract_incoterm,updated_at=now() WHERE contract_shipping_handoffs.status='RETURNED' RETURNING id`, tenant, batch, item).Scan(&draft)
 	if err != nil {
 		return 0, err
 	}
 	_, err = tx.Exec(ctx, `INSERT INTO contract_shipping_handoff_cargo(tenant_id,handoff_id,contract_item_id,line_no,product_code,product_name,specification,quantity,uom_code,remark)
  SELECT tenant_id,$4,contract_item_id,line_no,product_code,product_name,specification,quantity,uom_code,remark FROM contract_shipping_handoff_cargo WHERE tenant_id=$1 AND handoff_id=$2 AND contract_item_id=$3
  ON CONFLICT(tenant_id,handoff_id,contract_item_id) DO UPDATE SET line_no=excluded.line_no,product_code=excluded.product_code,product_name=excluded.product_name,specification=excluded.specification,quantity=excluded.quantity,uom_code=excluded.uom_code,remark=excluded.remark`, tenant, batch, item, draft)
+	if err != nil {
+		return 0, err
+	}
+	_, err = tx.Exec(ctx, `INSERT INTO shipping_cargo_descriptions(tenant_id,handoff_id,contract_item_id,supplement)
+        SELECT $1,$4,$3,coalesce((SELECT supplement FROM shipping_cargo_descriptions WHERE tenant_id=$1 AND handoff_id=$2 AND contract_item_id=$3),'')
+        ON CONFLICT(tenant_id,handoff_id,contract_item_id) DO UPDATE SET supplement=excluded.supplement`, tenant, batch, item, draft)
 	return draft, err
 }

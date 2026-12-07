@@ -16,6 +16,8 @@ import (
 const BizTypeShippingRequote = "SHIPPING_REQUOTE"
 
 type FreightLine struct {
+	CargoSupplement                *string
+	PreviousCargoSupplement        string
 	ContractItemID                 int64
 	Amount, LaycanStart, LaycanEnd string
 }
@@ -38,6 +40,7 @@ type ContractUpload struct {
 	Expires  int32
 }
 type ContractHandoff struct {
+	ContractDeliveryDate, ContractIncoterm                                                                                                                                                                                                                                                                                      string
 	OriginalFreightAmount, OriginalFreightCurrency, NegotiationAssignee                                                                                                                                                                                                                                                         string
 	CanWithdrawDraft, CanWithdrawApproval                                                                                                                                                                                                                                                                                       bool
 	InquiryParentID                                                                                                                                                                                                                                                                                                             int64
@@ -65,6 +68,7 @@ type ContractHandoff struct {
 	CargoItems                                                                                                                                                                                                                                                                                                                  []ContractShippingCargoItem
 }
 type ContractShippingCargoItem struct {
+	CargoSupplement                                                    string
 	QuoteClosed                                                        bool
 	DraftHandoffID                                                     int64
 	ID, ContractItemID                                                 int64
@@ -72,12 +76,12 @@ type ContractShippingCargoItem struct {
 	ProductCode, ProductName, Specification, Quantity, UomCode, Remark string
 }
 
-const handoffSelect = `SELECT presale_references_json,allocation_status,id,contract_id,contract_no,contract_version_id,version_no,customer_id,customer_name,batch_no,shipment_group_key,carrier_forwarder,service_option_name,customer_managed,currency,freight_amount::text,charge_basis,port_of_loading,port_of_discharge,coalesce(estimated_departure::text,''),coalesce(estimated_arrival::text,''),coalesce(valid_until::text,''),remark,source_sales_remark,status,coalesce(schedule_id,0),created_at::text,final_forwarder_id,final_forwarder_name,actual_carrier_id,actual_carrier_name,final_service_option,final_currency,final_freight_amount::text,coalesce(final_etd::text,''),coalesce(final_eta::text,''),payment_terms,forwarder_contract_no,coalesce(approval_instance_id,0),return_reason,operator_name,signed_contract_key,signed_contract_name,coalesce(signed_contract_uploaded_at::text,''),coalesce(contract_verified_at::text,''),contract_verified_by_name,coalesce(payment_requested_at::text,''),updated_at::text,coalesce((SELECT m.order_no FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),''),coalesce((SELECT m.amount_missing FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),false),coalesce((SELECT m.linked_contract_id FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),0),forwarder_contract_no_generated,coalesce(laycan_start::text,''),coalesce(laycan_end::text,''),coalesce(selected_quote_id,0),coalesce(quote_selected_by,0),
+const handoffSelect = `SELECT contract_delivery_date,contract_incoterm,presale_references_json,allocation_status,id,contract_id,contract_no,contract_version_id,version_no,customer_id,customer_name,batch_no,shipment_group_key,carrier_forwarder,service_option_name,customer_managed,currency,freight_amount::text,charge_basis,port_of_loading,port_of_discharge,coalesce(estimated_departure::text,''),coalesce(estimated_arrival::text,''),coalesce(valid_until::text,''),remark,source_sales_remark,status,coalesce(schedule_id,0),created_at::text,final_forwarder_id,final_forwarder_name,actual_carrier_id,actual_carrier_name,final_service_option,final_currency,final_freight_amount::text,coalesce(final_etd::text,''),coalesce(final_eta::text,''),payment_terms,forwarder_contract_no,coalesce(approval_instance_id,0),return_reason,operator_name,signed_contract_key,signed_contract_name,coalesce(signed_contract_uploaded_at::text,''),coalesce(contract_verified_at::text,''),contract_verified_by_name,coalesce(payment_requested_at::text,''),updated_at::text,coalesce((SELECT m.order_no FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),''),coalesce((SELECT m.amount_missing FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),false),coalesce((SELECT m.linked_contract_id FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),0),forwarder_contract_no_generated,coalesce(laycan_start::text,''),coalesce(laycan_end::text,''),coalesce(selected_quote_id,0),coalesce(quote_selected_by,0),
  coalesce((SELECT o.created_by FROM shipping_execution_requote_options o WHERE o.tenant_id=contract_shipping_handoffs.tenant_id AND o.handoff_id=coalesce(contract_shipping_handoffs.inquiry_parent_id,contract_shipping_handoffs.id) AND o.id=contract_shipping_handoffs.selected_quote_id),0),negotiation_remark,coalesce(inquiry_parent_id,0) FROM contract_shipping_handoffs`
 
 func scanHandoff(row pgx.Row) (ContractHandoff, error) {
 	var v ContractHandoff
-	err := row.Scan(&v.PresaleReferencesJSON, &v.AllocationStatus, &v.ID, &v.ContractID, &v.ContractNo, &v.ContractVersionID, &v.VersionNo, &v.CustomerID, &v.CustomerName, &v.BatchNo, &v.ShipmentGroupKey, &v.CarrierForwarder, &v.ServiceOptionName, &v.CustomerManaged, &v.Currency, &v.FreightAmount, &v.ChargeBasis, &v.PortOfLoading, &v.PortOfDischarge, &v.EstimatedDeparture, &v.EstimatedArrival, &v.ValidUntil, &v.Remark, &v.SourceSalesRemark, &v.Status, &v.ScheduleID, &v.CreatedAt, &v.FinalForwarderID, &v.FinalForwarderName, &v.ActualCarrierID, &v.ActualCarrierName, &v.FinalServiceOption, &v.FinalCurrency, &v.FinalFreightAmount, &v.FinalETD, &v.FinalETA, &v.PaymentTerms, &v.ForwarderContractNo, &v.ApprovalInstanceID, &v.ReturnReason, &v.OperatorName, &v.SignedContractKey, &v.SignedContractName, &v.SignedContractUploadedAt, &v.ContractVerifiedAt, &v.ContractVerifiedByName, &v.PaymentRequestedAt, &v.UpdatedAt, &v.ManualOrderNo, &v.AmountMissing, &v.LinkedContractID, &v.ForwarderContractNoGenerated, &v.LaycanStart, &v.LaycanEnd, &v.SelectedQuoteID, &v.SelectedByID, &v.SelectedAuthorID, &v.NegotiationRemark, &v.InquiryParentID)
+	err := row.Scan(&v.ContractDeliveryDate, &v.ContractIncoterm, &v.PresaleReferencesJSON, &v.AllocationStatus, &v.ID, &v.ContractID, &v.ContractNo, &v.ContractVersionID, &v.VersionNo, &v.CustomerID, &v.CustomerName, &v.BatchNo, &v.ShipmentGroupKey, &v.CarrierForwarder, &v.ServiceOptionName, &v.CustomerManaged, &v.Currency, &v.FreightAmount, &v.ChargeBasis, &v.PortOfLoading, &v.PortOfDischarge, &v.EstimatedDeparture, &v.EstimatedArrival, &v.ValidUntil, &v.Remark, &v.SourceSalesRemark, &v.Status, &v.ScheduleID, &v.CreatedAt, &v.FinalForwarderID, &v.FinalForwarderName, &v.ActualCarrierID, &v.ActualCarrierName, &v.FinalServiceOption, &v.FinalCurrency, &v.FinalFreightAmount, &v.FinalETD, &v.FinalETA, &v.PaymentTerms, &v.ForwarderContractNo, &v.ApprovalInstanceID, &v.ReturnReason, &v.OperatorName, &v.SignedContractKey, &v.SignedContractName, &v.SignedContractUploadedAt, &v.ContractVerifiedAt, &v.ContractVerifiedByName, &v.PaymentRequestedAt, &v.UpdatedAt, &v.ManualOrderNo, &v.AmountMissing, &v.LinkedContractID, &v.ForwarderContractNoGenerated, &v.LaycanStart, &v.LaycanEnd, &v.SelectedQuoteID, &v.SelectedByID, &v.SelectedAuthorID, &v.NegotiationRemark, &v.InquiryParentID)
 	return v, err
 }
 func (s *Service) GetContractHandoff(ctx context.Context, tenantID, id int64) (ContractHandoff, error) {
@@ -89,14 +93,14 @@ func (s *Service) GetContractHandoff(ctx context.Context, tenantID, id int64) (C
 		v.SignedContractURL, _ = s.files.PresignDownload(ctx, v.SignedContractKey, v.SignedContractName)
 	}
 	if err == nil {
-		rows, cargoErr := s.pool.Query(ctx, `SELECT id,contract_item_id,line_no,product_code,product_name,specification,quantity::text,uom_code,remark FROM contract_shipping_handoff_cargo WHERE tenant_id=$1 AND handoff_id=$2 ORDER BY line_no,id`, tenantID, id)
+		rows, cargoErr := s.pool.Query(ctx, `SELECT id,contract_item_id,line_no,product_code,product_name,specification,quantity::text,uom_code,remark,coalesce((SELECT supplement FROM shipping_cargo_descriptions d WHERE d.handoff_id=c.handoff_id AND d.tenant_id=c.tenant_id AND d.contract_item_id=c.contract_item_id),'') FROM contract_shipping_handoff_cargo c WHERE tenant_id=$1 AND handoff_id=$2 ORDER BY line_no,id`, tenantID, id)
 		if cargoErr != nil {
 			return v, cargoErr
 		}
 		defer rows.Close()
 		for rows.Next() {
 			var item ContractShippingCargoItem
-			if cargoErr = rows.Scan(&item.ID, &item.ContractItemID, &item.LineNo, &item.ProductCode, &item.ProductName, &item.Specification, &item.Quantity, &item.UomCode, &item.Remark); cargoErr != nil {
+			if cargoErr = rows.Scan(&item.ID, &item.ContractItemID, &item.LineNo, &item.ProductCode, &item.ProductName, &item.Specification, &item.Quantity, &item.UomCode, &item.Remark, &item.CargoSupplement); cargoErr != nil {
 				return v, cargoErr
 			}
 			v.CargoItems = append(v.CargoItems, item)
@@ -246,6 +250,19 @@ func (s *Service) SaveFinalRequoteDraft(ctx context.Context, tenantID, id int64,
 			amount, err := validateCandidateQuote(in)
 			if err != nil {
 				return err
+			}
+			if line.CargoSupplement != nil && !legacy {
+				var current string
+				if err := tx.QueryRow(ctx, `SELECT coalesce((SELECT supplement FROM shipping_cargo_descriptions WHERE tenant_id=$1 AND handoff_id=$2 AND contract_item_id=$3),'')`, tenantID, id, line.ContractItemID).Scan(&current); err != nil {
+					return err
+				}
+				next := strings.TrimSpace(*line.CargoSupplement)
+				if current != next && current != line.PreviousCargoSupplement {
+					return apierr.Conflict("SHIPPING_CARGO_CHANGED", "货物描述已更新，请刷新后再保存")
+				}
+				if _, err := tx.Exec(ctx, `INSERT INTO shipping_cargo_descriptions(tenant_id,handoff_id,contract_item_id,supplement) VALUES($1,$2,$3,$4) ON CONFLICT(tenant_id,handoff_id,contract_item_id) DO UPDATE SET supplement=excluded.supplement`, tenantID, id, line.ContractItemID, next); err != nil {
+					return err
+				}
 			}
 			if in.OptionID == 0 {
 				_, e = tx.Exec(ctx, `INSERT INTO shipping_execution_requote_options
