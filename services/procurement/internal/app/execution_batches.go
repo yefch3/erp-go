@@ -50,17 +50,37 @@ WITH scoped AS (
   FROM purchase_requirements r
   WHERE r.tenant_id = $1 AND ($2::bool OR r.owner_id = ANY($3::bigint[]))
     AND ` + executionRFQNotDeletedSQL + ` AND ` + executionRFQVisibleStateSQL + ` AND ` + executionRFQCurrentVersionSQL + `
+), remaining AS (
+  SELECT s.*, count(*) OVER (PARTITION BY batch_key) AS total_specs,
+    contract_requirement_open(s.tenant_id,s.id) - coalesce((
+      SELECT sum(i.qty) FROM purchase_order_items i JOIN purchase_orders o ON o.tenant_id=i.tenant_id AND o.id=i.po_id
+      WHERE i.tenant_id=s.tenant_id AND i.requirement_id=s.id AND o.status IN ('DRAFT','REJECTED','PENDING_APPROVAL')
+    ),0) AS available_qty
+  FROM scoped s WHERE $4::text='' OR batch_key=$4
+), work AS (
+  SELECT r.*, CASE
+    WHEN EXISTS (SELECT 1 FROM purchase_execution_assignments a WHERE a.tenant_id=r.tenant_id AND a.requirement_id=r.id
+      AND NOT a.cancelled AND a.po_id IS NULL AND a.negotiated_price IS NULL) THEN 'NEGOTIATING'
+    WHEN EXISTS (SELECT 1 FROM purchase_execution_assignments a WHERE a.tenant_id=r.tenant_id AND a.requirement_id=r.id
+      AND NOT a.cancelled AND a.po_id IS NULL) THEN 'WAITING_DRAFT'
+    WHEN EXISTS (SELECT 1 FROM purchase_execution_supplier_quotes q WHERE q.tenant_id=r.tenant_id AND q.requirement_id=r.id)
+      THEN 'WAITING_SELECTION' ELSE 'WAITING_QUOTE' END AS stage
+  FROM remaining r WHERE open_for_rfq AND available_qty>0
 ), candidates AS (
-  SELECT batch_key, min(required_date) FILTER (WHERE open_for_rfq) AS earliest, array_agg(id ORDER BY id) AS ids
-  FROM scoped
-  WHERE $4::text = '' OR batch_key = $4
+  SELECT batch_key, min(required_date) AS earliest, array_agg(id ORDER BY id) AS ids,
+    max(total_specs) AS total_specs,
+    count(*) FILTER (WHERE stage='WAITING_QUOTE') AS waiting_quote,
+    count(*) FILTER (WHERE stage='WAITING_SELECTION') AS waiting_selection,
+    count(*) FILTER (WHERE stage='NEGOTIATING') AS negotiating,
+    count(*) FILTER (WHERE stage='WAITING_DRAFT') AS waiting_draft
+  FROM work
   GROUP BY batch_key
-  HAVING ($4 <> '' OR bool_or(open_for_rfq)) AND ($5::text = '' OR bool_or(contract_no ILIKE '%' || $5 || '%' OR
+  HAVING ($5::text = '' OR bool_or(contract_no ILIKE '%' || $5 || '%' OR
     product_name ILIKE '%' || $5 || '%' OR product_code ILIKE '%' || $5 || '%'))
 ), quote_owners AS (
   SELECT r.batch_key, bool_or(q.created_by_id = $6 AND $6::bigint > 0) AS mine
   FROM candidates c
-  JOIN scoped r ON r.batch_key = c.batch_key
+  JOIN work r ON r.batch_key = c.batch_key
   JOIN purchase_execution_supplier_quotes q ON q.tenant_id = r.tenant_id AND q.requirement_id = r.id
   GROUP BY r.batch_key
 ), matching AS (
@@ -75,11 +95,13 @@ WITH scoped AS (
   ORDER BY earliest NULLS LAST, batch_key
   LIMIT $8::int OFFSET $9::bigint
 )
-SELECT coalesce(page.batch_key, ''), coalesce(page.quote_status, ''), coalesce(page.ids, '{}'::bigint[]), totals.total
+SELECT coalesce(page.batch_key, ''), coalesce(page.quote_status, ''), coalesce(page.ids, '{}'::bigint[]), totals.total, coalesce(page.total_specs,0),coalesce(page.waiting_quote,0),coalesce(page.waiting_selection,0),coalesce(page.negotiating,0),coalesce(page.waiting_draft,0)
 FROM (SELECT count(*) AS total FROM filtered) totals LEFT JOIN page ON true
 ORDER BY page.earliest NULLS LAST, page.batch_key`
 
-func (s *Service) ListExecutionBatchRequirements(ctx context.Context, tenantID int64, op Operator, keyword, batchKey, quoteStatus string, page, size int32) ([]store.ListRequirementsRow, int64, map[string]string, error) {
+type ExecutionBatchProgress struct{ TotalSpecs, WaitingQuote, WaitingSelection, Negotiating, WaitingDraft int32 }
+
+func (s *Service) ListExecutionBatchRequirements(ctx context.Context, tenantID int64, op Operator, keyword, batchKey, quoteStatus string, page, size int32, progress ...map[string]ExecutionBatchProgress) ([]store.ListRequirementsRow, int64, map[string]string, error) {
 	switch quoteStatus {
 	case "", "MY_QUOTED", "COLLEAGUE_QUOTED", "WAITING":
 	default:
@@ -106,10 +128,14 @@ func (s *Service) ListExecutionBatchRequirements(ctx context.Context, tenantID i
 		for rows.Next() {
 			var key, status string
 			var lines []int64
-			if err := rows.Scan(&key, &status, &lines, &total); err != nil {
+			var p ExecutionBatchProgress
+			if err := rows.Scan(&key, &status, &lines, &total, &p.TotalSpecs, &p.WaitingQuote, &p.WaitingSelection, &p.Negotiating, &p.WaitingDraft); err != nil {
 				return err
 			}
 			if key != "" {
+				if len(progress) > 0 {
+					progress[0][key] = p
+				}
 				statuses[key] = status
 				ids = append(ids, lines...)
 			}

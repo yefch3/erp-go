@@ -227,6 +227,15 @@ func TestExecutionAssignmentDispatchAndDraft(t *testing.T) {
 		t.Fatalf("withdraw original draft: %d, %v", approval.withdrawn, err)
 	}
 	checkDraftList("DRAFT", "")
+	if rows, _, _, err := svc.ListExecutionBatchRequirements(ctx, tenant, manager, "", "", "", 1, 100); err != nil {
+		t.Fatal(err)
+	} else {
+		for _, row := range rows {
+			if row.ID == requirement {
+				t.Fatal("approval withdrawal reopened RFQ work")
+			}
+		}
+	}
 	if reopened, err := svc.GetOrder(ctx, tenant, po); err != nil || reopened.ApprovalInstanceID != 0 || reopened.PoNo != head.PoNo {
 		t.Fatalf("reopened draft: %+v, %v", reopened, err)
 	}

@@ -14,6 +14,7 @@
           @update:model-value="form.supplierId = String($event || '')"
         />
       </el-form-item>
+      <el-form-item label="工厂合同号（选填）"><el-input v-model="form.factoryContractNo" clearable /></el-form-item>
       <el-form-item label="原下单日期" required><el-date-picker v-model="form.originalDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
       <el-form-item label="币种"><el-select v-model="form.currency" filterable allow-create :disabled="confirmed" style="width:100%"><el-option v-for="c in ['CNY','USD','EUR','GBP','JPY']" :key="c" :value="c" /></el-select></el-form-item>
       <el-form-item label="预计到货日期"><el-date-picker v-model="form.expectedDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
@@ -73,7 +74,7 @@ const props=defineProps<{modelValue:boolean;orderId?:string}>()
 const emit=defineEmits<{ 'update:modelValue':[boolean];saved:[string] }>()
 type Line={id:string;productId:string;productName:string;spec:string;uom:string;qty:string;unitPrice:string}
 const blankLine=():Line=>({id:'0',productId:'0',productName:'',spec:'',uom:'',qty:'',unitPrice:''})
-const empty=()=>({supplierId:'',poNo:'',originalDate:'',currency:'CNY',expectedDate:'',payableDueDate:'',remark:'',exportContractNo:'',destinationPort:'',lines:[blankLine()]})
+const empty=()=>({supplierId:'',factoryContractNo:'',poNo:'',originalDate:'',currency:'CNY',expectedDate:'',payableDueDate:'',remark:'',exportContractNo:'',destinationPort:'',lines:[blankLine()]})
 const form=reactive(empty())
 const files=ref<{id:string;fileName:string}[]>([]),pendingFiles=ref<File[]>([]),savedId=ref(''),confirmed=ref(false),loading=ref(false),saving=ref(false)
 const savedSupplierId=ref(''),savedSupplierName=ref('')

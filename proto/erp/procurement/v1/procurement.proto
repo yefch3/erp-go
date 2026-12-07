@@ -570,6 +570,7 @@ message ListRequirementsResponse {
   repeated Requirement requirements = 1;
   erp.common.v1.PageMeta meta = 2;
   map<string, string> execution_quote_statuses = 3;
+  map<string, ExecutionBatchProgress> execution_progress = 4;
 }
 
 message ExportPurchaseTemplateRequest { repeated int64 requirement_ids = 1; }
@@ -1172,6 +1173,7 @@ message PurchaseOrder {
   // 采购员是谁（buyer_name 只是给人看的名字）。页面要靠它在「更换采购员」里
   // 预选现在这位、并在没换人时不发请求。
   int64 buyer_id = 64;
+  string factory_contract_no = 65;
 }
 
 message PurchaseOrderItem {
@@ -1197,6 +1199,7 @@ message PurchaseOrderItem {
   string negotiation_remark = 18;
   string specification_remark = 19;
   string overall_quote_remark = 20;
+  string factory_contract_no = 21;
 }
 
 message PurchaseReceipt {
@@ -3043,6 +3046,7 @@ message ExecutionSupplierQuote {
   int64 calculated_by_id = 25;
   string calculated_by_name = 26;
   string specification_remark = 27;
+  string factory_contract_no = 28;
 }
 message ListExecutionSupplierQuotesRequest { int64 requirement_id = 1; }
 message ListExecutionSupplierQuotesResponse { repeated ExecutionSupplierQuote quotes = 1; }
@@ -3061,6 +3065,7 @@ message SaveExecutionSupplierQuoteRequest {
   string calculated_unit_price = 12;
   string calculation_input = 13;
   string specification_remark = 14;
+  string factory_contract_no = 15;
 }
 message SaveExecutionSupplierQuoteResponse { ExecutionSupplierQuote quote = 1; }
 message SelectExecutionSupplierQuoteRequest { int64 requirement_id = 1; int64 id = 2; }
@@ -3254,6 +3259,7 @@ message SaveHistoricalOrderRequest {
  string payable_due_date = 13;
  string export_contract_no = 14;
  string destination_port = 15;
+  string factory_contract_no = 16;
 }
 message HistoricalOrderLine {
  int64 product_id = 7;
@@ -3376,6 +3382,7 @@ message ExecutionAssignment {
   repeated ExecutionAssignmentFile files = 23;
   string specification = 24;
   string specification_remark = 25;
+  string factory_contract_no = 26;
 }
 message ExecutionAssignmentFile {
   int64 id = 1;
@@ -3462,4 +3469,12 @@ message ExecutionDraftGroup {
   string payment_terms = 6;
   repeated ExecutionDraftPreviewLine lines = 7;
   int64 order_id = 8;
+}
+
+message ExecutionBatchProgress {
+  int32 total_specs = 1;
+  int32 waiting_quote = 2;
+  int32 waiting_selection = 3;
+  int32 negotiating = 4;
+  int32 waiting_draft = 5;
 }
