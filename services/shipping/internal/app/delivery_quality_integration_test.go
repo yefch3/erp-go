@@ -6,7 +6,6 @@ import (
 	"os"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -51,7 +50,13 @@ func deliveryTestDB(t *testing.T) (context.Context, *pgxpool.Pool, int64) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	tenant := time.Now().UnixNano()
+	// A test can create two tenants within one Windows clock tick. Allocate
+	// distinct IDs from Postgres, including across concurrent test processes.
+	var tenant int64
+	if err := pool.QueryRow(ctx, "SELECT (1::bigint << 60) + txid_current()").Scan(&tenant); err != nil {
+		pool.Close()
+		t.Fatal(err)
+	}
 	t.Cleanup(func() {
 		cleanupShippingTenant(ctx, pool, tenant)
 		_, _ = pool.Exec(ctx, `DELETE FROM contract_shipping_handoffs WHERE tenant_id=$1`, tenant)
