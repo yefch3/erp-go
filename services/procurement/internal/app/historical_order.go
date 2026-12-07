@@ -167,13 +167,12 @@ func (s *Service) SaveHistoricalOrder(ctx context.Context, tenantID int64, in Hi
 		if oldStatus == "ORDERED" {
 			status = "ORDERED"
 			var oldSupplier int64
-			var oldCurrency string
 			var paid bool
-			if e := tx.QueryRow(ctx, `SELECT supplier_id,currency,payment_requested_at IS NOT NULL FROM purchase_orders WHERE tenant_id=$1 AND id=$2`, tenantID, in.ID).Scan(&oldSupplier, &oldCurrency, &paid); e != nil {
+			if e := tx.QueryRow(ctx, `SELECT supplier_id,payment_requested_at IS NOT NULL FROM purchase_orders WHERE tenant_id=$1 AND id=$2`, tenantID, in.ID).Scan(&oldSupplier, &paid); e != nil {
 				return e
 			}
-			if (oldSupplier != 0 && oldSupplier != in.SupplierID) || oldCurrency != in.Currency || paid {
-				return apierr.Conflict("PO_HISTORY_LOCKED", "已确认单只能补填空缺供应商，不能更换已有供应商或币种，申请付款后不能修改")
+			if (oldSupplier != 0 && oldSupplier != in.SupplierID) || paid {
+				return apierr.Conflict("PO_HISTORY_LOCKED", "已确认单不能更换已有供应商，申请付款后不能修改")
 			}
 			var count int
 			if e := tx.QueryRow(ctx, `SELECT count(*) FROM purchase_order_items WHERE tenant_id=$1 AND po_id=$2`, tenantID, in.ID).Scan(&count); e != nil {

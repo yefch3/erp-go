@@ -16,7 +16,7 @@
       </el-form-item>
       <el-form-item label="工厂合同号（选填）"><el-input v-model="form.factoryContractNo" clearable /></el-form-item>
       <el-form-item label="原下单日期" required><el-date-picker v-model="form.originalDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
-      <el-form-item label="币种"><el-select v-model="form.currency" filterable allow-create :disabled="confirmed" style="width:100%"><el-option v-for="c in ['CNY','USD','EUR','GBP','JPY']" :key="c" :value="c" /></el-select></el-form-item>
+      <el-form-item label="币种"><el-select v-model="form.currency" filterable allow-create style="width:100%"><el-option v-for="c in ['CNY','USD','EUR','GBP','JPY']" :key="c" :value="c" /></el-select></el-form-item>
       <el-form-item label="预计到货日期"><el-date-picker v-model="form.expectedDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
       <el-form-item label="采购员"><el-select v-if="buyerChoices.length" v-model="buyerId" filterable :disabled="saving" style="width:100%"><el-option v-for="o in buyerChoices" :key="o.value" :value="o.value" :label="o.label" /></el-select><el-input v-else :model-value="buyerName" disabled /></el-form-item>
       <el-form-item label="总金额"><el-input :model-value="totalAmount" disabled /></el-form-item>
