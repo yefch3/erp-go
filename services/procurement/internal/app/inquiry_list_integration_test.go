@@ -294,7 +294,7 @@ func TestProcurementQuoteDraftKeepsUncheckedPricesPrivate(t *testing.T) {
 func TestInquiryListMatchesReadingEveryInquiry(t *testing.T) {
 	plain := newListCustomers()
 	batch := &listCustomersBatch{listCustomers: newListCustomers()}
-	// The legacy list reads every row, so it links the name-only inquiry on
+	// The legacy sales list reads every row, so it links the name-only inquiry on
 	// its first call; TestInquiryListLinksNameOnlyCustomers covers the new
 	// list doing that link itself.
 	for _, tc := range []struct {
@@ -313,7 +313,9 @@ func TestInquiryListMatchesReadingEveryInquiry(t *testing.T) {
 			views := map[int64][]string{101: {"SALES", "QUOTATIONS"}, 103: {"SALES", "QUOTATIONS"}, 201: {"PROCUREMENT"}, 301: {"LOGISTICS"}}
 			states := map[string][]string{"SALES": {"", "UNSUBMITTED", "INQUIRING", "WITHDRAWN"}, "QUOTATIONS": {"", "INQUIRING"}, "PROCUREMENT": {"", "WAITING", "QUOTED"}, "LOGISTICS": {"", "WAITING", "QUOTED"}}
 			checked := 0
-			for op, vs := range views {
+			// Exercise procurement before sales links the legacy name-only inquiry.
+			for _, op := range []int64{201, 301, 101, 103} {
+				vs := views[op]
 				for _, view := range vs {
 					for _, state := range states[view] {
 						for _, size := range []int{20, 100} {
@@ -328,7 +330,13 @@ func TestInquiryListMatchesReadingEveryInquiry(t *testing.T) {
 									}
 									if _, usesBatch := tc.customers.(CustomerNameBatch); usesBatch && view == "PROCUREMENT" {
 										for i := range want.Items {
-											want.Items[i].CustomerDisplayName = tc.names[inquiryID(want.Items[i].Body.CustomerID)]
+											// Procurement resolves the linked customer only. A legacy body may still contain a stale ID.
+											var linkedCustomerID int64
+											err := s.pool.QueryRow(ctx, "SELECT customer_id FROM sourcing_cases WHERE tenant_id=$1 AND id=$2", tenant, inquiryID(want.Items[i].ID)).Scan(&linkedCustomerID)
+											if err != nil {
+												t.Fatal(err)
+											}
+											want.Items[i].CustomerDisplayName = tc.names[linkedCustomerID]
 										}
 									}
 									a, _ := json.Marshal(want)
