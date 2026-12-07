@@ -68,6 +68,8 @@
           <div><dt>{{ t('shipping.customer') }}</dt><dd>{{ detail.customerName || '—' }}</dd></div>
           <div><dt>{{ t('shipping.route') }}</dt><dd>{{ detail.portOfLoading || '—' }} → {{ detail.portOfDischarge || '—' }}</dd></div>
           <div><dt>{{ t('shipping.inquiryQuantity') }}</dt><dd>{{ batchQuantity || '—' }}</dd></div>
+          <div><dt>{{ t('shipping.contractDeliveryDate') }}</dt><dd>{{ detail.contractDeliveryDate || t('shipping.unfilledTerm') }}</dd></div>
+          <div><dt>{{ t('shipping.contractIncoterm') }}</dt><dd>{{ detail.contractIncoterm || t('shipping.unfilledTerm') }}</dd></div>
           <div><dt>{{ t('shipping.quoteProgress') }}</dt><dd>{{ progressLabel(detail) }}</dd></div>
           <div><dt>{{t(detail.compareQuotes?'shipping.negStateASSIGNED':'shipping.myPendingNegotiations')}}</dt><dd>{{tasks.filter(n=>n.status==='ASSIGNED' && (detail?.compareQuotes || n.assigneeId===auth.employeeId)).length}}</dd></div>
         </dl>
@@ -91,7 +93,9 @@
               <th>{{t('shipping.quoteSelect')}}</th><th>{{t('shipping.specProduct')}}</th><th>{{t('shipping.cargoQuantity')}}</th><th>{{t('shipping.lineFreight')}}</th><th>{{t('shipping.laycan')}}</th>
             </tr></thead><tbody><tr v-for="line in editorLines" :key="line.item.contractItemId">
               <td class="batch-check"><el-checkbox v-model="line.checked" :disabled="!!editingOptionId || line.item.quoteClosed" :aria-label="line.item.specification"/></td>
-              <td>{{line.item.productName}}<div class="sub">{{line.item.specification}}</div></td><td>{{number(line.item.quantity)}} {{line.item.uomCode}}</td>
+              <td>{{line.item.productName}}<div class="sub">{{line.item.specification}}</div><div v-if="line.item.remark" class="sub">{{t('shipping.cargoDescription')}} · {{line.item.remark}}</div>
+                <el-input v-model="line.supplement" :disabled="!line.checked" size="small" :placeholder="t('shipping.addCargoDescription')" :aria-label="t('shipping.addCargoDescription')"/>
+              </td><td>{{number(line.item.quantity)}} {{line.item.uomCode}}</td>
               <td><el-form-item :error="lineError(line,'amount')"><el-input v-model="line.amount" :disabled="!line.checked" :aria-label="t('shipping.lineFreight')"><template #append>{{form.finalCurrency}}</template></el-input></el-form-item></td>
               <td><el-form-item :error="lineError(line,'laycan')"><el-date-picker v-model="line.dates" :disabled="!line.checked" type="daterange" value-format="YYYY-MM-DD" :start-placeholder="t('shipping.laycanStart')" :end-placeholder="t('shipping.laycanEnd')"/></el-form-item></td>
             </tr></tbody></table></div>
@@ -154,7 +158,7 @@
                 </tr></thead>
                 <tbody><tr v-for="line in compareLines" :key="line.item.contractItemId">
                   <td v-if="canSelectQuote" class="spec-check"><el-checkbox :model-value="!!line.task || !!line.item.quoteClosed || checkedItemIds.includes(line.item.contractItemId)" :disabled="!!line.task || !!line.item.quoteClosed || !line.selected" :aria-label="specLabel(line.item.contractItemId)" @change="toggleSpec(line.item.contractItemId,!!$event)"/></td>
-                  <td><strong>{{line.item.productName}}</strong><div class="sub">{{line.item.specification}}</div></td>
+                  <td><strong>{{line.item.productName}}</strong><div class="sub">{{line.item.specification}}</div><div v-if="line.item.remark || line.item.cargoSupplement" class="sub">{{t('shipping.cargoDescription')}} · {{[line.item.remark,line.item.cargoSupplement].filter(Boolean).join(' · ')}}</div></td>
                   <td class="batch-qty">{{number(line.item.quantity)}} {{line.item.uomCode}}</td>
                   <td class="batch-offers">
                     <el-select v-if="line.offers.length" :placeholder="t('shipping.selectFreight')" :model-value="line.selected?.id" :aria-label="line.item.specification" popper-class="shipping-offer-menu" @update:model-value="chosenByItem[line.item.contractItemId]=$event">
@@ -205,17 +209,37 @@
         <el-descriptions-item v-if="detail.finalEtd" :label="t('shipping.d4Etd')">{{ detail.finalEtd }}</el-descriptions-item>
         <el-descriptions-item v-if="detail.finalEta" :label="t('shipping.d4Eta')">{{ detail.finalEta }}</el-descriptions-item>
         <el-descriptions-item v-if="quoteNoteText(detail.finalServiceOption,detail.remark)" :label="t('shipping.offerNote')" :span="3"><span class="draft-note">{{ quoteNoteText(detail.finalServiceOption,detail.remark) }}</span></el-descriptions-item>
+        <el-descriptions-item :label="t('shipping.contractDeliveryDate')">{{ detail.contractDeliveryDate || t('shipping.unfilledTerm') }}</el-descriptions-item>
+        <el-descriptions-item :label="t('shipping.contractIncoterm')">{{ detail.contractIncoterm || t('shipping.unfilledTerm') }}</el-descriptions-item>
         <el-descriptions-item v-if="detail.sourceSalesRemark" :label="t('inquiryWorkspace.detail.salesRemark')" :span="3"><span class="draft-note">{{ detail.sourceSalesRemark }}</span></el-descriptions-item>
         <el-descriptions-item v-if="!Number(detail.inquiryParentId) && detail.negotiationRemark" :label="t('shipping.negRemark')" :span="3"><span class="draft-note">{{ detail.negotiationRemark }}</span></el-descriptions-item>
       </el-descriptions>
       <p class="draft-source">{{ t('supplierRecon.exportContract') }}：{{ detail.contractNo || '—' }}　{{ t('shipping.draftCustomer') }}：{{ detail.customerName || '—' }}<span v-if="detail.manualOrderNo"> · {{ Number(detail.linkedContractId)>0 ? '已关联' : '待关联' }}</span></p>
       <el-alert v-if="detail.allocationStatus==='PENDING_ALLOCATION'" :title="t('shipping.draftAllocationHint')" type="warning" :closable="false"/>
-      <el-table :data="detail.cargoItems" size="small">
-        <el-table-column :label="t('shipping.specProduct')" min-width="240"><template #default="{row}"><strong>{{ row.productName }}</strong><div class="sub">{{ [row.productCode,row.specification].filter(Boolean).join(' · ') }}</div></template></el-table-column>
-        <el-table-column :label="t('shipping.contractRemark')" min-width="180"><template #default="{row}"><div v-if="row.remark" class="draft-note">{{ t('shipping.draftContractRemark') }}：{{ row.remark }}</div><div v-if="Number(detail.inquiryParentId)>0 && detail.negotiationRemark" class="draft-note">{{ t('shipping.negRemark') }}：{{ detail.negotiationRemark }}</div><span v-if="!row.remark && !(Number(detail.inquiryParentId)>0 && detail.negotiationRemark)">—</span></template></el-table-column>
-        <el-table-column :label="t('shipping.cargoQuantity')" width="110" align="right"><template #default="{row}">{{ number(row.quantity) }} {{ row.uomCode }}</template></el-table-column>
-        <el-table-column v-if="Number(detail.inquiryParentId)>0" :label="t('shipping.originalQuote')" width="150" align="right"><template #default>{{ draftMoney(detail.originalFreightCurrency,detail.originalFreightAmount) }}</template></el-table-column>
-        <el-table-column v-if="Number(detail.inquiryParentId)>0" :label="t('shipping.agreedAmount')" width="150" align="right"><template #default>{{ draftMoney(detail.finalCurrency,detail.finalFreightAmount) }}</template></el-table-column>
+      <el-table :data="detail.cargoItems" size="small" class="draft-cargo-table">
+        <el-table-column :label="t('shipping.specProduct')" min-width="215">
+          <template #default="{ row }">
+            <strong>{{ row.productName }}</strong>
+            <div class="sub">{{ [row.productCode, row.specification].filter(Boolean).join(' · ') }}</div>
+          </template>
+        </el-table-column>
+        <el-table-column :label="t('shipping.cargoQuantity')" width="100" align="right">
+          <template #default="{ row }">{{ number(row.quantity) }} {{ row.uomCode }}</template>
+        </el-table-column>
+        <el-table-column v-if="Number(detail.inquiryParentId)>0" :label="t('shipping.originalQuote')" width="150" align="right">
+          <template #default>{{ draftMoney(detail.originalFreightCurrency, detail.originalFreightAmount) }}</template>
+        </el-table-column>
+        <el-table-column v-if="Number(detail.inquiryParentId)>0" :label="t('shipping.agreedAmount')" width="150" align="right">
+          <template #default><strong>{{ draftMoney(detail.finalCurrency, detail.finalFreightAmount) }}</strong></template>
+        </el-table-column>
+        <el-table-column :label="t('shipping.contractRemark')" min-width="275">
+          <template #default="{ row }">
+            <div v-if="row.remark" class="draft-note">{{ t('shipping.draftContractRemark') }}：{{ row.remark }}</div>
+            <div v-if="row.cargoSupplement" class="draft-note">{{ t('shipping.addCargoDescription') }}：{{ row.cargoSupplement }}</div>
+            <div v-if="Number(detail.inquiryParentId)>0 && detail.negotiationRemark" class="draft-note">{{ t('shipping.negRemark') }}：{{ detail.negotiationRemark }}</div>
+            <span v-if="!row.remark && !row.cargoSupplement && !(Number(detail.inquiryParentId)>0 && detail.negotiationRemark)">—</span>
+          </template>
+        </el-table-column>
       </el-table>
     </el-dialog>
     <el-dialog v-else-if="!inquiryMode && detail" v-model="detailOpen" fullscreen :title="`${mode === 'inquiry' ? t('shipping.executionInquiryTitle') : t('shipping.ordersTitle')} · ${detail?.manualOrderNo || detail?.contractNo || ''}${detail && !detail.manualOrderNo ? ' · '+t('shipping.todoBatchTitle',{n:detail.batchNo}) : ''}`" destroy-on-close class="shipping-fullscreen-detail" :class="{'shipping-inquiry-dialog':mode==='inquiry'}">
@@ -223,6 +247,7 @@
       <template v-if="detail">
         <div v-if="detail.manualOrderNo" class="submit-selection"><span>{{ detail.manualOrderNo }} · 外销合同号：{{ detail.contractNo || '未填写' }}（{{ Number(detail.linkedContractId)>0 ? '已关联' : '待关联' }}）</span><el-button v-if="Number(detail.linkedContractId)>0 && auth.can('export:contract:read')" @click="router.push({path:'/contracts',query:{id:detail.linkedContractId}})">查看销售合同</el-button><el-button v-if="auth.can('shipping:schedule:write') && !Number(detail.linkedContractId)" @click="linkNumber=detail.contractNo;linkContractId='0';linkOpen=true">关联合同</el-button><el-button v-if="auth.can('shipping:schedule:write') && ['DRAFT','RETURNED'].includes(detail.status)" @click="manualOrderId=detail.id;detailOpen=false;manualOpen=true">补齐资料</el-button></div>
         <div class="detail-hero"><div><span>{{ detail.customerName }} · {{detail.manualOrderNo ? '历史补录' : t('shipping.todoBatchTitle',{n:detail.batchNo})}}</span><strong>{{ detail.portOfLoading || '—' }} → {{ detail.portOfDischarge || '—' }}</strong></div><div v-if="mode==='inquiry'" class="batch-total"><span>{{t('shipping.inquiryQuantity')}}</span><strong>{{batchQuantity||'—'}}</strong></div><el-tag :type="statusType(detail.status)" effect="plain">{{ statusLabel(detail.status) }}</el-tag></div>
+        <p v-if="mode==='orders'" class="draft-source">{{ t('supplierRecon.exportContract') }}：{{ detail.contractNo || '—' }}　{{t('shipping.contractDeliveryDate')}}：{{detail.contractDeliveryDate || t('shipping.unfilledTerm')}}　{{t('shipping.contractIncoterm')}}：{{detail.contractIncoterm || t('shipping.unfilledTerm')}}</p>
         <p v-if="mode==='inquiry'" class="inquiry-next">{{progressLabel(detail)}}</p>
         <el-alert v-if="mode==='inquiry'&&detail.status==='RETURNED'" type="warning" :closable="false" class="return-reason" :title="detail.returnReason || t('shipping.d4Returned')"/>
         <section v-if="mode==='orders'&&detail.sourceSalesRemark?.trim()" class="source-sales-remark"><strong>{{ t('inquiryWorkspace.detail.salesRemark') }}</strong><p>{{ detail.sourceSalesRemark }}</p></section>
@@ -253,7 +278,7 @@
             <el-table-column :label="t('shipping.cargoProduct')" min-width="155"><template #default="{ row }"><strong>{{ row.productName }}</strong><div class="sub">{{ row.productCode || '—' }}</div></template></el-table-column>
             <el-table-column prop="specification" :label="t('shipping.cargoSpecification')" min-width="190"><template #default="{ row }">{{ row.specification || '—' }}</template></el-table-column>
             <el-table-column :label="t('shipping.cargoQuantity')" width="120" align="right"><template #default="{ row }"><span class="money">{{ row.quantity }} {{ row.uomCode }}</span></template></el-table-column>
-            <el-table-column prop="remark" :label="t('shipping.contractRemark')" min-width="120"><template #default="{ row }">{{ row.remark || '—' }}</template></el-table-column>
+            <el-table-column prop="remark" :label="t('shipping.contractRemark')" min-width="120"><template #default="{ row }">{{ [row.remark,row.cargoSupplement].filter(Boolean).join(' · ') || '—' }}</template></el-table-column>
             <template #empty>{{ t('shipping.noCargoDetails') }}</template>
           </el-table>
         </section>
@@ -316,8 +341,8 @@ const approvalTaskId = ref('')
 const approvalOverride = ref(false)
 const entryError = ref('')
 const props=withDefaults(defineProps<{mode?:'inquiry'|'orders'}>(),{mode:'inquiry'}); const mode=computed(()=>props.mode)
-interface CargoItem { quoteClosed?:boolean;draftHandoffId?:string; id:string;contractItemId:string;lineNo:number;productCode:string;productName:string;specification:string;quantity:string;uomCode:string;remark:string }
-interface Handoff extends LaycanDates {originalFreightCurrency?:string;originalFreightAmount?:string;negotiationAssignee?:string;canWithdrawDraft?:boolean;canWithdrawApproval?:boolean;updatedAt:string;inquiryParentId?:string;negotiationStatus?:string; negotiationRemark?:string;visibleQuoteCount:number;compareQuotes:boolean;canOpenOrder:boolean;batchQuantity:string;presaleReferencesJson?:string;allocationStatus?:string; linkedContractId?:string; manualOrderNo?:string;amountMissing?:boolean; id:string;contractNo:string;customerName:string;batchNo:number;carrierForwarder:string;serviceOptionName:string;currency:string;freightAmount:string;portOfLoading:string;portOfDischarge:string;estimatedDeparture:string;estimatedArrival:string;remark:string;sourceSalesRemark:string;status:string;scheduleId:string;finalForwarderId:string;finalForwarderName:string;actualCarrierId:string;actualCarrierName:string;finalServiceOption:string;finalCurrency:string;finalFreightAmount:string;finalEtd:string;finalEta:string;paymentTerms:string;forwarderContractNo:string;forwarderContractNoGenerated?:boolean;returnReason:string;signedContractName:string;signedContractUrl:string;signedContractUploadedAt:string;contractVerifiedAt:string;contractVerifiedByName:string;paymentRequestedAt:string;cargoItems:CargoItem[] }
+interface CargoItem { cargoSupplement?:string; quoteClosed?:boolean;draftHandoffId?:string; id:string;contractItemId:string;lineNo:number;productCode:string;productName:string;specification:string;quantity:string;uomCode:string;remark:string }
+interface Handoff extends LaycanDates {contractDeliveryDate?:string;contractIncoterm?:string;originalFreightCurrency?:string;originalFreightAmount?:string;negotiationAssignee?:string;canWithdrawDraft?:boolean;canWithdrawApproval?:boolean;updatedAt:string;inquiryParentId?:string;negotiationStatus?:string; negotiationRemark?:string;visibleQuoteCount:number;compareQuotes:boolean;canOpenOrder:boolean;batchQuantity:string;presaleReferencesJson?:string;allocationStatus?:string; linkedContractId?:string; manualOrderNo?:string;amountMissing?:boolean; id:string;contractNo:string;customerName:string;batchNo:number;carrierForwarder:string;serviceOptionName:string;currency:string;freightAmount:string;portOfLoading:string;portOfDischarge:string;estimatedDeparture:string;estimatedArrival:string;remark:string;sourceSalesRemark:string;status:string;scheduleId:string;finalForwarderId:string;finalForwarderName:string;actualCarrierId:string;actualCarrierName:string;finalServiceOption:string;finalCurrency:string;finalFreightAmount:string;finalEtd:string;finalEta:string;paymentTerms:string;forwarderContractNo:string;forwarderContractNoGenerated?:boolean;returnReason:string;signedContractName:string;signedContractUrl:string;signedContractUploadedAt:string;contractVerifiedAt:string;contractVerifiedByName:string;paymentRequestedAt:string;cargoItems:CargoItem[] }
 interface Party { id:string;name:string }
 interface LaycanDates { laycanStart?:string; laycanEnd?:string }
 function laycanText(value:LaycanDates){return value.laycanStart&&value.laycanEnd?`${value.laycanStart} – ${value.laycanEnd}`:'—'}
@@ -417,11 +442,11 @@ const compareLines=computed(()=>(detail.value?.cargoItems||[]).map(item=>{
  const selected=offers.find(o=>o.id===(chosenByItem.value[item.contractItemId]||task?.original.id))||(offers.length===1?offers[0]:undefined)
  return {item,offers,selected,task}
 }))
-type EditorLine={item:CargoItem;checked:boolean;amount:string;dates:[string,string]|null}
+type EditorLine={item:CargoItem;supplement:string;checked:boolean;amount:string;dates:[string,string]|null}
 const editorLines=ref<EditorLine[]>([])
 function initLines(option?:RequoteOption){
  editorLines.value=(detail.value?.cargoItems||[]).filter(c=>!option||c.contractItemId===option.contractItemId).map(item=>({
-   item,checked:!!option,amount:option?.freightAmount||'',dates:option?.laycanStart&&option.laycanEnd?[option.laycanStart,option.laycanEnd]:null
+   item,supplement:item.cargoSupplement || '',checked:!!option,amount:option?.freightAmount||'',dates:option?.laycanStart&&option.laycanEnd?[option.laycanStart,option.laycanEnd]:null
  }))
 }
 function lineError(line:EditorLine,field:'laycan'|'amount'){
@@ -527,7 +552,7 @@ async function saveDraft(){
   const lines=editorLines.value.filter(l=>l.checked)
   if(!lines.length){ElMessage.warning(t('shipping.selectSpecFirst'));return}
   if(quoteError('forwarder')||quoteError('currency')||lines.some(l=>lineError(l,'amount')||lineError(l,'laycan')))return
-  saving.value=true;try{await post(`/shipping/contract-handoffs/${detail.value?.id}/draft`,{...requotePayload(),lines:lines.map(l=>({contract_item_id:l.item.contractItemId,amount:l.amount,laycan_start:l.dates?.[0],laycan_end:l.dates?.[1]}))});ElMessage.success(t(editingOptionId.value?'shipping.candidateUpdated':'shipping.candidateSaved'));await loadOptions();quoteEditorOpen.value=false;clearCandidateForm();await refreshDetail()}finally{saving.value=false}}
+  saving.value=true;try{await post(`/shipping/contract-handoffs/${detail.value?.id}/draft`,{...requotePayload(),lines:lines.map(l=>({contract_item_id:l.item.contractItemId,...(l.supplement !== (l.item.cargoSupplement || '') ? {cargo_supplement:l.supplement,previous_cargo_supplement:l.item.cargoSupplement || ''} : {}),amount:l.amount,laycan_start:l.dates?.[0],laycan_end:l.dates?.[1]}))});ElMessage.success(t(editingOptionId.value?'shipping.candidateUpdated':'shipping.candidateSaved'));await loadOptions();quoteEditorOpen.value=false;clearCandidateForm();await refreshDetail()}finally{saving.value=false}}
 async function removeOption(option:RequoteOption){try{await ElMessageBox.confirm(t('shipping.deleteQuoteConfirm',{name:option.forwarderName,amount:option.currency+' '+option.freightAmount}),t('common.delete'),{type:'warning'})}catch{return}await del(`/shipping/contract-handoffs/${detail.value?.id}/requote-options/${option.id}`);ElMessage.success(t('shipping.candidateDeleted'));await loadOptions();if(editingOptionId.value===Number(option.id))clearCandidateForm();await refreshDetail()}
 
 const compactDraft=computed(()=>!inquiryMode.value && detail.value?.status==='DRAFT')
@@ -631,6 +656,8 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 <style scoped>
 .freight-draft-header{display:flex;align-items:center;gap:10px}
 .freight-draft-header{flex-wrap:wrap;margin-right:32px}
+.draft-cargo-table{font-variant-numeric:tabular-nums}
+.draft-cargo-table .draft-note + .draft-note{margin-top:3px}
 .draft-note{white-space:pre-wrap;overflow-wrap:anywhere}
 .draft-source{font-size:13px;color:#586878;margin:14px 0 6px}
 

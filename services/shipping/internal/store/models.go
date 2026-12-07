@@ -68,6 +68,8 @@ type ContractShippingHandoff struct {
 	NegotiationRemark            string
 	InquiryParentID              *int64
 	InquiryItemID                int64
+	ContractDeliveryDate         string
+	ContractIncoterm             string
 }
 
 type ContractShippingHandoffCargo struct {
@@ -168,6 +170,13 @@ type ShippingBlReminder struct {
 	DetailUrl           string
 	CreatedAt           pgtype.Timestamptz
 	ReadAt              pgtype.Timestamptz
+}
+
+type ShippingCargoDescription struct {
+	TenantID       int64
+	HandoffID      int64
+	ContractItemID int64
+	Supplement     string
 }
 
 type ShippingDelayEvent struct {

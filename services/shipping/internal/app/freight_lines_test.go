@@ -11,7 +11,7 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 	svc.UseAccessControl(shippingQuoteTestScopes{manager: 3}, nil)
 	a, b, m := Operator{ID: 1}, Operator{ID: 2}, Operator{ID: 3}
 	var batch int64
-	err := pool.QueryRow(ctx, `INSERT INTO contract_shipping_handoffs(tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,currency,status) VALUES($1,1,'QA',1,1,7,'USD','WAITING_REQUOTE') RETURNING id`, tenant).Scan(&batch)
+	err := pool.QueryRow(ctx, `INSERT INTO contract_shipping_handoffs(tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,currency,status,contract_incoterm,contract_delivery_date) VALUES($1,1,'QA',1,1,7,'USD','WAITING_REQUOTE','CFR','2027-01-25') RETURNING id`, tenant).Scan(&batch)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -30,6 +30,11 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 		t.Fatal("partial quote save", r, e)
 	}
 	in.Lines[1] = line(12, "1500")
+	descriptions := map[int64]string{11: "Keep dry", 12: "Label each coil"}
+	for i, l := range in.Lines {
+		description := descriptions[l.ContractItemID]
+		in.Lines[i].CargoSupplement = &description
+	}
 	if _, err = svc.SaveFinalRequoteDraft(ctx, tenant, batch, in, a); err != nil {
 		t.Fatal(err)
 	}
@@ -84,7 +89,19 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 		if e != nil || draft.ID == batch || ids[draft.ID] || draft.InquiryParentID != batch || draft.BatchNo != 7 || len(draft.CargoItems) != 1 || draft.CargoItems[0].ContractItemID != n.Original.ContractItemID || draft.FinalCurrency != n.Original.Currency || draft.FinalForwarderID != n.Original.ForwarderID || draft.FinalFreightAmount != "900.00" {
 			t.Fatal("incorrect split", draft, e)
 		}
+		snapshot, e := svc.GetContractHandoff(ctx, tenant, draft.ID)
+		if e != nil || len(snapshot.CargoItems) != 1 || snapshot.ContractIncoterm != "CFR" || snapshot.ContractDeliveryDate != "2027-01-25" || snapshot.CargoItems[0].CargoSupplement != descriptions[n.Original.ContractItemID] {
+			t.Fatalf("incorrect contract or cargo snapshot: %+v, %v", snapshot, e)
+		}
 		ids[draft.ID] = true
+		// Simulate a later revision of the inquiry without changing the draft.
+		if _, e = pool.Exec(ctx, `UPDATE shipping_cargo_descriptions SET supplement='Updated source' WHERE tenant_id=$1 AND handoff_id=$2 AND contract_item_id=$3`, tenant, batch, n.Original.ContractItemID); e != nil {
+			t.Fatal(e)
+		}
+		saved, e := svc.GetContractHandoff(ctx, tenant, draft.ID)
+		if e != nil || len(saved.CargoItems) != 1 || saved.CargoItems[0].CargoSupplement != descriptions[n.Original.ContractItemID] {
+			t.Fatal("source revision changed existing draft", saved, e)
+		}
 		retry, e := svc.SelectFinalRequoteDraft(ctx, tenant, batch, n.Original.ID, n.ID, owner)
 		if e != nil || retry.ID != draft.ID {
 			t.Fatal("duplicate draft", retry, e)

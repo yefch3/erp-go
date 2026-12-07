@@ -289,6 +289,8 @@ message ContractShippingHandoff {
   string negotiation_assignee = 66;
   bool can_withdraw_draft = 67;
   bool can_withdraw_approval = 68;
+  string contract_delivery_date = 69;
+  string contract_incoterm = 70;
 }
 message LinkManualShippingContractRequest { int64 id = 1; int64 contract_id = 2; string contract_no = 3; }
 message LinkManualShippingContractResponse { ContractShippingHandoff order = 1; }
@@ -299,6 +301,7 @@ message ContractShippingCargoItem {
   string product_code = 4; string product_name = 5; string specification = 6;
   string quantity = 7; string uom_code = 8; string remark = 9;
   bool quote_closed = 10; int64 draft_handoff_id = 11;
+  string cargo_supplement = 12;
 }
 message ListContractShippingHandoffsRequest { string status = 1; bool inquiry = 2; }
 message ListContractShippingHandoffsResponse { repeated ContractShippingHandoff handoffs = 1; }
@@ -608,6 +611,8 @@ message ShippingQuoteLineInput {
   string amount = 2;
   string laycan_start = 3;
   string laycan_end = 4;
+  optional string cargo_supplement = 5;
+  string previous_cargo_supplement = 6;
 }
 message SaveContractShippingRequoteDraftRequest {
   repeated ShippingQuoteLineInput lines = 17;

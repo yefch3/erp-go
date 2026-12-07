@@ -13,6 +13,8 @@ import (
 type EventClaim func(context.Context, pgx.Tx) error
 
 type ContractEffective struct {
+	DeliveryDate      string                      `json:"delivery_date"`
+	Incoterm          string                      `json:"incoterm"`
 	ContractID        int64                       `json:"contract_id"`
 	SourceSalesRemark string                      `json:"source_sales_remark"`
 	ContractNo        string                      `json:"contract_no"`
@@ -101,7 +103,7 @@ func (s *Service) HandoffsFromContract(ctx context.Context, tenantID int64, even
 			if _, err := tx.Exec(ctx, `DELETE FROM contract_shipping_handoff_cargo WHERE tenant_id=$1 AND handoff_id=$2`, tenantID, handoffID); err != nil {
 				return err
 			}
-			if _, err := tx.Exec(ctx, `UPDATE contract_shipping_handoffs SET presale_references_json=$3,allocation_status=$4 WHERE tenant_id=$1 AND id=$2`, tenantID, handoffID, string(shipment.PresaleReferences), shipment.AllocationStatus); err != nil {
+			if _, err := tx.Exec(ctx, `UPDATE contract_shipping_handoffs SET presale_references_json=$3,allocation_status=$4,contract_delivery_date=$5,contract_incoterm=$6 WHERE tenant_id=$1 AND id=$2`, tenantID, handoffID, string(shipment.PresaleReferences), shipment.AllocationStatus, event.DeliveryDate, event.Incoterm); err != nil {
 				return err
 			}
 			cargo := shipment.Items
