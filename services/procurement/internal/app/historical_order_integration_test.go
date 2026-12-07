@@ -96,9 +96,13 @@ func TestHistoricalOrderSupplierCanBeFilledAfterConfirmation(t *testing.T) {
 		}
 	}
 	in.SupplierID = 9
-	in.Remark = "supplier filled"
+	in.Currency = "EUR"
 	if _, err = svc.SaveHistoricalOrder(ctx, tenant, in, op); err != nil {
-		t.Fatal("edit after fill", err)
+		t.Fatal("change currency after confirmation", err)
+	}
+	head, err = svc.GetOrder(ctx, tenant, ordered.ID)
+	if err != nil || head.Currency != "EUR" || head.TotalAmount != "120.00" {
+		t.Fatal("updated currency and total", head, err)
 	}
 }
 
