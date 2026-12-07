@@ -228,6 +228,7 @@
         <el-table-column label="产品规格" min-width="220">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name />
+            <div v-if="row.factoryContractNo" class="sub">工厂合同号：{{ row.factoryContractNo }}</div>
             <div v-if="row.overallQuoteRemark" class="sub specification-remark">整份报价备注：{{ row.overallQuoteRemark }}</div>
             <div v-if="row.specificationRemark" class="sub specification-remark">工厂规格备注：{{ row.specificationRemark }}</div>
             <div v-if="row.negotiationRemark" class="sub specification-remark">议价备注：{{ row.negotiationRemark }}</div>
@@ -332,6 +333,7 @@
       </div>
       <el-descriptions :column="detail?.historical ? 2 : 3" :label-width="detail?.historical ? 110 : undefined" border size="small" class="desc">
         <el-descriptions-item :label="t('orders.supplier')">{{ detail?.supplierName || (detail?.historical ? '待补充供应商' : '—') }}</el-descriptions-item>
+        <el-descriptions-item v-if="commonFactoryContractNo" label="工厂合同号">{{ commonFactoryContractNo }}</el-descriptions-item>
         <el-descriptions-item :label="t('orders.amount')">
           {{ detail?.currency }} {{ wideOrderDetail && detail ? draftTotalFormat.format(Number(detail.totalAmount)) : detail?.totalAmount }}
         </el-descriptions-item>
@@ -398,6 +400,7 @@
         </el-table-column>
         <el-table-column label="备注" min-width="190" align="left">
           <template #default="{ row }">
+            <div v-if="row.factoryContractNo && !commonFactoryContractNo" class="sub">工厂合同号：{{ row.factoryContractNo }}</div>
             <div v-if="row.overallQuoteRemark && !commonQuoteRemark && !groupedQuoteRemarks.size" class="sub specification-remark"><span>整份报价备注：</span>{{ row.overallQuoteRemark }}</div>
             <div v-if="row.specificationRemark" class="sub specification-remark"><span>工厂规格备注：</span>{{ row.specificationRemark }}</div>
             <div v-if="row.negotiationRemark" class="sub specification-remark"><span>议价备注：</span>{{ row.negotiationRemark }}</div>
@@ -743,6 +746,7 @@ interface Order {
   factoryName: string
   businessType: string
   sourceBusinessId: string
+  factoryContractNo?: string
   exportContractNo: string
   businessDocumentNo: string
   paymentTerms: string
@@ -775,6 +779,7 @@ interface OrderItem {
   source: string
   contractItemRemark?:string
   overallQuoteRemark?: string
+  factoryContractNo?: string
   specificationRemark?: string
   negotiationRemark?: string
   contractOwner: string
@@ -940,6 +945,11 @@ const commonDetailSource = computed(() => {
   if (!wideOrderDetail.value || !first || first.source === 'MANUAL') return ''
   if (!items.every(item => item.source === first.source && item.contractNo === first.contractNo && item.customerName === first.customerName && item.contractOwner === first.contractOwner)) return ''
   return contractSourceLabel(first)
+})
+const commonFactoryContractNo = computed(() => {
+  if (detail.value?.historical) return detail.value.factoryContractNo || ''
+  const first = detailItems.value[0]?.factoryContractNo
+  return first && detailItems.value.every(item => item.factoryContractNo === first) ? first : ''
 })
 const commonQuoteRemark = computed(() => {
   const first = detailItems.value[0]?.overallQuoteRemark

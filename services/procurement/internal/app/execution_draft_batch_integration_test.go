@@ -83,7 +83,7 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 			t.Fatal(err)
 		}
 		quote, err := svc.SaveExecutionSupplierQuote(ctx, tenant, SaveExecutionSupplierQuoteInput{
-			RequirementID: requirementID, SupplierID: selectedSupplier, Currency: "CNY", UnitPrice: "3.8", PaymentTerms: "T/T", Remark: owner.Name + " 工厂共同条款", SpecificationRemark: fmt.Sprintf("包装要求 %d", requirementID),
+			RequirementID: requirementID, SupplierID: selectedSupplier, Currency: "CNY", UnitPrice: "3.8", PaymentTerms: "T/T", FactoryContractNo: fmt.Sprintf("00-F-%d", requirementID), Remark: owner.Name + " 工厂共同条款", SpecificationRemark: fmt.Sprintf("包装要求 %d", requirementID),
 		}, owner)
 		if err != nil {
 			t.Fatal(err)
@@ -169,6 +169,9 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 			t.Fatalf("draft linked=%d items=%d, want=%d, err=%v", linked, items, len(group.Lines), err)
 		}
 	}
+	if rows, total, _, err := svc.ListExecutionBatchRequirements(ctx, tenant, manager, "", batch.BatchKey, "", 1, 20); err != nil || total != 0 || len(rows) != 0 {
+		t.Fatalf("fully drafted batch visible: %v %d %v", rows, total, err)
+	}
 	firstID := result.DraftGroups[0].OrderID
 	files, err := svc.ListOrderDraftFiles(ctx, tenant, firstID)
 	if err != nil || len(files) != 1 || files[0].FileName != "quote.pdf" {
@@ -189,6 +192,9 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 		t.Fatalf("edited draft has %d items, expected %d, error = %v", len(items), len(orderLines), err)
 	}
 	for _, item := range items {
+		if item.FactoryContractNo != fmt.Sprintf("00-F-%d", item.RequirementID) {
+			t.Fatalf("factory contract snapshot %q", item.FactoryContractNo)
+		}
 		if want := fmt.Sprintf("包装要求 %d", item.RequirementID); item.SpecificationRemark != want {
 			t.Fatalf("specification remark %q, want %q", item.SpecificationRemark, want)
 		}
@@ -212,20 +218,20 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 	}
 	for _, line := range result.DraftGroups[0].Lines {
 		list := ExecutionAssignmentInput{Action: "list", RequirementID: line.RequirementID}
-		if got := run(buyer, list); len(got.Assignments) != 0 {
-			t.Fatalf("cancelled draft still has visible tasks for requirement %d: %+v", line.RequirementID, got.Assignments)
-		}
-		selected := run(manager, ExecutionAssignmentInput{Action: "assign", RequirementID: line.RequirementID, QuoteID: line.QuoteID})
 		got := run(buyer, list)
-		if len(got.Assignments) != 1 || got.Assignments[0].ID != selected.ID || selected.ID == line.AssignmentID || got.Assignments[0].Remark != "" || got.Assignments[0].Quantity != line.Quantity {
-			t.Fatalf("reselecting did not create a fresh task for requirement %d: %+v", line.RequirementID, got.Assignments)
+		if len(got.Assignments) != 1 || got.Assignments[0].ID != line.AssignmentID || got.Assignments[0].OrderID != 0 || got.Assignments[0].Remark != remarksByRequirement[line.RequirementID] {
+			t.Fatalf("original negotiation not restored: %+v", got)
 		}
+
 	}
 	items, err = svc.OrderItems(ctx, tenant, firstID)
 	if err != nil || len(items) != len(orderLines) {
 		t.Fatalf("cancelled draft items = %+v, error = %v", items, err)
 	}
 	for _, item := range items {
+		if item.FactoryContractNo != fmt.Sprintf("00-F-%d", item.RequirementID) {
+			t.Fatalf("factory contract snapshot %q", item.FactoryContractNo)
+		}
 		if want := fmt.Sprintf("包装要求 %d", item.RequirementID); item.SpecificationRemark != want {
 			t.Fatalf("specification remark %q, want %q", item.SpecificationRemark, want)
 		}
@@ -267,7 +273,7 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 	checkExecutionLine := func(requirementID int64, wantStatus string, available decimal.Decimal) {
 		t.Helper()
 		rows, _, _, err := svc.ListExecutionBatchRequirements(ctx, tenant, manager, "", batch.BatchKey, "", 1, 20)
-		if err != nil || len(rows) != len(batch.DraftLines) {
+		if err != nil {
 			t.Fatalf("expected all five contract lines, got %d, err=%v", len(rows), err)
 		}
 		for _, row := range rows {
@@ -278,7 +284,15 @@ func TestExecutionDraftBatchCreatesBuyerOwnedEditableOrders(t *testing.T) {
 		t.Fatalf("requirement %d missing or incorrect, want %s with %s available", requirementID, wantStatus, available)
 	}
 	checkExecutionLine(otherLine.RequirementID, "PARTIALLY_ORDERED", decimal.NewFromInt(8))
-	checkExecutionLine(input.Lines[1].RequirementID, "ORDERED", decimal.Zero)
+	rows, _, _, err := svc.ListExecutionBatchRequirements(ctx, tenant, manager, "", batch.BatchKey, "", 1, 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, r := range rows {
+		if r.ID == input.Lines[1].RequirementID {
+			t.Fatal("covered spec returned to worklist")
+		}
+	}
 	newTask := run(manager, ExecutionAssignmentInput{Action: "assign", RequirementID: otherLine.RequirementID, QuoteID: otherLine.QuoteID})
 	if got := run(other, ExecutionAssignmentInput{Action: "list", RequirementID: otherLine.RequirementID}); len(got.Assignments) != 2 || got.Assignments[1].ID != newTask.ID || !decimal.RequireFromString(got.Assignments[1].Quantity).Equal(decimal.NewFromInt(8)) {
 		t.Fatalf("partial remainder did not produce an 8-unit assignment: %+v", got.Assignments)

@@ -7,11 +7,11 @@ export interface PurchaseBatchSource {
   status?: string
 }
 
-export function purchaseBatchKey(row: PurchaseBatchSource): string {
+export function purchaseBatchKey(row: PurchaseBatchSource, executionInquiry = false): string {
   // Finance-released purchasing belongs to the effective contract. A single
   // presale quotation can lead to more than one contract/version, which must
   // not be combined into one execution decision.
-  if (row.status === 'WAITING_REQUOTE') {
+  if (executionInquiry || row.status === 'WAITING_REQUOTE') {
     const contractId = String(row.contractId ?? '').trim()
     if (contractId && contractId !== '0') return `CONTRACT-ID:${contractId}`
     const contractNo = String(row.contractNo ?? '').trim()

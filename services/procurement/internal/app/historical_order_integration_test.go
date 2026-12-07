@@ -37,11 +37,16 @@ func TestHistoricalOrderSupplierCanBeFilledAfterConfirmation(t *testing.T) {
 	if err != nil {
 		t.Fatal("save without supplier", err)
 	}
+	in.FactoryContractNo = "001-A"
 	in.ID = draft.ID
 	in.Confirm = true
 	ordered, err := svc.SaveHistoricalOrder(ctx, tenant, in, op)
 	if err != nil || ordered.Status != "ORDERED" {
 		t.Fatal("confirm without supplier", ordered, err)
+	}
+	meta, err := svc.HistoricalOrderMeta(ctx, tenant, ordered.ID)
+	if err != nil || meta.FactoryContractNo != "001-A" {
+		t.Fatal(meta, err)
 	}
 	head, err := svc.GetOrder(ctx, tenant, ordered.ID)
 	if err != nil || head.SupplierID != 0 || head.SupplierName != "" {
@@ -134,6 +139,7 @@ func TestHistoricalOrderLifecycle(t *testing.T) {
 	if _, e = svc.SaveHistoricalOrder(ctx, tenant+1, in, op); e != nil {
 		t.Fatal("same number in other tenant", e)
 	}
+	in.FactoryContractNo = "001-A"
 	in.ID = draft.ID
 	if _, e = svc.SaveHistoricalOrder(ctx, tenant+1, in, op); e == nil {
 		t.Fatal("cross tenant accepted")

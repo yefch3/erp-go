@@ -22,7 +22,7 @@ type HistoricalOrderLine struct {
 	ProductName, Spec, UOM, Qty, UnitPrice string
 }
 type HistoricalOrderInput struct {
-	ExportContractNo, DestinationPort                                                              string
+	FactoryContractNo, ExportContractNo, DestinationPort                                           string
 	PayableDueDate                                                                                 string
 	ID, SupplierID                                                                                 int64
 	PONo, OriginalDate, Currency, ExpectedDate, ContactName, ContactPhone, Remark, DeliveryAddress string
@@ -30,7 +30,7 @@ type HistoricalOrderInput struct {
 	Lines                                                                                          []HistoricalOrderLine
 }
 type HistoricalOrderMeta struct {
-	ExportContractNo, DestinationPort                               string
+	FactoryContractNo, ExportContractNo, DestinationPort            string
 	Historical, PricesComplete                                      bool
 	OriginalDate, ContactName, ContactPhone, RecordedBy, RecordedAt string
 }
@@ -41,7 +41,7 @@ type HistoricalOrderResult struct {
 
 func (s *Service) HistoricalOrderMeta(ctx context.Context, tenantID, id int64) (HistoricalOrderMeta, error) {
 	var m HistoricalOrderMeta
-	err := s.pool.QueryRow(ctx, `SELECT original_date::text,contact_name,contact_phone,prices_complete,recorded_by_name,recorded_at::text,export_contract_no,destination_port FROM historical_purchase_orders WHERE tenant_id=$1 AND po_id=$2`, tenantID, id).Scan(&m.OriginalDate, &m.ContactName, &m.ContactPhone, &m.PricesComplete, &m.RecordedBy, &m.RecordedAt, &m.ExportContractNo, &m.DestinationPort)
+	err := s.pool.QueryRow(ctx, `SELECT original_date::text,contact_name,contact_phone,prices_complete,recorded_by_name,recorded_at::text,factory_contract_no,export_contract_no,destination_port FROM historical_purchase_orders WHERE tenant_id=$1 AND po_id=$2`, tenantID, id).Scan(&m.OriginalDate, &m.ContactName, &m.ContactPhone, &m.PricesComplete, &m.RecordedBy, &m.RecordedAt, &m.FactoryContractNo, &m.ExportContractNo, &m.DestinationPort)
 	if err == pgx.ErrNoRows {
 		return m, nil
 	}
@@ -265,7 +265,7 @@ func (s *Service) SaveHistoricalOrder(ctx context.Context, tenantID int64, in Hi
 				return e
 			}
 		}
-		_, e := tx.Exec(ctx, `INSERT INTO historical_purchase_orders(tenant_id,po_id,original_date,contact_name,contact_phone,prices_complete,recorded_by_id,recorded_by_name,export_contract_no,destination_port) VALUES($1,$2,$3::date,$4,$5,$6,$7,$8,$9,$10) ON CONFLICT(tenant_id,po_id) DO UPDATE SET original_date=excluded.original_date,contact_name=excluded.contact_name,contact_phone=excluded.contact_phone,prices_complete=excluded.prices_complete,export_contract_no=excluded.export_contract_no,destination_port=excluded.destination_port`, tenantID, in.ID, in.OriginalDate, in.ContactName, in.ContactPhone, complete, op.ID, op.Name, in.ExportContractNo, in.DestinationPort)
+		_, e := tx.Exec(ctx, `INSERT INTO historical_purchase_orders(tenant_id,po_id,original_date,contact_name,contact_phone,prices_complete,recorded_by_id,recorded_by_name,export_contract_no,destination_port,factory_contract_no) VALUES($1,$2,$3::date,$4,$5,$6,$7,$8,$9,$10,$11) ON CONFLICT(tenant_id,po_id) DO UPDATE SET original_date=excluded.original_date,contact_name=excluded.contact_name,contact_phone=excluded.contact_phone,prices_complete=excluded.prices_complete,export_contract_no=excluded.export_contract_no,destination_port=excluded.destination_port,factory_contract_no=excluded.factory_contract_no`, tenantID, in.ID, in.OriginalDate, in.ContactName, in.ContactPhone, complete, op.ID, op.Name, in.ExportContractNo, in.DestinationPort, strings.TrimSpace(in.FactoryContractNo))
 		if e != nil {
 			return e
 		}

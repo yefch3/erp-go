@@ -74,31 +74,16 @@ func TestExecutionBatchListQuoteStatuses(t *testing.T) {
 		VALUES ($1,$2,$3,102,'Search Target','PCS',10,50,500)`, tenantID, draftID, second); err != nil {
 		t.Fatal(err)
 	}
-	checkDraftBlocker := func(want string) {
-		t.Helper()
-		rows, _, _, err := svc.ListExecutionBatchRequirements(ctx, tenantID, Operator{ID: me}, "", "CONTRACT-ID:1", "", 1, 20)
-		if err != nil {
+	for _, state := range []string{"DRAFT", "REJECTED", "PENDING_APPROVAL"} {
+		if _, err := pool.Exec(ctx, `UPDATE purchase_orders SET status=$3 WHERE tenant_id=$1 AND id=$2`, tenantID, draftID, state); err != nil {
 			t.Fatal(err)
 		}
-		for _, row := range rows {
-			if row.ID == second {
-				if row.BlockingDraftQty != want {
-					t.Fatalf("blocking draft quantity = %q, want %q", row.BlockingDraftQty, want)
-				}
-				return
-			}
+		progress := map[string]ExecutionBatchProgress{}
+		rows, _, _, err := svc.ListExecutionBatchRequirements(ctx, tenantID, Operator{ID: me}, "", "CONTRACT-ID:1", "", 1, 20, progress)
+		if err != nil || len(rows) != 1 || rows[0].ID != first || progress["CONTRACT-ID:1"].TotalSpecs != 2 {
+			t.Fatalf("remaining work at %s: %+v %+v %v", state, rows, progress, err)
 		}
-		t.Fatal("reserved requirement missing")
 	}
-	checkDraftBlocker("10.0000")
-	if _, err := pool.Exec(ctx, `UPDATE purchase_orders SET status='REJECTED' WHERE tenant_id=$1 AND id=$2`, tenantID, draftID); err != nil {
-		t.Fatal(err)
-	}
-	checkDraftBlocker("10.0000")
-	if _, err := pool.Exec(ctx, `UPDATE purchase_orders SET status='PENDING_APPROVAL' WHERE tenant_id=$1 AND id=$2`, tenantID, draftID); err != nil {
-		t.Fatal(err)
-	}
-	checkDraftBlocker("0")
 	quote(first, me)
 	quote(second, colleague)
 	quote(other, colleague)
@@ -113,21 +98,21 @@ func TestExecutionBatchListQuoteStatuses(t *testing.T) {
 		}
 	}
 	const firstKey, secondKey, thirdKey = "CONTRACT-ID:1", "CONTRACT-ID:2", "CONTRACT-ID:3"
-	check(me, "", "", "", 1, 20, 3, 4, map[string]string{firstKey: "MY_QUOTED", secondKey: "COLLEAGUE_QUOTED", thirdKey: "WAITING"})
-	check(me, "", "", "MY_QUOTED", 1, 1, 1, 2, map[string]string{firstKey: "MY_QUOTED"})
+	check(me, "", "", "", 1, 20, 3, 3, map[string]string{firstKey: "MY_QUOTED", secondKey: "COLLEAGUE_QUOTED", thirdKey: "WAITING"})
+	check(me, "", "", "MY_QUOTED", 1, 1, 1, 1, map[string]string{firstKey: "MY_QUOTED"})
 	check(me, "", "", "COLLEAGUE_QUOTED", 1, 1, 1, 1, map[string]string{secondKey: "COLLEAGUE_QUOTED"})
 	check(me, "", "", "WAITING", 1, 1, 1, 1, map[string]string{thirdKey: "WAITING"})
 	check(me, "", "", "WAITING", 2, 1, 1, 0, nil)
 	check(me, "", "", "", 2, 1, 3, 1, map[string]string{secondKey: "COLLEAGUE_QUOTED"})
-	check(me, "search target", "", "", 1, 20, 1, 2, map[string]string{firstKey: "MY_QUOTED"})
-	check(me, "ct-one", "", "", 1, 20, 1, 2, map[string]string{firstKey: "MY_QUOTED"})
+	check(me, "search target", "", "", 1, 20, 0, 0, nil)
+	check(me, "ct-one", "", "", 1, 20, 1, 1, map[string]string{firstKey: "MY_QUOTED"})
 	check(me, "Hidden product", "", "", 1, 20, 0, 0, nil)
-	check(me, "", firstKey, "", 1, 20, 1, 2, map[string]string{firstKey: "MY_QUOTED"})
+	check(me, "", firstKey, "", 1, 20, 1, 1, map[string]string{firstKey: "MY_QUOTED"})
 	check(colleague, "", thirdKey, "", 1, 20, 1, 2, map[string]string{thirdKey: "COLLEAGUE_QUOTED"})
 	if _, err := pool.Exec(ctx, `UPDATE purchase_requirements SET status='ORDERED' WHERE tenant_id=$1 AND id=$2`, tenantID, covered); err != nil {
 		t.Fatal(err)
 	}
-	check(me, "", "CONTRACT-ID:4", "", 1, 20, 1, 1, map[string]string{"CONTRACT-ID:4": "WAITING"})
+	check(me, "", "CONTRACT-ID:4", "", 1, 20, 0, 0, nil)
 
 	current := line(1, 103, me, "CT-ONE", "Revised product", "MT", "2027-07-01", 0)
 	if _, err := pool.Exec(ctx, `UPDATE purchase_requirements SET version_no=2,contract_version_id=2,status='PENDING' WHERE tenant_id=$1 AND id=$2`, tenantID, current); err != nil {

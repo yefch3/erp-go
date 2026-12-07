@@ -16,6 +16,11 @@ describe('purchaseBatchKey', () => {
       .toBe(purchaseBatchKey({ id: '2', quotationId: '27', contractId: '5' }))
   })
 
+  it('keeps partially ordered execution work under its original contract', () => {
+    expect(purchaseBatchKey({ id: '2', quotationId: '27', contractId: '5', status: 'PARTIALLY_ORDERED' }, true))
+      .toBe('CONTRACT-ID:5')
+  })
+
   it('keeps execution inquiries from different contracts separate', () => {
     const first = purchaseBatchKey({ id: '1', quotationId: '27', contractId: '4', status: 'WAITING_REQUOTE' })
     const second = purchaseBatchKey({ id: '2', quotationId: '27', contractId: '5', status: 'WAITING_REQUOTE' })

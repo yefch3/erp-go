@@ -12,7 +12,7 @@ func (h *OrderHandler) SaveHistoricalOrder(ctx context.Context, r *prv1.SaveHist
 	for _, l := range r.GetLines() {
 		lines = append(lines, app.HistoricalOrderLine{ID: l.GetId(), ProductID: l.GetProductId(), ProductCode: l.GetProductCode(), UomID: l.GetUomId(), ProductName: l.GetProductName(), Spec: l.GetSpec(), UOM: l.GetUom(), Qty: l.GetQty(), UnitPrice: l.GetUnitPrice()})
 	}
-	v, e := h.svc.SaveHistoricalOrder(ctx, grpcx.TenantID(ctx), app.HistoricalOrderInput{ExportContractNo: r.GetExportContractNo(), DestinationPort: r.GetDestinationPort(), ID: r.GetId(), PayableDueDate: r.GetPayableDueDate(), SupplierID: r.GetSupplierId(), PONo: r.GetPoNo(), OriginalDate: r.GetOriginalDate(), Currency: r.GetCurrency(), ExpectedDate: r.GetExpectedDate(), ContactName: r.GetContactName(), ContactPhone: r.GetContactPhone(), Remark: r.GetRemark(), DeliveryAddress: r.GetDeliveryAddress(), Confirm: r.GetConfirm(), Lines: lines}, currentOp(ctx))
+	v, e := h.svc.SaveHistoricalOrder(ctx, grpcx.TenantID(ctx), app.HistoricalOrderInput{FactoryContractNo: r.GetFactoryContractNo(), ExportContractNo: r.GetExportContractNo(), DestinationPort: r.GetDestinationPort(), ID: r.GetId(), PayableDueDate: r.GetPayableDueDate(), SupplierID: r.GetSupplierId(), PONo: r.GetPoNo(), OriginalDate: r.GetOriginalDate(), Currency: r.GetCurrency(), ExpectedDate: r.GetExpectedDate(), ContactName: r.GetContactName(), ContactPhone: r.GetContactPhone(), Remark: r.GetRemark(), DeliveryAddress: r.GetDeliveryAddress(), Confirm: r.GetConfirm(), Lines: lines}, currentOp(ctx))
 	if e != nil {
 		return nil, e
 	}
@@ -31,6 +31,7 @@ func (h *OrderHandler) applyHistoricalMeta(ctx context.Context, o *prv1.Purchase
 	o.RecordedBy = m.RecordedBy
 	o.RecordedAt = m.RecordedAt
 	if m.Historical {
+		o.FactoryContractNo = m.FactoryContractNo
 		o.ExportContractNo = m.ExportContractNo
 		o.DestinationPort = m.DestinationPort
 	}

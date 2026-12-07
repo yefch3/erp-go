@@ -1006,7 +1006,7 @@ func (q *Queries) PurchaseOrderByInstance(ctx context.Context, arg PurchaseOrder
 }
 
 const purchaseOrderItems = `-- name: PurchaseOrderItems :many
-SELECT i.contract_item_remark, i.specification_remark, i.overall_quote_remark, coalesce(a.remark, '')::text AS negotiation_remark,
+SELECT i.contract_item_remark, i.factory_contract_no, i.specification_remark, i.overall_quote_remark, coalesce(a.remark, i.withdrawn_negotiation_remark)::text AS negotiation_remark,
     i.id, i.requirement_id, i.product_id, coalesce(i.sku_id, 0)::bigint AS sku_id,
     i.product_code, i.product_name, i.spec, i.uom_id, i.uom_code,
     i.qty::text          AS qty,
@@ -1031,6 +1031,7 @@ type PurchaseOrderItemsParams struct {
 
 type PurchaseOrderItemsRow struct {
 	ContractItemRemark  string
+	FactoryContractNo   string
 	SpecificationRemark string
 	OverallQuoteRemark  string
 	NegotiationRemark   string
@@ -1064,6 +1065,7 @@ func (q *Queries) PurchaseOrderItems(ctx context.Context, arg PurchaseOrderItems
 		var i PurchaseOrderItemsRow
 		if err := rows.Scan(
 			&i.ContractItemRemark,
+			&i.FactoryContractNo,
 			&i.SpecificationRemark,
 			&i.OverallQuoteRemark,
 			&i.NegotiationRemark,
@@ -1096,7 +1098,7 @@ func (q *Queries) PurchaseOrderItems(ctx context.Context, arg PurchaseOrderItems
 }
 
 const purchaseOrderItemsForUpdate = `-- name: PurchaseOrderItemsForUpdate :many
-SELECT execution_quote_id, specification_remark, overall_quote_remark, id, requirement_id, product_id, coalesce(sku_id, 0)::bigint AS sku_id,
+SELECT execution_quote_id, factory_contract_no, specification_remark, overall_quote_remark, id, requirement_id, product_id, coalesce(sku_id, 0)::bigint AS sku_id,
        product_code, product_name, uom_id, uom_code,
        qty::text          AS qty,
        unit_price::text   AS unit_price,
@@ -1114,6 +1116,7 @@ type PurchaseOrderItemsForUpdateParams struct {
 
 type PurchaseOrderItemsForUpdateRow struct {
 	ExecutionQuoteID    *int64
+	FactoryContractNo   string
 	SpecificationRemark string
 	OverallQuoteRemark  string
 	ID                  int64
@@ -1140,6 +1143,7 @@ func (q *Queries) PurchaseOrderItemsForUpdate(ctx context.Context, arg PurchaseO
 		var i PurchaseOrderItemsForUpdateRow
 		if err := rows.Scan(
 			&i.ExecutionQuoteID,
+			&i.FactoryContractNo,
 			&i.SpecificationRemark,
 			&i.OverallQuoteRemark,
 			&i.ID,
