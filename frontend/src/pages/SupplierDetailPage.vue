@@ -15,7 +15,7 @@
           <a :href="href" :aria-current="tab.active ? 'page' : undefined" @click="navigate">{{ tab.label }}</a>
         </router-link>
       </nav>
-      <section v-if="mailPage" class="supplier-mail-page" :aria-label="t('suppliers.mailTab')"></section>
+      <CounterpartyMail v-if="mailPage" kind="suppliers" :party-id="id" />
       <div v-show="!mailPage" class="detail-sheet">
         <section id="supplier-profile" class="detail-section" tabindex="-1">
           <el-form label-position="left" size="small" :disabled="!canWrite || savingProfile" @submit.prevent="saveProfile">
@@ -106,6 +106,7 @@ import SupplierContactsEditor from '../components/SupplierContactsEditor.vue'
 import { supplierProfile, type SupplierProfile, type SupplierContact, type SupplierContactRow } from '../lib/supplierProfile'
 import { useAuthStore } from '../stores/auth'
 import CreditRating from '../components/CreditRating.vue'
+import CounterpartyMail from '../components/CounterpartyMail.vue'
 import SupplierDocuments from '../components/SupplierDocuments.vue'
 import SupplierProfileFields from '../components/SupplierProfileFields.vue'
 
@@ -127,12 +128,13 @@ interface ChangeRow { id: string; summary: string; operatorName: string; section
 const { t, locale } = useI18n()
 const route = useRoute()
 const router = useRouter()
-const mailPage = computed(() => route.query.tab === 'mail')
+const auth = useAuthStore()
+const canReadCorrespondence = computed(() => auth.can('mail:counterparty:read'))
+const mailPage = computed(() => canReadCorrespondence.value && route.query.tab === 'mail')
 const archiveTabs = computed(() => [
   { label: t('suppliers.profileTab'), active: !mailPage.value, to: { path: route.path, query: { ...route.query, tab: undefined } } },
   { label: t('suppliers.mailTab'), active: mailPage.value, to: { path: route.path, query: { ...route.query, tab: 'mail' } } },
-])
-const auth = useAuthStore()
+].filter((tab) => tab.to.query.tab !== 'mail' || canReadCorrespondence.value))
 const id = String(route.params.id)
 const endpoint = '/suppliers/' + id
 const supplier = ref<Supplier>()
@@ -350,7 +352,6 @@ onMounted(async () => {
 .archive-nav { display:flex; gap:20px; border-bottom:1px solid var(--el-border-color-lighter); }
 .archive-nav a { padding:6px 0; color:var(--el-text-color-regular); border-bottom:2px solid transparent; text-decoration:none; }
 .archive-nav a[aria-current="page"] { color:var(--el-color-primary); border-color:var(--el-color-primary); font-weight:600; }
-.supplier-mail-page { min-height:40vh; }
 .archive-header { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding-bottom:12px; border-bottom:1px solid #dce7f4; }
 .archive-header h1 { margin:0; color:#173b52; font-size:18px; }
 .header-actions { margin-inline-start:auto; }

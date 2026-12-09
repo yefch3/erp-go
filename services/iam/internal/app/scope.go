@@ -22,6 +22,7 @@ type Visibility struct {
 }
 
 const supplierReadScope = "supplier_read"
+const counterpartyMailScope = "counterparty_mail"
 
 const factoryQuoteScopeModule = "procurement_factory_quote"
 
@@ -33,7 +34,7 @@ const factoryQuoteScopeModule = "procurement_factory_quote"
 func (s *Service) VisibleEmployees(ctx context.Context, tenantID, employeeID int64, module string) (Visibility, error) {
 	// Customer access and supplier mutations keep the owner-based rule.
 	// Supplier reads may also be widened by an explicitly configured role.
-	if module == "customer" || module == "supplier" || module == supplierReadScope {
+	if module == "customer" || module == "supplier" || module == supplierReadScope || module == counterpartyMailScope {
 		var all bool
 		err := s.pool.QueryRow(ctx, `SELECT EXISTS (
 			SELECT 1 FROM employee_roles er JOIN roles r ON r.id=er.role_id AND r.tenant_id=er.tenant_id
@@ -63,7 +64,9 @@ func (s *Service) VisibleEmployees(ctx context.Context, tenantID, employeeID int
 				}
 			}
 		}
-		return Visibility{EmployeeIDs: []int64{employeeID}, ScopeType: "SELF"}, nil
+		if module != counterpartyMailScope {
+			return Visibility{EmployeeIDs: []int64{employeeID}, ScopeType: "SELF"}, nil
+		}
 	}
 	scope, err := s.q.WidestDataScope(ctx, store.WidestDataScopeParams{
 		TenantID: tenantID, EmployeeID: employeeID, Module: module,

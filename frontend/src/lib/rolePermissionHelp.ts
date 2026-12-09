@@ -113,6 +113,7 @@ const permissionNotes: Readonly<Partial<Record<string, HelpText>>> = {
   ],
   'mail:export:audit': ['查看邮件导出记录，核对导出操作和时间。', 'Review email export records and when exports were performed.', 'Consulta los registros de exportación de correo y cuándo se realizaron.'],
   'mail:supervision:audit': ['查看员工邮箱监管操作的审计记录。', 'View the audit history of employee mailbox supervision.', 'Consulta el historial de auditoría de la supervisión de buzones.'],
+  'mail:counterparty:read': ['在可访问的客户或供应商档案中按数据范围查看关联邮件和附件。', 'Read related email and attachments in accessible customer or supplier records, subject to data scope.', 'Consulta los correos asociados y sus adjuntos en fichas accesibles según el alcance de datos.'],
   'mail:supervision:read': ['通过邮箱监管功能查看员工邮箱，实际访问仍受监管规则限制。', 'Read employee mailboxes through mailbox supervision, subject to its access rules.', 'Consulta buzones de empleados mediante la supervisión, según sus reglas de acceso.'],
   'mail:suppression:write': [
     '新增或移除拒收名单里的邮箱地址。名单内的地址会被排除在后续发送之外。',
@@ -389,6 +390,11 @@ const scopeModules: Readonly<Record<string, HelpText>> = {
     '按发件人限制业务发件记录及往来的可见范围。员工邮箱监管另有权限和规则。',
     'Limits visibility of business sending records and correspondence by sender. Mailbox supervision has its own permissions and rules.',
     'Limita los registros de envíos y conversaciones por remitente. La supervisión de buzones tiene permisos y reglas propios.',
+  ],
+  counterparty_mail: [
+    '部门范围只在当前员工是档案有效负责人时生效。本公司全部仍需档案查看权限。',
+    'Department scopes apply when the employee is an active owner of the record. Company-wide scope still requires record access.',
+    'El alcance por departamento se aplica si el empleado es responsable activo de la ficha. El alcance de empresa también requiere acceso a la ficha.',
   ],
 }
 

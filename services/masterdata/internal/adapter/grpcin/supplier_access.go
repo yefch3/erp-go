@@ -44,7 +44,7 @@ func (h *Handler) SupplierAccess(access iamv1.AccessServiceClient) grpc.UnarySer
 			if r.Review {
 				permission = "masterdata:supplier:approve_shared_owner"
 			}
-		case *mdv1.ApplySupplierOwnershipRequest, *mdv1.LookupSupplierNameRequest:
+		case *mdv1.ApplySupplierOwnershipRequest, *mdv1.LookupSupplierNameRequest, *mdv1.GetSupplierCorrespondenceRequest:
 			permission = "masterdata:supplier:read"
 		}
 		if permission != "" {
@@ -63,6 +63,7 @@ func (h *Handler) SupplierAccess(access iamv1.AccessServiceClient) grpc.UnarySer
 		case mdv1.SupplierService_LookupSupplierName_FullMethodName,
 			mdv1.SupplierService_ApplySupplierOwnership_FullMethodName,
 			mdv1.SupplierService_GetSupplier_FullMethodName,
+			mdv1.SupplierService_GetSupplierCorrespondence_FullMethodName,
 			mdv1.SupplierService_ListSuppliers_FullMethodName,
 			mdv1.SupplierService_ListSupplierCountries_FullMethodName,
 			mdv1.SupplierService_ListSupplierContacts_FullMethodName,

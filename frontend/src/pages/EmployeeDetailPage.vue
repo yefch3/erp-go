@@ -544,6 +544,7 @@ function scopeModuleLabel(module: string): string {
     shipping_execution_quote: t('roles.scopeShippingQuote'),
     procurement_factory_quote: t('roles.scopeFactoryQuote'),
     supplier_read: t('roles.scopeSupplier'),
+    counterparty_mail: t('counterpartyMail.scopeLabel'),
     business_report: t('managerReport.title'),
     shipping: t('roles.scopeShipping'), quality: t('roles.scopeQuality'), mail: t('roles.scopeMail'),
   }

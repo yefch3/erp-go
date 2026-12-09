@@ -185,6 +185,7 @@ func (s *Server) Router() http.Handler {
 		r.With(s.perm("masterdata:customer:write")).Put("/api/customers/fields/{fieldKey}", s.saveCustomerField)
 		r.With(s.perm("masterdata:customer:write")).Post("/api/customers/import", s.importCustomers)
 		r.With(s.perm("masterdata:customer:read")).Get("/api/customers/{id}", s.getCustomer)
+		r.With(s.perm("masterdata:customer:read"), s.perm("mail:counterparty:read")).Get("/api/customers/{id}/correspondence", s.customerCorrespondence)
 		r.With(s.perm("masterdata:customer:read")).Get("/api/customers/{id}/basic", s.getCustomerBasic)
 		r.With(s.perm("masterdata:customer:write")).Put("/api/customers/{id}/basic", s.saveCustomerBasic)
 		// 信用评级（E3）。读跟着各自主数据的读权限走；打分要写权限——
@@ -232,6 +233,7 @@ func (s *Server) Router() http.Handler {
 		r.With(s.perm("masterdata:customer:approve_shared_owner")).Post("/api/customer-ownership/decision", s.decideCustomerOwnership)
 		r.With(s.perm("masterdata:supplier:read")).Get("/api/suppliers/duplicates", s.checkSupplierDuplicates)
 		r.With(s.perm("masterdata:supplier:read")).Get("/api/suppliers/{id}", s.getSupplier)
+		r.With(s.perm("masterdata:supplier:read"), s.perm("mail:counterparty:read")).Get("/api/suppliers/{id}/correspondence", s.supplierCorrespondence)
 		r.With(s.perm("masterdata:supplier:write")).Put("/api/suppliers/{id}", s.updateSupplier)
 		r.With(s.perm("masterdata:supplier:write")).Delete("/api/suppliers/{id}", s.deactivateSupplier)
 		r.With(s.perm("masterdata:supplier:read")).Get("/api/suppliers/{id}/deactivation-impact", s.getSupplierDeactivationImpact)

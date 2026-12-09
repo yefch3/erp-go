@@ -599,6 +599,13 @@ basicsSaved: "Datos básicos guardados",
     portsPending: 'Puertos y navieras', suppliersPending: 'Proveedores',
     laterBatch: 'La entrada está lista; las funciones se desarrollarán en una fase posterior.',
   },
+  counterpartyMail: {
+    title: 'Correspondencia por correo', scopeLabel: 'Correspondencia con clientes y proveedores', departments: 'Seleccionar departamentos asignados',
+    count: '{count} correos', direction: 'Dirección', subjectContact: 'Asunto / Contacto', employee: 'Empleado', time: 'Fecha y hora', message: 'Abrir correo',
+    sent: 'Enviado', received: 'Recibido', noSubject: '(Sin asunto)', noBody: '(Sin contenido)', loading: 'Cargando correo…', retry: 'Reintentar',
+    empty: 'No hay correos asociados en tu ámbito', loadError: 'No se pudo cargar la correspondencia.', detailError: 'No se pudo abrir este correo o se revocó el acceso.', downloadError: 'No se pudo descargar este adjunto.',
+    scope: { SELF: 'Solo mis correos', DEPT: 'Yo y mi departamento', DEPT_AND_SUB: 'Yo, mi departamento y sus subdepartamentos', CUSTOM: 'Yo y los departamentos seleccionados', ALL: 'Toda la empresa' },
+  },
   suppliers: {
     profileTab: 'Ficha del proveedor', mailTab: 'Correspondencia por correo',
     profileAddress: 'Dirección',

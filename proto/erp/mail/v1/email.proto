@@ -138,6 +138,7 @@ service EmailService {
   rpc SetMailListMode(SetMailListModeRequest) returns (SetMailListModeResponse);
   // Search across every folder, rather than inside the one being viewed.
   rpc SearchMail(SearchMailRequest) returns (SearchMailResponse);
+  rpc ReadCorrespondence(ReadCorrespondenceRequest) returns (ReadCorrespondenceResponse);
   // Recipient autocomplete from the caller's currently unlocked mailbox.
   rpc ListRecipientHistorySuggestions(ListRecipientHistorySuggestionsRequest) returns (ListRecipientHistorySuggestionsResponse);
   rpc GetInbound(GetInboundRequest) returns (GetInboundResponse);
@@ -464,6 +465,45 @@ message SearchHit {
   // 这封信在哪个信箱。结果横跨信箱之后必须说——不说的话一列里混着两个箱
   // 的信，看不出哪封是哪个箱的；而且点开之前要先换成那个箱的令牌。
   int64 account_id = 4;
+}
+
+message ReadCorrespondenceRequest {
+  repeated string emails = 1;
+  repeated int64 linked_inbound_ids = 2;
+  repeated int64 excluded_inbound_ids = 3;
+  int64 customer_id = 4;
+  repeated int64 employee_ids = 5;
+  bool all_employees = 6;
+  int32 page = 7;
+  string source = 8;
+  int64 id = 9;
+  int64 supplier_id = 10;
+}
+
+message CorrespondenceMessage {
+  int64 id = 1;
+  string source = 2;
+  bool outgoing = 3;
+  string subject = 4;
+  string contact_email = 5;
+  string contact_name = 6;
+  int64 employee_id = 7;
+  string employee_name = 8;
+  string occurred_at = 9;
+  string body_text = 10;
+  repeated CorrespondenceAttachment attachments = 11;
+}
+
+message CorrespondenceAttachment {
+  string name = 1;
+  string url = 2;
+  int64 id = 3;
+}
+
+message ReadCorrespondenceResponse {
+  repeated CorrespondenceMessage messages = 1;
+  int64 total = 2;
+  string scope_type = 3;
 }
 
 message SearchMailRequest {

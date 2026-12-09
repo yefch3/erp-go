@@ -70,6 +70,7 @@ const (
 	EmailService_GetMailListMode_FullMethodName                 = "/erp.mail.v1.EmailService/GetMailListMode"
 	EmailService_SetMailListMode_FullMethodName                 = "/erp.mail.v1.EmailService/SetMailListMode"
 	EmailService_SearchMail_FullMethodName                      = "/erp.mail.v1.EmailService/SearchMail"
+	EmailService_ReadCorrespondence_FullMethodName              = "/erp.mail.v1.EmailService/ReadCorrespondence"
 	EmailService_ListRecipientHistorySuggestions_FullMethodName = "/erp.mail.v1.EmailService/ListRecipientHistorySuggestions"
 	EmailService_GetInbound_FullMethodName                      = "/erp.mail.v1.EmailService/GetInbound"
 	EmailService_StartInboundExcelConversion_FullMethodName     = "/erp.mail.v1.EmailService/StartInboundExcelConversion"
@@ -234,6 +235,7 @@ type EmailServiceClient interface {
 	SetMailListMode(ctx context.Context, in *SetMailListModeRequest, opts ...grpc.CallOption) (*SetMailListModeResponse, error)
 	// Search across every folder, rather than inside the one being viewed.
 	SearchMail(ctx context.Context, in *SearchMailRequest, opts ...grpc.CallOption) (*SearchMailResponse, error)
+	ReadCorrespondence(ctx context.Context, in *ReadCorrespondenceRequest, opts ...grpc.CallOption) (*ReadCorrespondenceResponse, error)
 	// Recipient autocomplete from the caller's currently unlocked mailbox.
 	ListRecipientHistorySuggestions(ctx context.Context, in *ListRecipientHistorySuggestionsRequest, opts ...grpc.CallOption) (*ListRecipientHistorySuggestionsResponse, error)
 	GetInbound(ctx context.Context, in *GetInboundRequest, opts ...grpc.CallOption) (*GetInboundResponse, error)
@@ -875,6 +877,16 @@ func (c *emailServiceClient) SearchMail(ctx context.Context, in *SearchMailReque
 	return out, nil
 }
 
+func (c *emailServiceClient) ReadCorrespondence(ctx context.Context, in *ReadCorrespondenceRequest, opts ...grpc.CallOption) (*ReadCorrespondenceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ReadCorrespondenceResponse)
+	err := c.cc.Invoke(ctx, EmailService_ReadCorrespondence_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *emailServiceClient) ListRecipientHistorySuggestions(ctx context.Context, in *ListRecipientHistorySuggestionsRequest, opts ...grpc.CallOption) (*ListRecipientHistorySuggestionsResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(ListRecipientHistorySuggestionsResponse)
@@ -1389,6 +1401,7 @@ type EmailServiceServer interface {
 	SetMailListMode(context.Context, *SetMailListModeRequest) (*SetMailListModeResponse, error)
 	// Search across every folder, rather than inside the one being viewed.
 	SearchMail(context.Context, *SearchMailRequest) (*SearchMailResponse, error)
+	ReadCorrespondence(context.Context, *ReadCorrespondenceRequest) (*ReadCorrespondenceResponse, error)
 	// Recipient autocomplete from the caller's currently unlocked mailbox.
 	ListRecipientHistorySuggestions(context.Context, *ListRecipientHistorySuggestionsRequest) (*ListRecipientHistorySuggestionsResponse, error)
 	GetInbound(context.Context, *GetInboundRequest) (*GetInboundResponse, error)
@@ -1672,6 +1685,9 @@ func (UnimplementedEmailServiceServer) SetMailListMode(context.Context, *SetMail
 }
 func (UnimplementedEmailServiceServer) SearchMail(context.Context, *SearchMailRequest) (*SearchMailResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method SearchMail not implemented")
+}
+func (UnimplementedEmailServiceServer) ReadCorrespondence(context.Context, *ReadCorrespondenceRequest) (*ReadCorrespondenceResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method ReadCorrespondence not implemented")
 }
 func (UnimplementedEmailServiceServer) ListRecipientHistorySuggestions(context.Context, *ListRecipientHistorySuggestionsRequest) (*ListRecipientHistorySuggestionsResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListRecipientHistorySuggestions not implemented")
@@ -2729,6 +2745,24 @@ func _EmailService_SearchMail_Handler(srv interface{}, ctx context.Context, dec 
 	return interceptor(ctx, in, info, handler)
 }
 
+func _EmailService_ReadCorrespondence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ReadCorrespondenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(EmailServiceServer).ReadCorrespondence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: EmailService_ReadCorrespondence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(EmailServiceServer).ReadCorrespondence(ctx, req.(*ReadCorrespondenceRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _EmailService_ListRecipientHistorySuggestions_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(ListRecipientHistorySuggestionsRequest)
 	if err := dec(in); err != nil {
@@ -3641,6 +3675,10 @@ var EmailService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SearchMail",
 			Handler:    _EmailService_SearchMail_Handler,
+		},
+		{
+			MethodName: "ReadCorrespondence",
+			Handler:    _EmailService_ReadCorrespondence_Handler,
 		},
 		{
 			MethodName: "ListRecipientHistorySuggestions",

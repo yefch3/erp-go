@@ -119,11 +119,20 @@
                   :disabled="!canEditSelected"
                 >
                   <el-option
-                    v-for="k in (scopeModule.key === 'shipping_execution_quote' || scopeModule.key === 'procurement_factory_quote' || scopeModule.key === 'supplier_read') ? OWNER_SCOPE_TYPES : SCOPE_TYPES"
+                    v-for="k in scopeTypesFor(scopeModule.key)"
                     :key="k"
                     :value="k"
                     :label="scopeOptionLabel(scopeModule.key, k)"
                   />
+                </el-select>
+                <el-select
+                  v-if="scopeModule.key === 'counterparty_mail' && scopeValues.counterparty_mail === 'CUSTOM'"
+                  v-model="mailDepartmentIds" class="scope-departments" multiple filterable collapse-tags
+                  :aria-label="t('counterpartyMail.departments')" :placeholder="t('counterpartyMail.departments')"
+                  :disabled="!canEditSelected || !auth.can('iam:department:read')" :loading="loadingDepartments"
+                  @visible-change="(open: boolean) => open && loadMailDepartments()"
+                >
+                  <el-option v-for="d in mailDepartments" :key="d.id" :label="d.name" :value="d.id" />
                 </el-select>
                 <p class="scope-description">{{ roleScopeHelp.modules[scopeModule.key] }}</p>
               </div>
@@ -193,7 +202,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import TodoReceptionSettings from '../components/TodoReceptionSettings.vue'
@@ -226,6 +235,7 @@ const activePermissionModule = ref('')
 // role rather than a blank that hides which way it will actually behave.
 const SCOPE_TYPES = ['SELF', 'DEPT', 'DEPT_AND_SUB', 'ALL']
 const OWNER_SCOPE_TYPES = ['SELF', 'ALL']
+const MAIL_SCOPE_TYPES = ['SELF', 'DEPT', 'DEPT_AND_SUB', 'CUSTOM', 'ALL']
 // This is the complete list of modules for which a business service asks IAM
 // to filter rows. Keeping the controls in one table makes omissions visible:
 // quality and mail used to fall back silently to SELF because this page had no
@@ -242,9 +252,14 @@ const DATA_SCOPE_MODULES = [
   { key: 'shipping', label: 'roles.scopeShipping' },
   { key: 'quality', label: 'roles.scopeQuality' },
   { key: 'mail', label: 'roles.scopeMail' },
+  { key: 'counterparty_mail', label: 'counterpartyMail.scopeLabel' },
   { key: 'business_report', label: 'managerReport.title' },
 ] as const
 const scopes = ref<Record<string, string>>({})
+const savedMailDepartments = ref<Record<string, string[]>>({})
+const mailDepartmentIds = ref<string[]>([])
+const mailDepartments = ref<{ id: string; name: string }[]>([])
+const loadingDepartments = ref(false)
 const scopeValues = reactive<Record<string, string>>(
   Object.fromEntries(DATA_SCOPE_MODULES.map((m) => [m.key, 'SELF'])),
 )
@@ -306,7 +321,7 @@ const hasUnsavedChanges = computed(() => {
   if (before.length !== after.length || before.some((code, index) => code !== after[index])) return true
   return DATA_SCOPE_MODULES.some((module) => {
     const saved = scopes.value[`${selected.value!.id}:${module.key}`] ?? 'SELF'
-    return scopeValues[module.key] !== saved
+    return scopeValues[module.key] !== saved || (module.key === 'counterparty_mail' && mailDepartmentsChanged())
   })
 })
 
@@ -331,14 +346,16 @@ const scopePermissionPrefixes: Record<string, string[]> = {
   shipping: ['shipping:'],
   quality: ['quality:'],
   mail: ['mail:'],
+  counterparty_mail: ['mail:counterparty:read'],
 }
 const visibleScopeModules = computed(() => DATA_SCOPE_MODULES.filter((module) => {
   // A role can grant this scope while another assigned role grants feature access.
   if (module.key === 'supplier_read') return true
   const configured = (scopes.value[`${selected.value?.id}:${module.key}`] ?? 'SELF') !== 'SELF'
-  const relevant = checked.value.some((code) =>
-    (scopePermissionPrefixes[module.key] ?? []).some((prefix) => code.startsWith(prefix)),
-  )
+  const relevant = checked.value.some((code) => {
+    if (module.key === 'mail' && code === 'mail:counterparty:read') return false
+    return (scopePermissionPrefixes[module.key] ?? []).some((prefix) => code.startsWith(prefix))
+  })
   return configured || relevant
 }))
 const explainedScopeTypes = computed(() =>
@@ -400,20 +417,53 @@ function syncScopeValues(roleId: string) {
   for (const module of DATA_SCOPE_MODULES) {
     scopeValues[module.key] = scopes.value[`${roleId}:${module.key}`] ?? 'SELF'
   }
-  if (selected.value?.code === 'SUPER_ADMIN') scopeValues.supplier_read = 'ALL'
+  mailDepartmentIds.value = [...(savedMailDepartments.value[roleId] ?? [])]
+  if (selected.value?.code === 'SUPER_ADMIN') {
+    scopeValues.supplier_read = 'ALL'
+    scopeValues.counterparty_mail = 'ALL'
+  }
+}
+
+function scopeTypesFor(module: string) {
+  if (module === 'counterparty_mail') {
+    return auth.can('iam:department:read') || scopeValues.counterparty_mail === 'CUSTOM' ? MAIL_SCOPE_TYPES : SCOPE_TYPES
+  }
+  return ['shipping_execution_quote', 'procurement_factory_quote', 'supplier_read'].includes(module) ? OWNER_SCOPE_TYPES : SCOPE_TYPES
 }
 
 function scopeOptionLabel(module: string, scope: string): string {
+  if (module === 'counterparty_mail') return t(`counterpartyMail.scope.${scope}`)
   if (['shipping_execution_quote', 'procurement_factory_quote'].includes(module) && scope === 'SELF') return t('roles.scopeFactoryQuoteSelf')
   if (module === 'supplier_read') return t(scope === 'SELF' ? 'roles.scopeSupplierSelf' : 'roles.scopeSupplierAll')
   return t(`roles.scopes.${scope}`)
 }
 
 async function loadScopes() {
-  const data = await get<{ scopes: { roleId: string; module: string; scopeType: string }[] }>('/data-scopes')
+  const data = await get<{ scopes: { roleId: string; module: string; scopeType: string; departmentIds?: string[] }[] }>('/data-scopes')
   scopes.value = Object.fromEntries((data.scopes ?? []).map((s) => [`${s.roleId}:${s.module}`, s.scopeType]))
+  savedMailDepartments.value = Object.fromEntries((data.scopes ?? []).filter((s) => s.module === 'counterparty_mail').map((s) => [s.roleId, s.departmentIds ?? []]))
   if (selected.value) syncScopeValues(selected.value.id)
 }
+
+function mailDepartmentsChanged() {
+  if (!selected.value || scopeValues.counterparty_mail !== 'CUSTOM') return false
+  const saved = savedMailDepartments.value[selected.value.id] ?? []
+  return mailDepartmentIds.value.length !== saved.length || mailDepartmentIds.value.some((id) => !saved.includes(id))
+}
+
+async function loadMailDepartments() {
+  if (!auth.can('iam:department:read') || loadingDepartments.value || mailDepartments.value.length) return
+  loadingDepartments.value = true
+  try {
+    mailDepartments.value = (await get<{ departments: { id: string; name: string }[] }>('/departments')).departments ?? []
+  } finally {
+    loadingDepartments.value = false
+  }
+}
+
+watch(() => scopeValues.counterparty_mail, (scope) => {
+  if (scope === 'CUSTOM') void loadMailDepartments().catch(() => {})
+})
 
 async function createRole() {
   if (!form.code || !form.name) {
@@ -433,6 +483,10 @@ async function createRole() {
 }
 
 async function saveGrants() {
+  if (scopeValues.counterparty_mail === 'CUSTOM' && !mailDepartmentIds.value.length) {
+    ElMessage.warning(t('counterpartyMail.departments'))
+    return
+  }
   saving.value = true
   try {
     // One save covers feature access and data visibility. The old page saved
@@ -441,9 +495,10 @@ async function saveGrants() {
     await put(`/roles/${selected.value?.id}/permissions`, { permissionCodes: checked.value })
     for (const module of DATA_SCOPE_MODULES) {
       const saved = scopes.value[`${selected.value?.id}:${module.key}`] ?? 'SELF'
-      if (scopeValues[module.key] === saved) continue
+      const mailCustom = module.key === 'counterparty_mail' && scopeValues[module.key] === 'CUSTOM'
+      if (scopeValues[module.key] === saved && !(mailCustom && mailDepartmentsChanged())) continue
       await put(`/roles/${selected.value!.id}/data-scope`, {
-        scope: { module: module.key, scopeType: scopeValues[module.key] },
+        scope: { module: module.key, scopeType: scopeValues[module.key], ...(mailCustom ? { departmentIds: mailDepartmentIds.value } : {}) },
       })
     }
     ElMessage.success(t('roles.grantsSaved'))
@@ -623,6 +678,7 @@ onMounted(async () => {
   line-height: 1.5;
 }
 .scope-description { grid-column: 1 / -1; margin: 0; }
+.scope-departments { grid-column: 1 / -1; }
 .scope-note, .scope-options { margin: 10px 0 0; }
 .scope-options summary { cursor: pointer; color: var(--el-color-primary); }
 .scope-options dl { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; margin: 8px 0 0; }

@@ -592,6 +592,13 @@ basicsSaved: "基本资料已保存",
     portsPending: '船港信息', suppliersPending: '供应商管理',
     laterBatch: '入口已建立，业务功能将在后续批次开发',
   },
+  counterpartyMail: {
+    title: '邮件来往', scopeLabel: '客户／供应商邮件来往', departments: '请选择分管部门',
+    count: '{count} 封邮件', direction: '方向', subjectContact: '主题 / 联系人', employee: '经办人', time: '时间', message: '查看邮件',
+    sent: '发件', received: '收件', noSubject: '（无主题）', noBody: '（无正文）', loading: '正在加载邮件…', retry: '重试',
+    empty: '当前范围内暂无关联邮件', loadError: '邮件列表加载失败。', detailError: '邮件正文加载失败或无权查看。', downloadError: '附件暂时无法下载。',
+    scope: { SELF: '仅本人', DEPT: '本人及本部门', DEPT_AND_SUB: '本人及本部门和下级部门', CUSTOM: '本人及指定部门', ALL: '本公司全部' },
+  },
   suppliers: {
     profileTab: '供应商资料', mailTab: '邮件来往',
     profileAddress: '地址',

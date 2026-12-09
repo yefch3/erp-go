@@ -42,7 +42,7 @@ func (h *Handler) CustomerAccess(access iamv1.AccessServiceClient) grpc.UnarySer
 			if r.Review {
 				permission = "masterdata:customer:approve_shared_owner"
 			}
-		case *mdv1.ApplyCustomerOwnershipRequest, *mdv1.LookupCustomerNameRequest:
+		case *mdv1.ApplyCustomerOwnershipRequest, *mdv1.LookupCustomerNameRequest, *mdv1.GetCustomerCorrespondenceRequest:
 			permission = "masterdata:customer:read"
 		}
 		if permission != "" {
