@@ -24,6 +24,7 @@ service CustomerService {
   rpc MarkCustomerDocumentRemindersRead(MarkCustomerDocumentRemindersReadRequest) returns (MarkCustomerDocumentRemindersReadResponse);
   rpc CreateCustomer(CreateCustomerRequest) returns (CreateCustomerResponse);
   rpc GetCustomer(GetCustomerRequest) returns (GetCustomerResponse);
+  rpc GetCustomerCorrespondence(GetCustomerCorrespondenceRequest) returns (GetCustomerCorrespondenceResponse);
   // 一次取一批客户的当前名称和状态，给列表用；只返回调用人看得到的客户。
   rpc GetCustomerNames(GetCustomerNamesRequest) returns (GetCustomerNamesResponse);
   rpc ListCustomers(ListCustomersRequest) returns (ListCustomersResponse);
@@ -122,6 +123,7 @@ service SupplierService {
   rpc DecideSupplierOwnership(DecideSupplierOwnershipRequest) returns (DecideSupplierOwnershipResponse);
   rpc CreateSupplier(CreateSupplierRequest) returns (CreateSupplierResponse);
   rpc GetSupplier(GetSupplierRequest) returns (GetSupplierResponse);
+  rpc GetSupplierCorrespondence(GetSupplierCorrespondenceRequest) returns (GetSupplierCorrespondenceResponse);
   rpc ListSuppliers(ListSuppliersRequest) returns (ListSuppliersResponse);
   rpc UpdateSupplier(UpdateSupplierRequest) returns (UpdateSupplierResponse);
   rpc DeactivateSupplier(DeactivateSupplierRequest) returns (DeactivateSupplierResponse);
@@ -397,6 +399,18 @@ message CreateCustomerRequest {
 message CreateCustomerResponse {
   Customer customer = 1;
 }
+
+message CorrespondenceIdentity {
+  repeated string emails = 1;
+  repeated int64 linked_inbound_ids = 2;
+  repeated int64 excluded_inbound_ids = 3;
+  bool assigned_to_viewer = 4;
+}
+
+message GetCustomerCorrespondenceRequest { int64 customer_id = 1; }
+message GetCustomerCorrespondenceResponse { CorrespondenceIdentity identity = 1; }
+message GetSupplierCorrespondenceRequest { int64 supplier_id = 1; }
+message GetSupplierCorrespondenceResponse { CorrespondenceIdentity identity = 1; }
 
 message GetCustomerRequest {
   int64 id = 1;

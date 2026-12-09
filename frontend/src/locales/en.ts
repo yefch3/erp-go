@@ -590,6 +590,13 @@ basicsSaved: "Basic information saved",
     portsPending: 'Ports & Carriers', suppliersPending: 'Suppliers',
     laterBatch: 'The entry is ready; business features will be added in a later batch.',
   },
+  counterpartyMail: {
+    title: 'Email correspondence', scopeLabel: 'Customer and supplier correspondence', departments: 'Select managed departments',
+    count: '{count} emails', direction: 'Direction', subjectContact: 'Subject / Contact', employee: 'Employee', time: 'Time', message: 'Open email',
+    sent: 'Sent', received: 'Received', noSubject: '(No subject)', noBody: '(No message body)', loading: 'Loading email…', retry: 'Retry',
+    empty: 'No matching emails in your scope', loadError: 'Could not load correspondence.', detailError: 'Could not open this email, or access was withdrawn.', downloadError: 'This attachment could not be downloaded.',
+    scope: { SELF: 'My email only', DEPT: 'Me and my department', DEPT_AND_SUB: 'Me and my department tree', CUSTOM: 'Me and selected departments', ALL: 'Entire company' },
+  },
   suppliers: {
     profileTab: 'Supplier profile', mailTab: 'Email correspondence',
     profileAddress: 'Address',

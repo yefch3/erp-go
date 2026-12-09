@@ -36,6 +36,7 @@ const (
 	CustomerService_MarkCustomerDocumentRemindersRead_FullMethodName = "/erp.masterdata.v1.CustomerService/MarkCustomerDocumentRemindersRead"
 	CustomerService_CreateCustomer_FullMethodName                    = "/erp.masterdata.v1.CustomerService/CreateCustomer"
 	CustomerService_GetCustomer_FullMethodName                       = "/erp.masterdata.v1.CustomerService/GetCustomer"
+	CustomerService_GetCustomerCorrespondence_FullMethodName         = "/erp.masterdata.v1.CustomerService/GetCustomerCorrespondence"
 	CustomerService_GetCustomerNames_FullMethodName                  = "/erp.masterdata.v1.CustomerService/GetCustomerNames"
 	CustomerService_ListCustomers_FullMethodName                     = "/erp.masterdata.v1.CustomerService/ListCustomers"
 	CustomerService_UpdateCustomer_FullMethodName                    = "/erp.masterdata.v1.CustomerService/UpdateCustomer"
@@ -92,6 +93,7 @@ type CustomerServiceClient interface {
 	MarkCustomerDocumentRemindersRead(ctx context.Context, in *MarkCustomerDocumentRemindersReadRequest, opts ...grpc.CallOption) (*MarkCustomerDocumentRemindersReadResponse, error)
 	CreateCustomer(ctx context.Context, in *CreateCustomerRequest, opts ...grpc.CallOption) (*CreateCustomerResponse, error)
 	GetCustomer(ctx context.Context, in *GetCustomerRequest, opts ...grpc.CallOption) (*GetCustomerResponse, error)
+	GetCustomerCorrespondence(ctx context.Context, in *GetCustomerCorrespondenceRequest, opts ...grpc.CallOption) (*GetCustomerCorrespondenceResponse, error)
 	// 一次取一批客户的当前名称和状态，给列表用；只返回调用人看得到的客户。
 	GetCustomerNames(ctx context.Context, in *GetCustomerNamesRequest, opts ...grpc.CallOption) (*GetCustomerNamesResponse, error)
 	ListCustomers(ctx context.Context, in *ListCustomersRequest, opts ...grpc.CallOption) (*ListCustomersResponse, error)
@@ -309,6 +311,16 @@ func (c *customerServiceClient) GetCustomer(ctx context.Context, in *GetCustomer
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetCustomerResponse)
 	err := c.cc.Invoke(ctx, CustomerService_GetCustomer_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *customerServiceClient) GetCustomerCorrespondence(ctx context.Context, in *GetCustomerCorrespondenceRequest, opts ...grpc.CallOption) (*GetCustomerCorrespondenceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetCustomerCorrespondenceResponse)
+	err := c.cc.Invoke(ctx, CustomerService_GetCustomerCorrespondence_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -639,6 +651,7 @@ type CustomerServiceServer interface {
 	MarkCustomerDocumentRemindersRead(context.Context, *MarkCustomerDocumentRemindersReadRequest) (*MarkCustomerDocumentRemindersReadResponse, error)
 	CreateCustomer(context.Context, *CreateCustomerRequest) (*CreateCustomerResponse, error)
 	GetCustomer(context.Context, *GetCustomerRequest) (*GetCustomerResponse, error)
+	GetCustomerCorrespondence(context.Context, *GetCustomerCorrespondenceRequest) (*GetCustomerCorrespondenceResponse, error)
 	// 一次取一批客户的当前名称和状态，给列表用；只返回调用人看得到的客户。
 	GetCustomerNames(context.Context, *GetCustomerNamesRequest) (*GetCustomerNamesResponse, error)
 	ListCustomers(context.Context, *ListCustomersRequest) (*ListCustomersResponse, error)
@@ -742,6 +755,9 @@ func (UnimplementedCustomerServiceServer) CreateCustomer(context.Context, *Creat
 }
 func (UnimplementedCustomerServiceServer) GetCustomer(context.Context, *GetCustomerRequest) (*GetCustomerResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetCustomer not implemented")
+}
+func (UnimplementedCustomerServiceServer) GetCustomerCorrespondence(context.Context, *GetCustomerCorrespondenceRequest) (*GetCustomerCorrespondenceResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetCustomerCorrespondence not implemented")
 }
 func (UnimplementedCustomerServiceServer) GetCustomerNames(context.Context, *GetCustomerNamesRequest) (*GetCustomerNamesResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetCustomerNames not implemented")
@@ -1156,6 +1172,24 @@ func _CustomerService_GetCustomer_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(CustomerServiceServer).GetCustomer(ctx, req.(*GetCustomerRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _CustomerService_GetCustomerCorrespondence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetCustomerCorrespondenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(CustomerServiceServer).GetCustomerCorrespondence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: CustomerService_GetCustomerCorrespondence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(CustomerServiceServer).GetCustomerCorrespondence(ctx, req.(*GetCustomerCorrespondenceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -1776,6 +1810,10 @@ var CustomerService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _CustomerService_GetCustomer_Handler,
 		},
 		{
+			MethodName: "GetCustomerCorrespondence",
+			Handler:    _CustomerService_GetCustomerCorrespondence_Handler,
+		},
+		{
 			MethodName: "GetCustomerNames",
 			Handler:    _CustomerService_GetCustomerNames_Handler,
 		},
@@ -2055,6 +2093,7 @@ const (
 	SupplierService_DecideSupplierOwnership_FullMethodName           = "/erp.masterdata.v1.SupplierService/DecideSupplierOwnership"
 	SupplierService_CreateSupplier_FullMethodName                    = "/erp.masterdata.v1.SupplierService/CreateSupplier"
 	SupplierService_GetSupplier_FullMethodName                       = "/erp.masterdata.v1.SupplierService/GetSupplier"
+	SupplierService_GetSupplierCorrespondence_FullMethodName         = "/erp.masterdata.v1.SupplierService/GetSupplierCorrespondence"
 	SupplierService_ListSuppliers_FullMethodName                     = "/erp.masterdata.v1.SupplierService/ListSuppliers"
 	SupplierService_UpdateSupplier_FullMethodName                    = "/erp.masterdata.v1.SupplierService/UpdateSupplier"
 	SupplierService_DeactivateSupplier_FullMethodName                = "/erp.masterdata.v1.SupplierService/DeactivateSupplier"
@@ -2116,6 +2155,7 @@ type SupplierServiceClient interface {
 	DecideSupplierOwnership(ctx context.Context, in *DecideSupplierOwnershipRequest, opts ...grpc.CallOption) (*DecideSupplierOwnershipResponse, error)
 	CreateSupplier(ctx context.Context, in *CreateSupplierRequest, opts ...grpc.CallOption) (*CreateSupplierResponse, error)
 	GetSupplier(ctx context.Context, in *GetSupplierRequest, opts ...grpc.CallOption) (*GetSupplierResponse, error)
+	GetSupplierCorrespondence(ctx context.Context, in *GetSupplierCorrespondenceRequest, opts ...grpc.CallOption) (*GetSupplierCorrespondenceResponse, error)
 	ListSuppliers(ctx context.Context, in *ListSuppliersRequest, opts ...grpc.CallOption) (*ListSuppliersResponse, error)
 	UpdateSupplier(ctx context.Context, in *UpdateSupplierRequest, opts ...grpc.CallOption) (*UpdateSupplierResponse, error)
 	DeactivateSupplier(ctx context.Context, in *DeactivateSupplierRequest, opts ...grpc.CallOption) (*DeactivateSupplierResponse, error)
@@ -2232,6 +2272,16 @@ func (c *supplierServiceClient) GetSupplier(ctx context.Context, in *GetSupplier
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(GetSupplierResponse)
 	err := c.cc.Invoke(ctx, SupplierService_GetSupplier_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *supplierServiceClient) GetSupplierCorrespondence(ctx context.Context, in *GetSupplierCorrespondenceRequest, opts ...grpc.CallOption) (*GetSupplierCorrespondenceResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(GetSupplierCorrespondenceResponse)
+	err := c.cc.Invoke(ctx, SupplierService_GetSupplierCorrespondence_FullMethodName, in, out, cOpts...)
 	if err != nil {
 		return nil, err
 	}
@@ -2738,6 +2788,7 @@ type SupplierServiceServer interface {
 	DecideSupplierOwnership(context.Context, *DecideSupplierOwnershipRequest) (*DecideSupplierOwnershipResponse, error)
 	CreateSupplier(context.Context, *CreateSupplierRequest) (*CreateSupplierResponse, error)
 	GetSupplier(context.Context, *GetSupplierRequest) (*GetSupplierResponse, error)
+	GetSupplierCorrespondence(context.Context, *GetSupplierCorrespondenceRequest) (*GetSupplierCorrespondenceResponse, error)
 	ListSuppliers(context.Context, *ListSuppliersRequest) (*ListSuppliersResponse, error)
 	UpdateSupplier(context.Context, *UpdateSupplierRequest) (*UpdateSupplierResponse, error)
 	DeactivateSupplier(context.Context, *DeactivateSupplierRequest) (*DeactivateSupplierResponse, error)
@@ -2817,6 +2868,9 @@ func (UnimplementedSupplierServiceServer) CreateSupplier(context.Context, *Creat
 }
 func (UnimplementedSupplierServiceServer) GetSupplier(context.Context, *GetSupplierRequest) (*GetSupplierResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method GetSupplier not implemented")
+}
+func (UnimplementedSupplierServiceServer) GetSupplierCorrespondence(context.Context, *GetSupplierCorrespondenceRequest) (*GetSupplierCorrespondenceResponse, error) {
+	return nil, status.Errorf(codes.Unimplemented, "method GetSupplierCorrespondence not implemented")
 }
 func (UnimplementedSupplierServiceServer) ListSuppliers(context.Context, *ListSuppliersRequest) (*ListSuppliersResponse, error) {
 	return nil, status.Errorf(codes.Unimplemented, "method ListSuppliers not implemented")
@@ -3090,6 +3144,24 @@ func _SupplierService_GetSupplier_Handler(srv interface{}, ctx context.Context, 
 	}
 	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
 		return srv.(SupplierServiceServer).GetSupplier(ctx, req.(*GetSupplierRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _SupplierService_GetSupplierCorrespondence_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(GetSupplierCorrespondenceRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(SupplierServiceServer).GetSupplierCorrespondence(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: SupplierService_GetSupplierCorrespondence_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(SupplierServiceServer).GetSupplierCorrespondence(ctx, req.(*GetSupplierCorrespondenceRequest))
 	}
 	return interceptor(ctx, in, info, handler)
 }
@@ -4006,6 +4078,10 @@ var SupplierService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "GetSupplier",
 			Handler:    _SupplierService_GetSupplier_Handler,
+		},
+		{
+			MethodName: "GetSupplierCorrespondence",
+			Handler:    _SupplierService_GetSupplierCorrespondence_Handler,
 		},
 		{
 			MethodName: "ListSuppliers",

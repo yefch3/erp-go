@@ -81,6 +81,7 @@ const resources: Record<string, Record<'en' | 'es', string>> = {
   'iam:role': { en: 'roles', es: 'roles' },
   'inventory:stock': { en: 'inventory', es: 'inventario' },
   'mail:email': { en: 'email conversations', es: 'conversaciones de correo' },
+  'mail:counterparty': { en: 'customer and supplier correspondence', es: 'correspondencia con clientes y proveedores' },
   'mail:export': { en: 'export records', es: 'registros de exportación' },
   'mail:suppression': { en: 'suppression list', es: 'lista de exclusión' },
   'masterdata:customer': { en: 'customers', es: 'clientes' },

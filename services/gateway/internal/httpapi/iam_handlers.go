@@ -337,7 +337,7 @@ type employeeAccessDiagnostic struct {
 
 var diagnosticScopeModules = []string{
 	"export", "procurement_requirement", "procurement_sourcing", "procurement_factory_quote", "shipping_execution_quote",
-	"procurement_order", "shipping", "quality", "mail", "business_report", "supplier_read",
+	"procurement_order", "shipping", "quality", "mail", "business_report", "supplier_read", counterpartyMailScope,
 }
 
 var diagnosticScopePermissionPrefixes = map[string][]string{
@@ -352,6 +352,7 @@ var diagnosticScopePermissionPrefixes = map[string][]string{
 	"mail":                      {"mail:"},
 	"business_report":           {"report:business:"},
 	"supplier_read":             {"masterdata:supplier:read"},
+	counterpartyMailScope:       {"mail:counterparty:read"},
 }
 
 var diagnosticScopeNames = map[string]string{
@@ -366,6 +367,7 @@ var diagnosticScopeNames = map[string]string{
 	"mail":                      "邮件",
 	"business_report":           "经理日报",
 	"supplier_read":             "供应商及货代",
+	counterpartyMailScope:       "客户／供应商邮件来往",
 }
 
 func employeeUsesScope(module string, permissions map[string]bool) bool {

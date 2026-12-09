@@ -1,7 +1,7 @@
 <template>
   <div v-loading="loading" class="customer-detail">
     <header v-if="customer" class="hero">
-      <h1>客户档案 <el-tag size="small" :type="customer.status === 'ACTIVE' ? 'success' : 'info'">{{ customer.status === 'ACTIVE' ? '已启用' : '已停用' }}</el-tag></h1>
+      <h1>客户档案 <el-tag size="small" :type="customer.status === 'ACTIVE' ? 'success' : 'info'">{{ customer.status === 'ACTIVE' ? '已启用' : '已停用' }}</el-tag><small v-if="mailPage && customer.name" class="mail-customer-name">{{ customer.name }}</small></h1>
       <div class="archive-actions">
         <template v-if="canWrite && !mailPage">
           <el-button size="small" type="primary" :disabled="!archiveDirty || archiveSaving || saving || basicSaving" @click="saveArchive">保存</el-button>
@@ -18,7 +18,7 @@
         <a :href="href" :aria-current="page.active ? 'page' : undefined" @click="navigate">{{ page.label }}</a>
       </router-link>
     </nav>
-    <CustomerMailPage v-if="customer && mailPage" />
+    <CounterpartyMail v-if="customer && mailPage" kind="customers" :party-id="id" />
     <div v-if="customer" v-show="!mailPage" class="detail-sections">
       <section id="customer-basic" class="detail-section">
         <CustomerBasicInfo
@@ -164,7 +164,7 @@ import { ArrowDown, MoreFilled } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
 import { useRoute, useRouter } from "vue-router";
 import { del, get, post, put, quietErrors, type Envelope } from "../api";
-import CustomerMailPage from "./CustomerMailPage.vue";
+import CounterpartyMail from "../components/CounterpartyMail.vue";
 import CustomerBasicInfo from "../components/CustomerBasicInfo.vue";
 import CustomerContactsEditor from "../components/CustomerContactsEditor.vue";
 import CustomerDocuments from "../components/CustomerDocuments.vue";
@@ -178,11 +178,12 @@ const route = useRoute(),
   router = useRouter(),
   auth = useAuthStore(),
   id = String(route.params.id);
-const mailPage = computed(() => route.query.tab === "mail");
+const canReadCorrespondence = computed(() => auth.can("mail:counterparty:read"));
+const mailPage = computed(() => canReadCorrespondence.value && route.query.tab === "mail");
 const archivePages = computed(() => [
   { label: "客户资料", active: !mailPage.value, to: { path: route.path, query: { ...route.query, tab: undefined } } },
   { label: "邮件来往", active: mailPage.value, to: { path: route.path, query: { ...route.query, tab: "mail" } } },
-]);
+].filter((tab) => tab.to.query.tab !== "mail" || canReadCorrespondence.value));
 const canWrite = computed(() => auth.can("masterdata:customer:write"));
 
 // 评完就地更新，不用刷整页——组件自己会重拉历史，这里只同步顶上那个当前
@@ -543,6 +544,7 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.mail-customer-name { margin-inline-start: 8px; color: var(--el-text-color-secondary); font-size: 13px; font-weight: 500; }
 .archive-nav { display: flex; gap: 20px; margin: 0 16px; border-bottom: 1px solid var(--el-border-color-lighter); }
 .archive-nav a { padding: 6px 0; border-bottom: 2px solid transparent; color: var(--el-text-color-regular); font-size: 14px; text-decoration: none; }
 .archive-nav a[aria-current="page"] { border-color: var(--el-color-primary); color: var(--el-color-primary); font-weight: 600; }
