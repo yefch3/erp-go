@@ -55,12 +55,13 @@ export async function uploadViaRelay(
 }
 
 /** 经网关取回签名地址指向的文件。 */
-export async function fetchViaRelay(url: string, transport: RelayTransport = live): Promise<Blob> {
+export async function fetchViaRelay(url: string, transport: RelayTransport = live, signal?: AbortSignal): Promise<Blob> {
   if (!url) throw new Error('缺少文件地址')
   const resp = await transport.get(RELAY_PATH, {
     headers: { [RELAY_HEADER]: url },
     responseType: 'blob',
     timeout: RELAY_DOWNLOAD_TIMEOUT_MS,
+    signal,
     quiet: true,
   })
   return resp.data

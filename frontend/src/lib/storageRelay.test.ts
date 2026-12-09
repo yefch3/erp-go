@@ -89,6 +89,15 @@ describe('fetchViaRelay / saveViaRelay', () => {
     expect(get).not.toHaveBeenCalled()
   })
 
+  it('允许在离开档案时取消附件请求', async () => {
+    const { get, t } = transport()
+    const request = new AbortController()
+
+    await fetchViaRelay(signed, t, request.signal)
+
+    expect(get).toHaveBeenCalledWith(RELAY_PATH, expect.objectContaining({ signal: request.signal }))
+  })
+
   it('取回来交给保存函数，用页面知道的文件名', async () => {
     const blob = { size: 3 } as unknown as Blob
     const { t } = transport({ get: vi.fn(async () => ({ data: blob })) })

@@ -64,7 +64,8 @@
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
-import { get, quietErrors } from '../api'
+import { get, quietErrors, saveBlob } from '../api'
+import { fetchViaRelay } from '../lib/storageRelay'
 
 const props = defineProps<{ kind: 'customers' | 'suppliers'; partyId: string }>()
 const { t, locale } = useI18n()
@@ -167,9 +168,9 @@ async function download(row: Message, file: Attachment) {
   try {
     const response = await get<Attachment>(endpoint.value, { source: row.source, mail_id: row.id, attachment_id: file.id }, { ...quietErrors, signal: request.signal })
     if (request.signal.aborted) return
-    const url = new URL(response.url ?? '')
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') throw new Error('Unsupported download protocol')
-    window.location.assign(url.href)
+    const blob = await fetchViaRelay(response.url ?? '', undefined, request.signal)
+    if (request.signal.aborted) return
+    saveBlob(blob, response.name || file.name)
   } catch {
     if (!request.signal.aborted) ElMessage.error(t('counterpartyMail.downloadError'))
   } finally {
