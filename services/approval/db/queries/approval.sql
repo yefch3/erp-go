@@ -56,7 +56,7 @@ SELECT * FROM approval_tasks WHERE tenant_id = $1 AND id = $2 FOR UPDATE;
 
 -- name: ActOnTask :one
 UPDATE approval_tasks SET status = $3, comment = $4, acted_at = now(),
-    assignee_id = CASE WHEN assignee_id = 0 THEN sqlc.arg(shared_actor_id)::bigint ELSE assignee_id END
+    assignee_id = CASE WHEN sqlc.arg(shared_actor_id)::bigint > 0 THEN sqlc.arg(shared_actor_id)::bigint ELSE assignee_id END
 WHERE tenant_id = $1 AND id = $2 AND status = 'PENDING'
 RETURNING *;
 
@@ -96,10 +96,16 @@ WHERE t.tenant_id = sqlc.arg(tenant_id)::bigint
   AND (t.status <> 'PENDING' OR i.biz_type <> 'TRAVEL_REIMBURSEMENT'
        OR i.submitter_id <> sqlc.arg(assignee_id)::bigint OR sqlc.arg(include_override)::boolean)
   AND (
+    (i.biz_type = 'SHIPPING_REQUOTE' AND sqlc.arg(include_shipping)::boolean
+       AND i.status = 'RUNNING' AND t.status = 'PENDING' AND t.node_seq = i.current_seq
+       AND t.id = (SELECT min(candidate.id) FROM approval_tasks candidate
+                   WHERE candidate.tenant_id = t.tenant_id AND candidate.instance_id = t.instance_id
+                     AND candidate.node_seq = t.node_seq AND candidate.status = 'PENDING')) OR
     (t.assignee_id = 0 AND i.biz_type = 'TRAVEL_REIMBURSEMENT'
        AND sqlc.arg(include_finance)::boolean
        AND i.status = 'RUNNING' AND t.status = 'PENDING') OR
-    (t.assignee_id <> 0 AND (t.assignee_id = sqlc.arg(assignee_id)::bigint OR (
+    (t.assignee_id <> 0 AND (i.biz_type <> 'SHIPPING_REQUOTE' OR t.status <> 'PENDING')
+       AND (t.assignee_id = sqlc.arg(assignee_id)::bigint OR (
        sqlc.arg(include_override)::boolean
        AND i.status = 'RUNNING' AND t.node_seq = i.current_seq AND t.status = 'PENDING'
        AND t.id = (SELECT candidate.id FROM approval_tasks candidate

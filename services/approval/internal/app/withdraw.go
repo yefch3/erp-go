@@ -60,6 +60,11 @@ func (s *Service) Withdraw(ctx context.Context, tenant, id, actor int64, reason 
 		return err
 	})
 	if err == nil && withdrawn.ID != 0 {
+		if withdrawn.BizType == shippingApprovalBizType {
+			if approvers, lookupErr := s.shippingApprovers(ctx); lookupErr == nil {
+				pendingAssignees = append(pendingAssignees, approvers...)
+			}
+		}
 		if withdrawn.BizType == reimbursementBizType && slices.Contains(pendingAssignees, int64(0)) {
 			if approvers, lookupErr := s.reimbursementApprovers(ctx); lookupErr == nil {
 				pendingAssignees = approvers

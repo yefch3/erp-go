@@ -171,13 +171,22 @@ func (s *Service) Submit(ctx context.Context, tenantID int64, in SubmitInput) (s
 	}
 	// Approvers are resolved over gRPC, so it happens before the transaction
 	// opens: a database transaction must never wait on another service.
-	directFinance, summary, financeApprovers, err := s.reimbursementRoute(ctx, in)
+	directFinance, summary, taskRecipients, err := s.reimbursementRoute(ctx, in)
 	if err != nil {
 		return store.ApprovalInstance{}, nil, err
 	}
 	var firstNode *store.ApprovalNode
 	var assignees []int64
-	if directFinance {
+	sharedShipping := in.BizType == shippingApprovalBizType
+	if sharedShipping {
+		taskRecipients, err = s.shippingReviewersForSubmission(ctx)
+		if err != nil {
+			return store.ApprovalInstance{}, nil, err
+		}
+		node := nodes[0]
+		node.Name = "物流实单审批"
+		firstNode, assignees = &node, []int64{0}
+	} else if directFinance {
 		node := nodes[0]
 		node.Name = "财务审批"
 		// A shared task stays unassigned until someone with the current grant acts.
@@ -330,10 +339,10 @@ func (s *Service) Submit(ctx context.Context, tenantID int64, in SubmitInput) (s
 	if err != nil {
 		return store.ApprovalInstance{}, nil, err
 	}
-	if !directFinance {
-		financeApprovers = assigneesOf(tasks)
+	if !directFinance && !sharedShipping {
+		taskRecipients = assigneesOf(tasks)
 	}
-	s.nudge(ctx, tenantID, financeApprovers, livefeed.TodoChanged, subjectOf(inst))
+	s.nudge(ctx, tenantID, taskRecipients, livefeed.TodoChanged, subjectOf(inst))
 	return inst, tasks, nil
 }
 

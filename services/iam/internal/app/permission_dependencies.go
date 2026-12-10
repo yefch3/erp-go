@@ -86,6 +86,7 @@ var permissionDependencies = map[string][]string{
 	"shipping:negotiation:delegate": {"shipping:schedule:read", "shipping:schedule:write"},
 	"shipping:quote:select":         {"shipping:schedule:read", "shipping:schedule:write"},
 	"shipping:order:handle":         {"shipping:schedule:read"},
+	"shipping:order:approve":        {"shipping:schedule:read"},
 	"shipping:schedule:write":       {"shipping:schedule:read"},
 	"shipping:sourcing:approve":     {"shipping:sourcing:read"},
 	"shipping:sourcing:write":       {"shipping:sourcing:read"},

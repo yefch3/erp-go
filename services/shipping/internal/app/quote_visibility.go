@@ -141,6 +141,10 @@ func (s *Service) orderReads(ctx context.Context, rows []ContractHandoff, op Ope
 	if allowed {
 		return rows, nil
 	}
+	approver, err := s.quotePermission(ctx, op, "shipping:order:approve")
+	if err != nil {
+		return nil, err
+	}
 	out := make([]ContractHandoff, 0, len(rows))
 	for _, h := range rows {
 
@@ -148,7 +152,7 @@ func (s *Service) orderReads(ctx context.Context, rows []ContractHandoff, op Ope
 			out = append(out, inquiryDemand(h))
 			continue
 		}
-		if (h.ManualOrderNo != "" && h.SelectedQuoteID == 0) || selectedParticipant(h, op) {
+		if (approver && h.Status == "PENDING_APPROVAL") || (h.ManualOrderNo != "" && h.SelectedQuoteID == 0) || selectedParticipant(h, op) {
 			out = append(out, h)
 		}
 	}

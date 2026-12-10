@@ -11,8 +11,16 @@ import (
 )
 
 func (c *IAM) ReimbursementApprovers(ctx context.Context) ([]int64, error) {
+	return c.permissionHolders(ctx, "finance:reimbursement:approve")
+}
+
+func (c *IAM) ShippingApprovers(ctx context.Context) ([]int64, error) {
+	return c.permissionHolders(ctx, "shipping:order:approve")
+}
+
+func (c *IAM) permissionHolders(ctx context.Context, permission string) ([]int64, error) {
 	resp, err := c.client.ListPermissionHolders(ctx, &iamv1.ListPermissionHoldersRequest{
-		PermissionCode: "finance:reimbursement:approve",
+		PermissionCode: permission,
 	})
 	if err != nil {
 		return nil, err

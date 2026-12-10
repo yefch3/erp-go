@@ -18,7 +18,25 @@ func (s shippingQuoteTestScopes) VisibleEmployees(_ context.Context, id int64, m
 	return Visibility{All: (module == "shipping" && id == s.manager) || (module == "shipping_execution_quote" && (id == s.manager || id == 90 || id == 92))}, nil
 }
 func (s shippingQuoteTestScopes) CheckPermission(_ context.Context, id int64, permission string) (bool, error) {
-	return (permission == "shipping:negotiation:delegate" && (id == 92 || id == 93)) || (permission == "shipping:schedule:write" && (id == 1 || id == 2)) || id == s.manager || (id == 80 && permission == "shipping:order:handle"), nil
+	return (permission == "shipping:negotiation:delegate" && (id == 92 || id == 93)) || (permission == "shipping:schedule:write" && (id == 1 || id == 2)) || id == s.manager || (id == 80 && permission == "shipping:order:handle") || (id == 81 && permission == "shipping:order:approve"), nil
+}
+
+func TestShippingApprovalPermissionSurfacesPendingOrders(t *testing.T) {
+	svc := New(nil, nil)
+	svc.UseAccessControl(shippingQuoteTestScopes{manager: 3}, nil)
+	orders := []ContractHandoff{
+		{ID: 1, Status: "PENDING_APPROVAL", FinalForwarderName: "货代"},
+		{ID: 2, Status: "DRAFT"},
+		{ID: 3, Status: "APPROVED"},
+	}
+	got, err := svc.orderReads(context.Background(), orders, Operator{ID: 81})
+	if err != nil || len(got) != 1 || got[0].ID != orders[0].ID || got[0].FinalForwarderName != orders[0].FinalForwarderName {
+		t.Fatalf("approval role should see pending order details: %+v, %v", got, err)
+	}
+	got, err = svc.orderReads(context.Background(), orders, Operator{ID: 82})
+	if err != nil || len(got) != 0 {
+		t.Fatalf("unrelated employee received orders: %+v, %v", got, err)
+	}
 }
 
 func TestShippingNegotiationDelegateAuthorization(t *testing.T) {

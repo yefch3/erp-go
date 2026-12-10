@@ -311,6 +311,7 @@ const permissionNotes: Readonly<Partial<Record<string, HelpText>>> = {
   'shipping:negotiation:delegate': ['配合物流实单报价的全部可见范围，可代负责人填写议价结果并生成物流草稿。','With all-quote visibility, complete negotiations and generate drafts on behalf of assignees.','Con visibilidad de todas las cotizaciones, permite negociar y generar borradores en nombre del responsable.'],
   'shipping:quote:select': ['配合全部实单报价可见范围，选定货代、指派或取消议价，并可在议价完成后生成物流草稿。','With all-quote visibility, select a forwarder, assign or cancel negotiations, and generate a draft after negotiation.','Con visibilidad completa, permite elegir el transitario, asignar o cancelar la negociación y generar el borrador tras completarla.'],
   'shipping:order:handle': ['查看成交物流实单，后续操作按对应业务权限办理。','View selected orders for downstream processing.','Consulta órdenes adjudicadas para su tramitación.'],
+  'shipping:order:approve': ['在「物流 → 实单 → 审批中」或「我的待办」批准、驳回本公司待审的物流实单。超级管理员默认拥有此权限。', 'Approve or reject your company’s pending logistics orders from Logistics Orders or My Tasks. Super administrators have this permission by default.', 'Aprueba o rechaza órdenes logísticas pendientes de tu empresa desde Órdenes de logística o Mis tareas. Los superadministradores tienen este permiso por defecto.'],
   'shipping:schedule:write': [
     '新增、编辑、取消或更新船期状态，设定提醒规则；也可新建手工订舱、关联合同，录入自己的物流报价、上传物流合同及申请付款。',
     'Create, edit or cancel schedules, change statuses and set reminder rules. Create manual bookings, link contracts, enter your own logistics quotes, upload contracts and request payment.',
