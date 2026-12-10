@@ -85,6 +85,9 @@ func (s *Service) projectInquiries(ctx context.Context, tenant, id int64, rows [
 		}
 		summary := summaries[h.ID]
 		open := h.Status == "WAITING_REQUOTE" || h.Status == "RETURNED"
+		if id == 0 && (!open || summary.taskStatus == "CLOSED") {
+			continue
+		}
 		if !open && summary.count == 0 && summary.taskStatus == "" && !((downstream || selectedParticipant(h, op)) && h.SelectedQuoteID > 0) {
 			continue
 		}

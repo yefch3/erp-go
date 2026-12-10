@@ -94,7 +94,7 @@
             </tr></thead><tbody><tr v-for="line in editorLines" :key="line.item.contractItemId">
               <td class="batch-check"><el-checkbox v-model="line.checked" :disabled="!!editingOptionId || line.item.quoteClosed" :aria-label="line.item.specification"/></td>
               <td>{{line.item.productName}}<div class="sub">{{line.item.specification}}</div><div v-if="line.item.remark" class="sub">{{t('shipping.cargoDescription')}} · {{line.item.remark}}</div>
-                <el-input v-model="line.supplement" :disabled="!line.checked" size="small" :placeholder="t('shipping.addCargoDescription')" :aria-label="t('shipping.addCargoDescription')"/>
+                <el-input v-model="line.supplement" class="cargo-description-input" :disabled="!line.checked" size="small" :placeholder="t('shipping.addCargoDescription')" :aria-label="t('shipping.addCargoDescription')"/>
               </td><td>{{number(line.item.quantity)}} {{line.item.uomCode}}</td>
               <td><el-form-item :error="lineError(line,'amount')"><el-input v-model="line.amount" :disabled="!line.checked" :aria-label="t('shipping.lineFreight')"><template #append>{{form.finalCurrency}}</template></el-input></el-form-item></td>
               <td><el-form-item :error="lineError(line,'laycan')"><el-date-picker v-model="line.dates" :disabled="!line.checked" type="daterange" value-format="YYYY-MM-DD" :start-placeholder="t('shipping.laycanStart')" :end-placeholder="t('shipping.laycanEnd')"/></el-form-item></td>
@@ -175,7 +175,7 @@
                     <span v-else>—</span>
                   </td>
                   <td>
-                    <template v-if="line.item.quoteClosed"><el-button v-if="Number(line.item.draftHandoffId)>0" link type="primary" @click="router.push({path:'/shipping/orders',query:{handoff:line.item.draftHandoffId}})">{{t('shipping.openQuoteDraft')}}</el-button><span v-else>{{t('shipping.quoteClosed')}}</span></template>
+                    <template v-if="line.item.quoteClosed"><el-button v-if="Number(line.item.draftHandoffId)>0" link type="primary" @click="router.push({path:'/shipping/orders',query:{handoff:line.item.draftHandoffId}})">{{t('shipping.openQuoteDraft')}}</el-button><span v-else>{{t('shipping.negStateGENERATED')}}</span></template>
                     <el-dropdown v-if="line.selected" trigger="click"><el-button link>{{t('orders.moreActions')}} ▾</el-button><template #dropdown><el-dropdown-menu>
                       <el-dropdown-item @click="previewQuote=line.selected">{{t('shipping.viewOffer')}}</el-dropdown-item>
                       <el-dropdown-item v-if="canManageCandidates && !line.task && !line.item.quoteClosed && (canManageOthers || line.selected.createdBy===auth.employeeId)" @click="editOption(line.selected!)">{{t('common.edit')}}</el-dropdown-item>
@@ -421,7 +421,14 @@ async function dispatchQuotes(){
   }finally{saving.value=false}
 }
 async function afterGenerate(){
+  const batch = detail.value?.id
   await refreshDetail()
+  const updated = detail.value
+  if (!updated || updated.id !== batch) return
+  if (updated.negotiationStatus === 'CLOSED' || updated.status === 'DRAFT') {
+    backToInquiries()
+    return
+  }
   batchTab.value='negotiations'
 }
 const chosenByItem=ref<Record<string,string>>({})
@@ -735,6 +742,18 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 .shipping-quote-entry h3{margin:8px 0 4px;font-size:14px}
 .shipping-quote-entry .batch-grid{font-size:13px}
 .shipping-quote-entry .batch-grid td,.shipping-quote-entry .batch-grid th{padding:4px 8px}
+.cargo-description-input:not(.is-disabled) {
+  --el-input-bg-color: #eef9fd;
+  --el-input-border-color: #87bdcf;
+}
+.cargo-description-input :deep(.el-input__inner::placeholder) {
+  color: #17647c;
+  -webkit-text-fill-color: currentColor;
+  font-weight: 600;
+}
+.cargo-description-input.is-disabled :deep(.el-input__inner::placeholder) {
+  color: #4f6e7d;
+}
 @media(min-width:1100px){
   .shipping-quote-entry .form-grid{grid-template-columns:minmax(0,1fr) minmax(110px,.5fr) minmax(0,1.1fr) minmax(0,1.35fr)}
   .shipping-quote-entry .quote-note{grid-column:auto}
