@@ -339,6 +339,7 @@ RETURNING *;
 -- name: UpdateScheduleETA :one
 UPDATE shipping_schedules SET
     eta = $3,
+    original_eta = COALESCE(original_eta, $3),
     eta_revision = eta_revision + 1,
     delay_days = GREATEST(0, $3 - original_eta),
     updated_by = $4, updated_by_name = $5, updated_at = now()

@@ -291,6 +291,8 @@ message ContractShippingHandoff {
   bool can_withdraw_approval = 68;
   string contract_delivery_date = 69;
   string contract_incoterm = 70;
+  // Historical order contract arrival, in destination local time (YYYY-MM-DD HH:mm).
+  string contract_expected_arrival = 71;
 }
 message LinkManualShippingContractRequest { int64 id = 1; int64 contract_id = 2; string contract_no = 3; }
 message LinkManualShippingContractResponse { ContractShippingHandoff order = 1; }

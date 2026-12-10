@@ -103,12 +103,21 @@ func TestManualShippingOrderLifecycle(t *testing.T) {
 	input.ManualOrderNo = ""
 	input.ContractNo = "HISTORICAL-REFERENCE"
 	input.FinalFreightAmount = "125.50"
+	input.FinalETD, input.FinalETA = "", ""
+	input.ContractExpectedArrival = "2027-02-19 14:30"
 	second, err := svc.SaveManualShippingOrder(ctx, tenant, input, op)
 	if err != nil {
 		t.Fatal(err)
 	}
 	if second.ID == first.ID || second.ManualOrderNo == "" || second.ScheduleID == first.ScheduleID || second.LinkedContractID != 0 || second.FinalFreightAmount != "125.50" {
 		t.Fatal("independent history failed")
+	}
+	if second.FinalETD != "" || second.FinalETA != "" || second.ContractExpectedArrival != input.ContractExpectedArrival {
+		t.Fatalf("unexpected saved historical dates: %q, %q, %q", second.FinalETD, second.FinalETA, second.ContractExpectedArrival)
+	}
+	undated, err := svc.GetScheduleDetails(ctx, tenant, second.ScheduleID)
+	if err != nil || undated.Schedule.Etd.Valid || undated.Schedule.Eta.Valid || undated.Schedule.OriginalEta.Valid || len(undated.Route) != 2 || len(undated.Reminders) != 0 {
+		t.Fatalf("undated schedule or route did not initialize correctly: %+v, %v", undated, err)
 	}
 	var countBefore, countAfter int
 	_ = pool.QueryRow(ctx, `SELECT count(*) FROM contract_shipping_handoffs WHERE tenant_id=$1`, tenant).Scan(&countBefore)

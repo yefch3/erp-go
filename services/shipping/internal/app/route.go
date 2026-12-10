@@ -599,10 +599,7 @@ func (s *Service) updateNodeTimes(ctx context.Context, tx pgx.Tx, q *store.Queri
 		}
 		oldDate := timestampEventDate(oldValue, node.Timezone)
 		newDate := timestampEventDate(newValue, node.Timezone)
-		var changeDays int32
-		if oldDate.Valid && newDate.Valid {
-			changeDays = int32(newDate.Time.Sub(oldDate.Time).Hours() / 24)
-		}
+		changeDays := dateDifferenceDays(oldDate, newDate)
 		label := "预计到港（ETA）"
 		if eventType == "ETD_CHANGED" {
 			label = "预计离港（ETD）"
@@ -891,7 +888,7 @@ func (s *Service) UpdateProgress(ctx context.Context, tenantID, id int64, in Pro
 					return err
 				}
 			}
-			changeDays := int32(newETA.Time.Sub(oldETA.Time).Hours() / 24)
+			changeDays := dateDifferenceDays(oldETA, newETA)
 			_, err = q.AddDelayEvent(ctx, store.AddDelayEventParams{
 				TenantID: tenantID, ScheduleID: id, ImpactType: impact,
 				AffectedNodeID: ptrID(in.AffectedNodeID), FromNodeID: ptrID(in.FromNodeID), ToNodeID: ptrID(in.ToNodeID),

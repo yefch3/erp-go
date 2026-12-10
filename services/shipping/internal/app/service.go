@@ -119,7 +119,18 @@ func parseDate(value, field string, required bool) (pgtype.Date, error) {
 	return pgtype.Date{Time: t, Valid: true}, nil
 }
 
+func dateDifferenceDays(oldDate, newDate pgtype.Date) int32 {
+	if !oldDate.Valid || !newDate.Valid {
+		return 0
+	}
+	return int32(newDate.Time.Sub(oldDate.Time).Hours() / 24)
+}
+
 func validateInput(in ScheduleInput) (store.CreateScheduleParams, error) {
+	return validateScheduleInput(in, true)
+}
+
+func validateScheduleInput(in ScheduleInput, requireDates bool) (store.CreateScheduleParams, error) {
 	in.VesselName = strings.TrimSpace(in.VesselName)
 	in.VoyageNo = strings.TrimSpace(in.VoyageNo)
 	in.PortOfLoading = strings.TrimSpace(in.PortOfLoading)
@@ -128,17 +139,17 @@ func validateInput(in ScheduleInput) (store.CreateScheduleParams, error) {
 	if in.PortOfLoading == "" ||
 		in.PortOfDischarge == "" || in.ResponsibleEmployeeID == 0 || in.ResponsibleName == "" {
 		return store.CreateScheduleParams{}, apierr.Invalid(
-			"SHIPPING_REQUIRED_FIELDS", "起运港、目的港、ETD、ETA 和负责人必填")
+			"SHIPPING_REQUIRED_FIELDS", "起运港、目的港和负责人必填")
 	}
-	etd, err := parseDate(in.ETD, "ETD", true)
+	etd, err := parseDate(in.ETD, "ETD", requireDates)
 	if err != nil {
 		return store.CreateScheduleParams{}, err
 	}
-	eta, err := parseDate(in.ETA, "ETA", true)
+	eta, err := parseDate(in.ETA, "ETA", requireDates)
 	if err != nil {
 		return store.CreateScheduleParams{}, err
 	}
-	if eta.Time.Before(etd.Time) {
+	if eta.Valid && etd.Valid && eta.Time.Before(etd.Time) {
 		return store.CreateScheduleParams{}, apierr.Invalid("SHIPPING_ETA_BEFORE_ETD", "ETA 不能早于 ETD")
 	}
 	if _, err = parseDate(in.WarehouseEntryDate, "进仓日期", false); err != nil {
@@ -515,7 +526,7 @@ func (s *Service) UpdateSchedule(ctx context.Context, tenantID, id int64, in Sch
 			if _, err = q.SetDestinationETA(ctx, store.SetDestinationETAParams{TenantID: tenantID, ScheduleID: id, ID: destinationID, LatestEtaAt: dateTimestamp(p.Eta, p.DischargePortTimezone), UpdatedBy: op.ID, UpdatedByName: op.Name}); err != nil {
 				return err
 			}
-			changeDays := int32(p.Eta.Time.Sub(current.Eta.Time).Hours() / 24)
+			changeDays := dateDifferenceDays(current.Eta, p.Eta)
 			if _, err = q.AddDelayEvent(ctx, store.AddDelayEventParams{
 				TenantID: tenantID, ScheduleID: id, ImpactType: "SCHEDULE", ReasonCode: "OTHER",
 				Reason: strings.TrimSpace(reason), OldEta: current.Eta, NewEta: p.Eta,

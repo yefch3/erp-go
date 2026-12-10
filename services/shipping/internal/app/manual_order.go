@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/jackc/pgx/v5"
@@ -34,6 +35,14 @@ func validateManualOrder(v *ContractHandoff) error {
 	}
 	if v.FinalETD != "" && v.FinalETA != "" && v.FinalETA < v.FinalETD {
 		return apierr.Invalid("MANUAL_DATE_ORDER", "预计到港日期不能早于开船日期")
+	}
+	v.ContractExpectedArrival = strings.TrimSpace(v.ContractExpectedArrival)
+	if v.ContractExpectedArrival != "" {
+		const layout = "2006-01-02 15:04"
+		arrival, err := time.Parse(layout, v.ContractExpectedArrival)
+		if err != nil || arrival.Year() < 1 || arrival.Format(layout) != v.ContractExpectedArrival {
+			return apierr.Invalid("MANUAL_CONTRACT_ARRIVAL", "合同预计到港时间格式应为 YYYY-MM-DD HH:mm")
+		}
 	}
 	v.FinalFreightAmount = strings.TrimSpace(v.FinalFreightAmount)
 	v.AmountMissing = v.FinalFreightAmount == ""
@@ -69,10 +78,10 @@ func (s *Service) SaveManualShippingOrder(ctx context.Context, tenantID int64, v
 	}
 	// A historical order goes straight to schedule management. Validate the
 	// schedule before persisting either record; no half-created draft survives.
-	p, err := validateInput(ScheduleInput{ContractNo: v.ContractNo, CustomerName: v.CustomerName,
+	p, err := validateScheduleInput(ScheduleInput{ContractNo: v.ContractNo, CustomerName: v.CustomerName,
 		PortOfLoading: v.PortOfLoading, PortOfDischarge: v.PortOfDischarge, ETD: v.FinalETD, ETA: v.FinalETA,
 		ResponsibleEmployeeID: op.ID, ResponsibleName: op.Name, Remark: manualOrderNote(v),
-		FreightCurrency: v.FinalCurrency, FreightAmount: v.FinalFreightAmount})
+		FreightCurrency: v.FinalCurrency, FreightAmount: v.FinalFreightAmount}, false)
 	if err != nil {
 		return ContractHandoff{}, err
 	}
@@ -136,7 +145,7 @@ func (s *Service) SaveManualShippingOrder(ctx context.Context, tenantID int64, v
 		if err != nil {
 			return err
 		}
-		if _, err = tx.Exec(ctx, `UPDATE manual_shipping_orders SET amount_missing=$3 WHERE tenant_id=$1 AND handoff_id=$2`, tenantID, v.ID, v.AmountMissing); err != nil {
+		if _, err = tx.Exec(ctx, `UPDATE manual_shipping_orders SET amount_missing=$3,contract_expected_arrival=NULLIF($4,'')::timestamp WHERE tenant_id=$1 AND handoff_id=$2`, tenantID, v.ID, v.AmountMissing, v.ContractExpectedArrival); err != nil {
 			return err
 		}
 		if _, err = tx.Exec(ctx, `DELETE FROM contract_shipping_handoff_cargo WHERE tenant_id=$1 AND handoff_id=$2`, tenantID, v.ID); err != nil {
