@@ -19,6 +19,25 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	assertListed := func(want bool) {
+		t.Helper()
+		rows, err := svc.ReadHandoffs(ctx, tenant, "", true, a)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, row := range rows {
+			if row.ID == batch {
+				if !want {
+					t.Fatalf("closed batch %d still in inquiry list", batch)
+				}
+				return
+			}
+		}
+		if want {
+			t.Fatalf("open batch %d missing from inquiry list", batch)
+		}
+	}
+	assertListed(true)
 	line := func(item int64, amount string) FreightLine {
 		return FreightLine{ContractItemID: item, Amount: amount, LaycanStart: "2026-12-04", LaycanEnd: "2026-12-05"}
 	}
@@ -94,6 +113,7 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 			t.Fatalf("incorrect contract or cargo snapshot: %+v, %v", snapshot, e)
 		}
 		ids[draft.ID] = true
+		assertListed(len(ids) < 2)
 		// Simulate a later revision of the inquiry without changing the draft.
 		if _, e = pool.Exec(ctx, `UPDATE shipping_cargo_descriptions SET supplement='Updated source' WHERE tenant_id=$1 AND handoff_id=$2 AND contract_item_id=$3`, tenant, batch, n.Original.ContractItemID); e != nil {
 			t.Fatal(e)
@@ -143,11 +163,22 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 	if err != nil || restored.Status != "DRAFT" || restored.ApprovalInstanceID != 0 || restored.ID != draft.ID {
 		t.Fatal(restored, err)
 	}
+	assertListed(false)
 	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "DRAFT", restored.UpdatedAt, b); err == nil {
 		t.Fatal("foreign draft withdrawn")
 	}
 	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "DRAFT", restored.UpdatedAt, a); err != nil {
 		t.Fatal(err)
+	}
+	assertListed(true)
+	parent, err = svc.ReadHandoff(ctx, tenant, batch, true, m)
+	if err != nil || len(parent.CargoItems) != 2 {
+		t.Fatal(parent, err)
+	}
+	for _, cargo := range parent.CargoItems {
+		if cargo.QuoteClosed != (cargo.ContractItemID == 12) {
+			t.Fatalf("withdrawing one draft changed availability of the wrong specification: %+v", cargo)
+		}
 	}
 	taskRows, err := svc.ListNegotiations(ctx, tenant, batch, a)
 	if err != nil || len(taskRows) != 1 || taskRows[0].Status != "ASSIGNED" || taskRows[0].DraftID != 0 || taskRows[0].Amount != "900.00" || taskRows[0].Remark != "Agreed" {
@@ -165,6 +196,7 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 	if err != nil || again.Status != "DRAFT" || again.FinalFreightAmount != "850.00" || again.NegotiationRemark != "Revised" {
 		t.Fatal(again, err)
 	}
+	assertListed(false)
 	if err = svc.WithdrawShippingDraft(ctx, tenant, draft.ID, "DRAFT", restored.UpdatedAt, a); err == nil {
 		t.Fatal("stale click withdrew regenerated draft")
 	}
