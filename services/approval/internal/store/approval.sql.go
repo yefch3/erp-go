@@ -13,7 +13,7 @@ import (
 
 const actOnTask = `-- name: ActOnTask :one
 UPDATE approval_tasks SET status = $3, comment = $4, acted_at = now(),
-    assignee_id = CASE WHEN assignee_id = 0 THEN $5::bigint ELSE assignee_id END
+    assignee_id = CASE WHEN $5::bigint > 0 THEN $5::bigint ELSE assignee_id END
 WHERE tenant_id = $1 AND id = $2 AND status = 'PENDING'
 RETURNING id, tenant_id, instance_id, node_seq, node_name, assignee_id, status, comment, acted_at, created_at
 `
@@ -887,10 +887,16 @@ WHERE t.tenant_id = $1::bigint
   AND (t.status <> 'PENDING' OR i.biz_type <> 'TRAVEL_REIMBURSEMENT'
        OR i.submitter_id <> $2::bigint OR $3::boolean)
   AND (
+    (i.biz_type = 'SHIPPING_REQUOTE' AND $4::boolean
+       AND i.status = 'RUNNING' AND t.status = 'PENDING' AND t.node_seq = i.current_seq
+       AND t.id = (SELECT min(candidate.id) FROM approval_tasks candidate
+                   WHERE candidate.tenant_id = t.tenant_id AND candidate.instance_id = t.instance_id
+                     AND candidate.node_seq = t.node_seq AND candidate.status = 'PENDING')) OR
     (t.assignee_id = 0 AND i.biz_type = 'TRAVEL_REIMBURSEMENT'
-       AND $4::boolean
+       AND $5::boolean
        AND i.status = 'RUNNING' AND t.status = 'PENDING') OR
-    (t.assignee_id <> 0 AND (t.assignee_id = $2::bigint OR (
+    (t.assignee_id <> 0 AND (i.biz_type <> 'SHIPPING_REQUOTE' OR t.status <> 'PENDING')
+       AND (t.assignee_id = $2::bigint OR (
        $3::boolean
        AND i.status = 'RUNNING' AND t.node_seq = i.current_seq AND t.status = 'PENDING'
        AND t.id = (SELECT candidate.id FROM approval_tasks candidate
@@ -898,28 +904,29 @@ WHERE t.tenant_id = $1::bigint
                      AND candidate.node_seq = t.node_seq AND candidate.status = 'PENDING'
                    ORDER BY (candidate.assignee_id = $2::bigint) DESC, candidate.id LIMIT 1)
   ))))
-  AND ($5::text = '' OR i.biz_type = $5::text)
-  AND ($6::text = ''
-       OR i.biz_no ILIKE '%' || $6::text || '%'
-       OR i.biz_summary::text ILIKE '%' || $6::text || '%'
-       OR i.submitter_name ILIKE '%' || $6::text || '%'
-       OR t.node_name ILIKE '%' || $6::text || '%')
+  AND ($6::text = '' OR i.biz_type = $6::text)
+  AND ($7::text = ''
+       OR i.biz_no ILIKE '%' || $7::text || '%'
+       OR i.biz_summary::text ILIKE '%' || $7::text || '%'
+       OR i.submitter_name ILIKE '%' || $7::text || '%'
+       OR t.node_name ILIKE '%' || $7::text || '%')
   AND CASE
-        WHEN $7::text = ''        THEN t.status = 'PENDING'
-        WHEN $7::text = 'HANDLED' THEN t.status <> 'PENDING'
-        ELSE t.status = $7::text
+        WHEN $8::text = ''        THEN t.status = 'PENDING'
+        WHEN $8::text = 'HANDLED' THEN t.status <> 'PENDING'
+        ELSE t.status = $8::text
       END
 ORDER BY
-  CASE WHEN $7::text = '' THEN t.created_at END ASC,
-  CASE WHEN $7::text <> '' THEN coalesce(t.acted_at, t.created_at) END DESC,
+  CASE WHEN $8::text = '' THEN t.created_at END ASC,
+  CASE WHEN $8::text <> '' THEN coalesce(t.acted_at, t.created_at) END DESC,
   t.id DESC
-LIMIT $9::int OFFSET $8::int
+LIMIT $10::int OFFSET $9::int
 `
 
 type ListMyTasksParams struct {
 	TenantID        int64
 	AssigneeID      int64
 	IncludeOverride bool
+	IncludeShipping bool
 	IncludeFinance  bool
 	BizType         string
 	Keyword         string
@@ -959,6 +966,7 @@ func (q *Queries) ListMyTasks(ctx context.Context, arg ListMyTasksParams) ([]Lis
 		arg.TenantID,
 		arg.AssigneeID,
 		arg.IncludeOverride,
+		arg.IncludeShipping,
 		arg.IncludeFinance,
 		arg.BizType,
 		arg.Keyword,

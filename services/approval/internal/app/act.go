@@ -76,17 +76,25 @@ func (s *Service) Act(ctx context.Context, tenantID, actorID, taskID int64, acti
 	// Normally only the assignee may decide. A tenant's SUPER_ADMIN is the
 	// recovery boundary for every document type: they must be able to unblock
 	// a historical task assigned to somebody who left or was misconfigured.
-	// The gateway still requires approval:task:act, self-approval rules above
-	// still apply, and the event records actorID rather than pretending the
-	// original assignee acted.
+	// The event records actorID rather than attributing the decision to the
+	// original assignee. Shared queues check the current role grant.
 	sharedFinanceTask := inst.BizType == reimbursementBizType && task.AssigneeID == 0
-	var financeApprovers []int64
-	if sharedFinanceTask {
-		financeApprovers, err = s.reimbursementApprovers(ctx)
+	shippingTask := inst.BizType == shippingApprovalBizType
+	var sharedApprovers []int64
+	if shippingTask {
+		sharedApprovers, err = s.shippingApprovers(ctx)
 		if err != nil {
 			return store.ApprovalInstance{}, nil, err
 		}
-		if !slices.Contains(financeApprovers, actorID) {
+		if !slices.Contains(sharedApprovers, actorID) {
+			return store.ApprovalInstance{}, nil, apierr.Permission("AP_SHIPPING_APPROVAL_FORBIDDEN", "你没有审批物流实单的权限")
+		}
+	} else if sharedFinanceTask {
+		sharedApprovers, err = s.reimbursementApprovers(ctx)
+		if err != nil {
+			return store.ApprovalInstance{}, nil, err
+		}
+		if !slices.Contains(sharedApprovers, actorID) {
 			return store.ApprovalInstance{}, nil, apierr.Permission("AP_REIMBURSEMENT_APPROVAL_FORBIDDEN", "你没有报销审批权限")
 		}
 	} else if inst.BizType == reimbursementBizType && inst.Status != statusRunning {
@@ -103,7 +111,7 @@ func (s *Service) Act(ctx context.Context, tenantID, actorID, taskID int64, acti
 
 	var nextNode *store.ApprovalNode
 	var nextAssignees []int64
-	if action == ActionApprove && inst.BizType != "CONTRACT" && !sharedFinanceTask {
+	if action == ActionApprove && inst.BizType != "CONTRACT" && !sharedFinanceTask && !shippingTask {
 		nodes, err := s.q.ListNodes(ctx, store.ListNodesParams{
 			TenantID: tenantID, DefinitionID: inst.DefinitionID,
 		})
@@ -134,10 +142,13 @@ func (s *Service) Act(ctx context.Context, tenantID, actorID, taskID int64, acti
 		if locked.Status != statusRunning {
 			return apierr.Conflict("AP_INSTANCE_FINISHED", "该审批已结束")
 		}
+		if shippingTask && locked.CurrentSeq != task.NodeSeq {
+			return apierr.Conflict("AP_TASK_NOT_CURRENT", "该审批任务已不在当前环节")
+		}
 		out = locked
 
 		var sharedActorID int64
-		if sharedFinanceTask {
+		if sharedFinanceTask || shippingTask {
 			sharedActorID = actorID
 		}
 		acted, err := q.ActOnTask(ctx, store.ActOnTaskParams{
@@ -152,12 +163,8 @@ func (s *Service) Act(ctx context.Context, tenantID, actorID, taskID int64, acti
 			return err
 		}
 
-		if action != ActionApprove {
-			result := statusRejected
-			if action == ActionReturn {
-				result = statusReturned
-			}
-			cancelled, err := s.finish(ctx, q, tx, tenantID, locked, result, actorID, comment, &out)
+		if shippingTask || action != ActionApprove {
+			cancelled, err := s.finish(ctx, q, tx, tenantID, locked, taskStatusFor(action), actorID, comment, &out)
 			stale = append(stale, cancelled...)
 			return err
 		}
@@ -227,8 +234,9 @@ func (s *Service) Act(ctx context.Context, tenantID, actorID, taskID int64, acti
 	}
 	// After the commit, never inside it: a hint about a change that rolled
 	// back would send browsers to read something that never happened.
-	if sharedFinanceTask {
-		stale = append(stale, financeApprovers...)
+	if sharedFinanceTask || shippingTask {
+		stale = append(stale, sharedApprovers...)
+		stale = append(stale, task.AssigneeID)
 	} else {
 		stale = append(stale, task.AssigneeID)
 	}

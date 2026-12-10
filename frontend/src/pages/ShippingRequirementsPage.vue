@@ -591,6 +591,7 @@ async function submitDraftRow(row:Handoff){
   try{
     await post(`/shipping/contract-handoffs/${row.id}/requote`,{})
     ElMessage.success(t('shipping.d4Submitted'))
+    status.value='PENDING_APPROVAL'
     if(detailOpen.value && detail.value?.id===row.id)await refreshDetail()
     else await load()
   }finally{saving.value=false}

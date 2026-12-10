@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"errors"
+	"slices"
 	"strconv"
 
 	"github.com/jackc/pgx/v5"
@@ -36,6 +37,7 @@ func (s *Service) MyTasks(ctx context.Context, tenantID, assigneeID int64, bizTy
 	page, size = normalizePage(page, size)
 	var includeOverride bool
 	var includeFinance bool
+	var includeShipping bool
 	if status == "" {
 		var err error
 		includeOverride, err = s.isSuperAdmin(ctx, assigneeID)
@@ -48,10 +50,17 @@ func (s *Service) MyTasks(ctx context.Context, tenantID, assigneeID int64, bizTy
 				return nil, 0, err
 			}
 		}
+		if bizType == "" || bizType == shippingApprovalBizType {
+			members, err := s.shippingApprovers(ctx)
+			if err != nil {
+				return nil, 0, err
+			}
+			includeShipping = slices.Contains(members, assigneeID)
+		}
 	}
 	rows, err := s.q.ListMyTasks(ctx, store.ListMyTasksParams{
 		TenantID: tenantID, AssigneeID: assigneeID, IncludeOverride: includeOverride, IncludeFinance: includeFinance, BizType: bizType,
-		Status: status, Keyword: keyword,
+		IncludeShipping: includeShipping, Status: status, Keyword: keyword,
 		RowLimit: size, RowOffset: (page - 1) * size,
 	})
 	if err != nil {
@@ -103,6 +112,16 @@ func (s *Service) ActionableTask(ctx context.Context, tenantID, actorID int64, b
 	for _, task := range tasks {
 		if task.Status != taskPending {
 			continue
+		}
+		if running.BizType == shippingApprovalBizType {
+			if task.NodeSeq != running.CurrentSeq {
+				continue
+			}
+			members, err := s.shippingApprovers(ctx)
+			if err != nil || !slices.Contains(members, actorID) {
+				return store.ApprovalTask{}, store.ApprovalInstance{}, false, err
+			}
+			return task, running, false, nil
 		}
 		if running.BizType == reimbursementBizType && task.AssigneeID == 0 {
 			allowed, err := s.canApproveReimbursement(ctx, actorID)
