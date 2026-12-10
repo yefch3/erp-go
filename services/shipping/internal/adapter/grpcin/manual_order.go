@@ -15,7 +15,7 @@ func (h *Handler) SaveManualShippingOrder(ctx context.Context, req *shippingv1.S
 	}
 	// Only editable snapshots are accepted. IDs for contracts, customers, cargo
 	// and workflow state supplied by a client are deliberately never imported.
-	v := app.ContractHandoff{LinkedContractID: r.LinkedContractId, ID: r.Id, ManualOrderNo: r.ManualOrderNo, ContractNo: r.ContractNo, CustomerName: r.CustomerName, PortOfLoading: r.PortOfLoading, PortOfDischarge: r.PortOfDischarge, FinalForwarderID: r.FinalForwarderId, FinalForwarderName: r.FinalForwarderName, ActualCarrierID: r.ActualCarrierId, ActualCarrierName: r.ActualCarrierName, FinalServiceOption: r.FinalServiceOption, FinalCurrency: r.FinalCurrency, FinalFreightAmount: r.FinalFreightAmount, FinalETD: r.FinalEtd, FinalETA: r.FinalEta, PaymentTerms: r.PaymentTerms, ForwarderContractNo: r.ForwarderContractNo, Remark: r.Remark}
+	v := app.ContractHandoff{ContractExpectedArrival: r.ContractExpectedArrival, LinkedContractID: r.LinkedContractId, ID: r.Id, ManualOrderNo: r.ManualOrderNo, ContractNo: r.ContractNo, CustomerName: r.CustomerName, PortOfLoading: r.PortOfLoading, PortOfDischarge: r.PortOfDischarge, FinalForwarderID: r.FinalForwarderId, FinalForwarderName: r.FinalForwarderName, ActualCarrierID: r.ActualCarrierId, ActualCarrierName: r.ActualCarrierName, FinalServiceOption: r.FinalServiceOption, FinalCurrency: r.FinalCurrency, FinalFreightAmount: r.FinalFreightAmount, FinalETD: r.FinalEtd, FinalETA: r.FinalEta, PaymentTerms: r.PaymentTerms, ForwarderContractNo: r.ForwarderContractNo, Remark: r.Remark}
 	for _, c := range r.CargoItems {
 		if c == nil {
 			continue
