@@ -2,7 +2,7 @@
   <el-dialog :model-value="open" @update:model-value="emit('update:open', $event)" :title="t('suppliers.create')" width="min(1540px, 94vw)" top="4vh" append-to-body :close-on-click-modal="false" :close-on-press-escape="!saving" :before-close="close">
     <div ref="body" class="create-body">
       <section id="new-supplier-profile" class="create-section">
-        <el-form :disabled="saving || !!supplierId" label-position="left" size="small" @submit.prevent>
+        <el-form :disabled="saving || !!supplierId" label-position="top" size="small" @submit.prevent>
           <SupplierProfileFields v-model="profile" :grade="rating.grade" :basis="rating.basis" can-rate :rating-disabled="saving || !!supplierId" @rate="stageRating" :business-options="businessOptions" :payments="paymentOptions" :role-label="roleLabel">
             <template #owners><button type="button" class="owner-picker" @click="ownersOpen = true">{{ auth.employeeName }}{{ owners.length ? ' +' + owners.length : '' }} ▾</button></template>
             <template #name-zh-feedback>

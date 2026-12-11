@@ -30,7 +30,7 @@
             <span class="filter-arrow" aria-hidden="true">{{ moreFiltersOpen ? '▴' : '▾' }}</span>
           </el-button>
           <el-button size="small" @click="load">{{ t('common.query') }}</el-button>
-          <el-button v-if="columnOrder.customized.value" size="small" link type="primary" @click="columnOrder.reset">恢复默认列顺序</el-button>
+          <el-button v-if="columnOrder.customized.value" size="small" link type="primary" @click="columnOrder.reset">{{ t('common.restoreColumnOrder') }}</el-button>
         </div>
         <div class="customer-heading-actions">
           <div v-if="auth.can('masterdata:customer:write')" class="customer-write-actions">
@@ -42,7 +42,7 @@
       </div>
       <div v-show="moreFiltersOpen" id="customer-extra-filters" class="extra-filters">
         <el-select v-model="customerType" clearable :aria-label="t('customers.type')" :placeholder="t('customers.type')" class="filter-select" @change="changeFilters">
-          <el-option v-for="option in typeOptions" :key="option.code" :label="option.label" :value="option.code" />
+          <el-option v-for="option in typeOptions" :key="option.code" :label="customerTypeLabel(option.code)" :value="option.code" />
         </el-select>
         <el-select v-model="businessStatus" clearable :aria-label="t('customers.businessStatus')" :placeholder="t('customers.businessStatus')" class="filter-select" @change="changeFilters">
           <el-option :label="t('customers.statusProspect')" value="PROSPECT" />
@@ -63,7 +63,7 @@
       <el-table ref="customerTable" class="business-list-table customer-table" :data="customers" v-loading="loading" @selection-change="selectedCustomers=$event" @row-click="handleCustomerRowClick">
         <el-table-column v-if="canManageOwners" type="selection" width="48" class-name="customer-selection-column" label-class-name="customer-selection-column" />
         <el-table-column v-for="column in columnOrder.columns.value" :key="column.key" :min-width="column.minWidth">
-<template #header><ReorderableTableHeader :class="{ 'customer-name-heading': column.key === 'name' }" :label="column.label" hint="调整列顺序" move-left-label="左移" move-right-label="右移" :can-move-left="!!layoutTenant && columnOrder.canMoveLeft(column.key)" :can-move-right="!!layoutTenant && columnOrder.canMoveRight(column.key)" @move-left="columnOrder.moveBy(column.key, -1)" @move-right="columnOrder.moveBy(column.key, 1)" /></template>
+<template #header><ReorderableTableHeader :class="{ 'customer-name-heading': column.key === 'name' }" :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="!!layoutTenant && columnOrder.canMoveLeft(column.key)" :can-move-right="!!layoutTenant && columnOrder.canMoveRight(column.key)" @move-left="columnOrder.moveBy(column.key, -1)" @move-right="columnOrder.moveBy(column.key, 1)" /></template>
 <template #default="{ row }">
 <template v-if="column.key === 'name'">
             <button class="customer-list-identity" type="button" :title="row.name" @click.stop="openDetail(row)">
@@ -71,17 +71,17 @@
               <span>{{ row.code }}</span>
             </button>
           </template>
-<template v-if="column.key === 'country'"><span>{{ row.country || (row.countryCode ? countryName(row.countryCode, locale) : '未设置') }}</span></template>
-<template v-if="column.key === 'type'">{{ optionLabel(typeOptions,row.customerType) }}</template>
-<template v-if="column.key === 'contact'"><span :class="{ muted: !row.primaryContactName }">{{row.primaryContactName||'未维护'}}</span></template>
-<template v-if="column.key === 'owners'"><span v-if="row.owners?.length">{{row.owners.map((o:any)=>o.employeeName).join('、')}}</span><span v-else class="muted">未分配</span></template>
+<template v-if="column.key === 'country'"><span>{{ customerCountryLabel(row) }}</span></template>
+<template v-if="column.key === 'type'">{{ customerTypeLabel(row.customerType) }}</template>
+<template v-if="column.key === 'contact'"><span :class="{ muted: !row.primaryContactName }">{{ row.primaryContactName || t('customers.contactUnset') }}</span></template>
+<template v-if="column.key === 'owners'"><span :class="{ muted: !row.owners?.length }">{{ customerOwnersLabel(row) }}</span></template>
 <template v-if="column.key === 'status'"><el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ row.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}</el-tag></template>
 <template v-if="column.key === 'actions'">
             <el-dropdown v-if="auth.can('masterdata:customer:write')" trigger="click" @command="handleRowCommand(row, $event)">
               <el-button link type="primary" @click.stop>{{ t('common.more') }}</el-button>
               <template #dropdown><el-dropdown-menu>
                 <el-dropdown-item command="view">{{ t('customers.viewDetails') }}</el-dropdown-item>
-                <el-dropdown-item v-if="canDelete && row.status === 'ACTIVE'" command="delete" class="danger-action">删除</el-dropdown-item>
+                <el-dropdown-item v-if="canDelete && row.status === 'ACTIVE'" command="delete" class="danger-action">{{ t('common.delete') }}</el-dropdown-item>
                 <el-dropdown-item v-if="row.status !== 'ACTIVE'" command="activate">{{ t('common.activate') }}</el-dropdown-item>
               </el-dropdown-menu></template>
             </el-dropdown>
@@ -97,18 +97,18 @@
             <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ row.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}</el-tag>
           </div>
           <div class="customer-card__summary">
-            <span>{{ row.countryCode ? countryName(row.countryCode, locale) : (row.country || t('customers.countryUnset')) }}</span>
-            <span>{{ optionLabel(typeOptions,row.customerType) }}</span>
+            <span>{{ customerCountryLabel(row) }}</span>
+            <span>{{ customerTypeLabel(row.customerType) }}</span>
           </div>
           <dl class="customer-card__facts">
-            <div><dt>{{ t('customers.primaryContact') }}</dt><dd>{{ row.primaryContactName || '未维护' }}</dd></div>
-            <div><dt>{{ t('customers.owners') }}</dt><dd>{{ row.owners?.length ? row.owners.map((o:any)=>o.employeeName).join('、') : '未分配' }}</dd></div>
+            <div><dt>{{ t('customers.primaryContact') }}</dt><dd>{{ row.primaryContactName || t('customers.contactUnset') }}</dd></div>
+            <div><dt>{{ t('customers.owners') }}</dt><dd>{{ customerOwnersLabel(row) }}</dd></div>
           </dl>
           <el-dropdown v-if="auth.can('masterdata:customer:write')" class="customer-card__actions" trigger="click" @command="handleRowCommand(row, $event)">
             <el-button link type="primary" @click.stop>{{ t('common.more') }}</el-button>
             <template #dropdown><el-dropdown-menu>
               <el-dropdown-item command="view">{{ t('customers.viewDetails') }}</el-dropdown-item>
-              <el-dropdown-item v-if="canDelete && row.status === 'ACTIVE'" command="delete" class="danger-action">删除</el-dropdown-item>
+              <el-dropdown-item v-if="canDelete && row.status === 'ACTIVE'" command="delete" class="danger-action">{{ t('common.delete') }}</el-dropdown-item>
                 <el-dropdown-item v-if="row.status !== 'ACTIVE'" command="activate">{{ t('common.activate') }}</el-dropdown-item>
             </el-dropdown-menu></template>
           </el-dropdown>
@@ -181,14 +181,22 @@ interface Customer {
 interface OptionItem { code: string; label: string }
 interface CountryGroup { code: string; customerCount: string }
 
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const router = useRouter()
 const route = useRoute()
 const auth = useAuthStore()
 const canDelete = ref(false)
 const canManageOwners = ref(false)
 const layoutTenant = ref('')
-const columnOrder = useTableColumnOrder(() => `tenant:${layoutTenant.value}:customer-list`, [{"key": "name", "label": "名称", "minWidth": 235}, {"key": "country", "label": "国家/地区", "minWidth": 125}, {"key": "type", "label": "客户类型", "minWidth": 110}, {"key": "contact", "label": "主要联系人", "minWidth": 140}, {"key": "owners", "label": "负责人", "minWidth": 175}, {"key": "status", "label": "状态", "minWidth": 80}, {"key": "actions", "label": "操作", "minWidth": 100}])
+const columnOrder = useTableColumnOrder(() => `tenant:${layoutTenant.value}:customer-list`, () => [
+  { key: 'name', label: t('customers.name'), minWidth: 215 },
+  { key: 'country', label: t('customers.countryRegion'), minWidth: 145 },
+  { key: 'type', label: t('customers.type'), minWidth: 145 },
+  { key: 'contact', label: t('customers.primaryContact'), minWidth: 160 },
+  { key: 'owners', label: t('customers.owners'), minWidth: 170 },
+  { key: 'status', label: t('common.status'), minWidth: 92 },
+  { key: 'actions', label: t('common.actions'), minWidth: 108 },
+])
 const customers = ref<Customer[]>([])
 const countryGroups = ref<CountryGroup[]>([])
 const typeOptions = ref<OptionItem[]>([])
@@ -276,7 +284,20 @@ function handleRowCommand(row: Customer, command: string) {
   else if (command === 'delete') void deleteCustomer(row)
   else if (command === 'activate') void activate(row)
 }
-function optionLabel(list:OptionItem[],code?:string){return list.find(o=>o.code===code)?.label||code||'—'}
+function customerTypeLabel(code?: string) {
+  const key = `customerArchive.customerTypeOptions.${code}`
+  if (code && locale.value !== 'zh' && te(key)) return t(key)
+  return typeOptions.value.find(option => option.code === code)?.label || code || '—'
+}
+
+function customerCountryLabel(row: Customer) {
+  return row.countryCode ? countryName(row.countryCode, locale.value) : row.country || t('customers.countryUnset')
+}
+
+function customerOwnersLabel(row: Customer) {
+  const names = row.owners?.map(owner => owner.employeeName) || []
+  return names.length ? new Intl.ListFormat(locale.value).format(names) : t('customers.ownersUnset')
+}
 
 function openCreate() {
   dialogOpen.value = true
@@ -293,10 +314,14 @@ watch(() => [route.query.create, auth.can('masterdata:customer:write')], ([creat
 async function deleteCustomer(row: Customer) {
   if (!canDelete.value) return
   try {
-    await ElMessageBox.confirm('确定删除该客户吗？', '删除客户', { type: 'warning' })
+    await ElMessageBox.confirm(t('customers.deleteConfirm'), t('customers.deleteTitle'), {
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
+      type: 'warning',
+    })
   } catch { return }
   await del(`/customers/${row.id}`, { reason: '删除客户' })
-  ElMessage.success('客户已删除')
+  ElMessage.success(t('customers.deleted'))
   changeScope()
 }
 
@@ -369,6 +394,11 @@ onMounted(async () => {
 .customer-table :deep(th.el-table__cell) { height: 36px; padding: 4px 0; font-size: 12px; }
 .customer-table :deep(td.el-table__cell) { padding: 6px 0; font-size: 12px; }
 .customer-table :deep(.customer-selection-column > .cell) { display: flex; justify-content: center; }
+.customer-table :deep(.reorderable-table-header) { padding-inline: 20px; }
+.customer-table :deep(.column-move) { width: 18px; height: 18px; }
+.customer-table :deep(.column-move--left) { left: 0; }
+.customer-table :deep(.column-move--right) { right: 0; }
+.customer-table :deep(.column-label) { white-space: normal; line-height: 1.25; }
 .customer-name-heading :deep(.column-label) { margin-inline-end: auto; }
 .customer-list-identity {
   display: flex;

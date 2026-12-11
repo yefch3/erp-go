@@ -1,19 +1,19 @@
 <template>
   <div v-loading="loading" class="customer-detail">
     <header v-if="customer" class="hero">
-      <h1>客户档案 <el-tag size="small" :type="customer.status === 'ACTIVE' ? 'success' : 'info'">{{ customer.status === 'ACTIVE' ? '已启用' : '已停用' }}</el-tag><small v-if="mailPage && customer.name" class="mail-customer-name">{{ customer.name }}</small></h1>
+      <h1>{{ t('customerArchive.title') }} <el-tag size="small" :type="customer.status === 'ACTIVE' ? 'success' : 'info'">{{ customer.status === 'ACTIVE' ? t('customerArchive.active') : t('customerArchive.INACTIVE') }}</el-tag><small v-if="mailPage && customer.name" class="mail-customer-name">{{ customer.name }}</small></h1>
       <div class="archive-actions">
         <template v-if="canWrite && !mailPage">
-          <el-button size="small" type="primary" :disabled="!archiveDirty || archiveSaving || saving || basicSaving" @click="saveArchive">保存</el-button>
-          <el-button v-if="archiveDirty" size="small" :disabled="archiveSaving || saving || basicSaving" @click="cancelArchive">撤销修改</el-button>
+          <el-button size="small" type="primary" :disabled="!archiveDirty || archiveSaving || saving || basicSaving" @click="saveArchive">{{ t('common.save') }}</el-button>
+          <el-button v-if="archiveDirty" size="small" :disabled="archiveSaving || saving || basicSaving" @click="cancelArchive">{{ t('customerArchive.discard') }}</el-button>
         </template>
         <el-button class="hero-back" size="small" @click="router.push('/basic/customers')">
-        ← 返回客户列表
+        ← {{ t('customerArchive.back') }}
       </el-button>
       </div>
     </header>
 
-    <nav v-if="customer" class="archive-nav" aria-label="客户档案页面">
+    <nav v-if="customer" class="archive-nav" :aria-label="t('customerArchive.title')">
       <router-link v-for="page in archivePages" :key="page.label" :to="page.to" custom v-slot="{ href, navigate }">
         <a :href="href" :aria-current="page.active ? 'page' : undefined" @click="navigate">{{ page.label }}</a>
       </router-link>
@@ -31,60 +31,60 @@
           @saving-change="basicSaving = $event"
           @submit="saveArchive"
         >
-          <el-form-item label="负责人" style="grid-area: owner">
+          <el-form-item :label="t('customerArchive.owner')" style="grid-area: owner">
             <el-popover v-if="owners.length || canChooseEmployees" trigger="click" placement="bottom-start" width="min(340px, calc(100vw - 24px))">
               <template #reference>
-                <button ref="ownerPicker" type="button" class="owner-picker" aria-label="选择或管理负责人" :title="assignedPeople.join('、')">
-                  <span class="owner-summary">{{ assignedPeople[0] || '选择负责人' }}</span>
+                <button ref="ownerPicker" type="button" class="owner-picker" :aria-label="t('customerArchive.manageOwners')" :title="assignedPeople.join('、')">
+                  <span class="owner-summary">{{ assignedPeople[0] || t('customerArchive.selectOwner') }}</span>
                   <span v-if="assignedPeople.length > 1" class="owner-count">+{{ assignedPeople.length - 1 }}</span>
                   <el-icon><ArrowDown /></el-icon>
                 </button>
               </template>
               <header class="owner-heading">
-                <strong>负责人</strong>
-                <el-button v-if="canChooseEmployees" size="small" type="primary" plain @click="openOwner()">添加负责人</el-button>
+                <strong>{{ t('customerArchive.owner') }}</strong>
+                <el-button v-if="canChooseEmployees" size="small" type="primary" plain @click="openOwner()">{{ t('customerArchive.addOwner') }}</el-button>
               </header>
               <ul v-if="owners.length" class="owner-list">
                 <li v-for="owner in owners" :key="owner.id" class="owner-option">
                   <div class="owner-details">
                     <div class="owner-name"><strong>{{ owner.employeeName }}</strong>
-                      <el-tag v-if="owner.status !== 'ACTIVE'" type="info" size="small">已停用</el-tag>
-                      <el-tag v-else-if="owner.isPrimary" size="small">主要负责人</el-tag>
+                      <el-tag v-if="owner.status !== 'ACTIVE'" type="info" size="small">{{ t('customerArchive.INACTIVE') }}</el-tag>
+                      <el-tag v-else-if="owner.isPrimary" size="small">{{ t('customerArchive.primaryOwner') }}</el-tag>
                     </div>
-                    <small>{{ optionLabel(responsibilities, owner.responsibilityCode) }}<template v-if="owner.startDate || owner.endDate"> · {{ owner.startDate || '立即生效' }} 至 {{ owner.endDate || '长期' }}</template></small>
+                    <small>{{ optionLabel(responsibilities, owner.responsibilityCode) }}<template v-if="owner.startDate || owner.endDate"> · {{ t('customerArchive.ownerDates', { start: owner.startDate || t('customerArchive.startsNow'), end: owner.endDate || t('customerArchive.noEnd') }) }}</template></small>
                   </div>
                   <el-dropdown v-if="canWrite && owner.status === 'ACTIVE'" trigger="click" @command="(action: string) => action === 'edit' ? openOwner(owner) : removeOwner(owner)">
-                    <el-button class="owner-more" text size="small" :aria-label="'管理' + owner.employeeName"><el-icon><MoreFilled /></el-icon></el-button>
+                    <el-button class="owner-more" text size="small" :aria-label="t('customerArchive.manageOwner', { name: owner.employeeName })"><el-icon><MoreFilled /></el-icon></el-button>
                     <template #dropdown><el-dropdown-menu>
-                      <el-dropdown-item command="edit">编辑</el-dropdown-item>
-                      <el-dropdown-item command="remove" divided><span class="owner-remove">移除</span></el-dropdown-item>
+                      <el-dropdown-item command="edit">{{ t('common.edit') }}</el-dropdown-item>
+                      <el-dropdown-item command="remove" divided><span class="owner-remove">{{ t('common.remove') }}</span></el-dropdown-item>
                     </el-dropdown-menu></template>
                   </el-dropdown>
                 </li>
               </ul>
-              <p v-else class="owner-empty">尚未分配负责人</p>
+              <p v-else class="owner-empty">{{ t('customerArchive.noOwner') }}</p>
             </el-popover>
             <span v-else class="archive-value">—</span>
           </el-form-item>
-          <el-form-item label="官网" style="grid-area: website" :error="websiteInvalid ? '请填写完整网址' : ''">
+          <el-form-item :label="t('customerArchive.website')" style="grid-area: website" :error="websiteInvalid ? t('customerArchive.invalidWebsite') : ''">
             <el-input v-if="canWrite" v-model="profileForm.website" @input="websiteInvalid = false" />
             <span v-else class="archive-value">{{ customer.website || '—' }}</span>
           </el-form-item>
-          <el-form-item label="所属行业" style="grid-area: industry">
+          <el-form-item :label="t('customerArchive.industry')" style="grid-area: industry">
             <el-input v-if="canWrite" v-model="profileForm.industry" /><span v-else class="archive-value">{{ customer.industry || '—' }}</span>
           </el-form-item>
-          <el-form-item label="税号" style="grid-area: taxId">
+          <el-form-item :label="t('customerArchive.taxId')" style="grid-area: taxId">
             <el-input v-if="canWrite" v-model="taxForm.taxId" @blur="checkTaxDuplicates" /><span v-else class="archive-value">{{ customer.taxId || '—' }}</span>
           </el-form-item>
-          <el-form-item label="英文名称" style="grid-area: englishName">
+          <el-form-item :label="t('customerArchive.englishName')" style="grid-area: englishName">
             <el-input v-if="canWrite" v-model="profileForm.englishName" /><span v-else class="archive-value">{{ customer.englishName || '—' }}</span>
           </el-form-item>
-          <el-form-item label="业务状态" style="grid-area: businessStatus">
-            <el-select v-if="canWrite" v-model="profileForm.businessStatus">
+          <el-form-item :label="t('customerArchive.businessStatus')" style="grid-area: businessStatus">
+            <el-select v-if="canWrite" v-model="profileForm.businessStatus" :placeholder="t('customerArchive.select')">
               <el-option v-for="status in businessStatuses" :key="status" :label="businessLabel(status)" :value="status" />
             </el-select><span v-else class="archive-value">{{ businessLabel(customer.businessStatus) }}</span>
           </el-form-item>
-          <el-form-item label="备注" style="grid-area: remark">
+          <el-form-item :label="t('customerArchive.remark')" style="grid-area: remark">
             <el-input v-if="canWrite" v-model="profileForm.remark" type="textarea" :rows="2" />
             <span v-else class="archive-value archive-remark">{{ customer.remark || '—' }}</span>
           </el-form-item>
@@ -94,7 +94,7 @@
       <section id="customer-contacts" class="detail-section">
         <CustomerContactsEditor :contacts="contacts" :can-write="canWrite" :save-row="saveContactRow" :delete-row="deleteContactRow" />
       </section>
-      <section id="customer-documents" class="detail-section" aria-label="客户附件">
+      <section id="customer-documents" class="detail-section" :aria-label="t('customerArchive.attachments')">
         <CustomerDocuments :customer-id="id" :can-write="canWrite" />
       </section>
     </div>
@@ -104,11 +104,11 @@
       v-model="ownerOpen"
       append-to-body
       top="5vh"
-      :title="ownerEditing ? '编辑客户负责人' : '添加客户负责人'"
+      :title="t(ownerEditing ? 'customerArchive.editOwner' : 'customerArchive.addOwner')"
       width="min(560px, 94vw)"
     >
-      <el-form :model="ownerForm" label-position="left" label-width="110px">
-        <el-form-item label="在职员工" required
+      <el-form :model="ownerForm" label-position="top">
+        <el-form-item :label="t('customerArchive.employee')" required
           ><el-select
             v-model="ownerForm.employeeId"
             :key="ownerEditing || 'new-owner'"
@@ -120,38 +120,39 @@
             <el-option
               v-for="e in employees"
               :key="e.id"
-              :label="`${e.name} · ${e.departmentName || '未分部门'}`"
+              :label="`${e.name} · ${e.departmentName || t('customerArchive.noDepartment')}`"
               :value="e.id"
           /></el-select>
           <div v-if="ownerEditing" class="form-tip">
-            如需更换人员，请移除当前关系后重新添加，以保留清晰历史。
+            {{ t('customerArchive.ownerChange') }}
           </div></el-form-item
         >
-        <el-form-item label="负责职责" required
+        <el-form-item :label="t('customerArchive.role')" required
           ><el-select v-model="ownerForm.responsibilityCode" style="width: 100%"
             ><el-option
               v-for="o in responsibilities"
               :key="o.code"
-              :label="o.label"
+              :label="optionLabel(responsibilities, o.code)"
               :value="o.code" /></el-select
         ></el-form-item>
-        <el-form-item label="主要负责人"
+        <el-form-item :label="t('customerArchive.primaryOwner')"
           ><el-switch v-model="ownerForm.isPrimary" /><span class="switch-tip"
-            >开启后会自动取消原主要负责人</span
+            >{{ t('customerArchive.primaryHint') }}</span
           ></el-form-item
         >
-        <el-form-item label="起止日期"
+        <el-form-item :label="t('customerArchive.dates')"
           ><el-date-picker
             v-model="ownerForm.dates"
             type="daterange"
+            style="width: 100%"
             value-format="YYYY-MM-DD"
-            start-placeholder="开始日期"
-            end-placeholder="结束日期"
+            :start-placeholder="t('customerArchive.fromDate')"
+            :end-placeholder="t('customerArchive.toDate')"
         /></el-form-item> </el-form
       ><template #footer
-        ><el-button @click="ownerOpen = false">取消</el-button
+        ><el-button @click="ownerOpen = false">{{ t('common.cancel') }}</el-button
         ><el-button type="primary" :loading="saving" @click="saveOwner"
-          >保存</el-button
+          >{{ t('common.save') }}</el-button
         ></template
       >
     </el-dialog>
@@ -159,6 +160,7 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, nextTick, onMounted, reactive, ref, watch, type Ref } from "vue";
 import { ArrowDown, MoreFilled } from "@element-plus/icons-vue";
 import { ElMessage, ElMessageBox } from "element-plus";
@@ -174,6 +176,7 @@ import {
 } from "../lib/customerForms";
 import { useAuthStore } from "../stores/auth";
 
+const { t, te, locale } = useI18n()
 const route = useRoute(),
   router = useRouter(),
   auth = useAuthStore(),
@@ -181,8 +184,8 @@ const route = useRoute(),
 const canReadCorrespondence = computed(() => auth.can("mail:counterparty:read"));
 const mailPage = computed(() => canReadCorrespondence.value && route.query.tab === "mail");
 const archivePages = computed(() => [
-  { label: "客户资料", active: !mailPage.value, to: { path: route.path, query: { ...route.query, tab: undefined } } },
-  { label: "邮件来往", active: mailPage.value, to: { path: route.path, query: { ...route.query, tab: "mail" } } },
+  { label: t('customerArchive.details'), active: !mailPage.value, to: { path: route.path, query: { ...route.query, tab: undefined } } },
+  { label: t('customerArchive.mail'), active: mailPage.value, to: { path: route.path, query: { ...route.query, tab: "mail" } } },
 ].filter((tab) => tab.to.query.tab !== "mail" || canReadCorrespondence.value));
 const canWrite = computed(() => auth.can("masterdata:customer:write"));
 
@@ -201,21 +204,13 @@ const ownerOpen = ref(false);
 const ownerEditing = ref<string | null>(null);
 const ownerForm = reactive<any>({});
 function optionLabel(list: any[], code: string) {
+  const key = `customerArchive.ownerRoles.${code}`;
+  if (locale.value !== 'zh' && te(key)) return t(key);
   return list.find((o) => o.code === code)?.label || code || "—";
 }
-function businessLabel(v: string) {
-  return (
-    (
-      {
-        PROSPECT: "潜在",
-        COOPERATING: "合作中",
-        PAUSED: "暂停合作",
-        INACTIVE: "已停用",
-      } as any
-    )[v] ||
-    v ||
-    "潜在"
-  );
+function businessLabel(value: string) {
+  const status = value || 'PROSPECT';
+  return businessStatuses.includes(status) ? t('customerArchive.' + status) : status;
 }
 const templateBasic = ref<InstanceType<typeof CustomerBasicInfo> | null>(null);
 const canManageOwners = ref(false);
@@ -249,7 +244,7 @@ async function saveArchive() {
     await saveTax();
     if (taxDirty.value) return;
   } catch {
-    ElMessage.error("资料刷新失败，请重新加载客户档案核对已保存内容。");
+    ElMessage.error(t('customerArchive.refreshError'));
   } finally {
     archiveSaving.value = false;
   }
@@ -334,7 +329,7 @@ async function checkTaxDuplicates() {
     exclude_id: id,
   });
   if (taxForm.value.taxId.trim() === taxId && d.candidates?.length) {
-    ElMessage.warning(`发现相似客户：${d.candidates.map((x: any) => x.name).join("、")}`);
+    ElMessage.warning(t('customerArchive.duplicates', { names: d.candidates.map((x: any) => x.name).join(', ') }));
   }
 }
 function profilePayload(overrides: Record<string, unknown> = {}) {
@@ -379,11 +374,11 @@ async function saveInlineSection(
     });
     await loadCustomer();
     reset();
-    ElMessage.success(name + "已保存");
+    ElMessage.success(t('customerArchive.sectionSaved', { section: name }));
   } catch (err) {
     const failure = err as Partial<Envelope<unknown>> | undefined;
-    const message = failure?.success === false && failure.message ? failure.message : "保存失败，请重试。";
-    error.value = (legacySaved ? "部分资料已保存。" : "") + message;
+    const message = failure?.success === false && failure.message ? failure.message : t('customerArchive.saveFailed');
+    error.value = (legacySaved ? t('customerArchive.partialSave') + ' ' : "") + message;
   } finally {
     saving.value = false;
   }
@@ -406,7 +401,7 @@ async function writeLegacyCustomer(overrides: { currency?: string; paymentTerm?:
 
 async function saveTax() {
   if (!taxDirty.value) return;
-  await saveInlineSection("税务资料", taxSaveError, cancelTax, async () => {
+  await saveInlineSection(t('customerArchive.taxSection'), taxSaveError, cancelTax, async () => {
     await put(`/customers/${id}/profile`, profilePayload(taxForm.value), quietErrors);
   });
 }
@@ -418,7 +413,7 @@ async function saveProfile() {
   if (websiteInvalid.value) return;
 
   const { remark: savedRemark, ...saved } = savedProfile.value;
-  await saveInlineSection("其他资料", profileSaveError, cancelProfile, async (saveLegacy) => {
+  await saveInlineSection(t('customerArchive.otherSection'), profileSaveError, cancelProfile, async (saveLegacy) => {
     if (remark !== savedRemark) await saveLegacy({ remark });
     if (JSON.stringify(profile) !== JSON.stringify(saved)) {
       await put(`/customers/${id}/profile`, profilePayload(profile), quietErrors);
@@ -470,7 +465,7 @@ async function openOwner(item?: any) {
 }
 async function saveOwner() {
   if (!ownerForm.employeeId || (Array.isArray(ownerForm.employeeId) && !ownerForm.employeeId.length) || !ownerForm.responsibilityCode) {
-    ElMessage.warning("请选择员工和职责");
+    ElMessage.warning(t('customerArchive.ownerRequired'));
     return;
   }
   saving.value = true;
@@ -498,15 +493,16 @@ async function saveOwner() {
     }
     ownerOpen.value = false;
     await loadOwners();
-    ElMessage.success("负责人已保存");
+    ElMessage.success(t('customerArchive.ownerSaved'));
   } finally {
     saving.value = false;
   }
 }
 async function removeOwner(item: any) {
   await ElMessageBox.confirm(
-    `确定移除负责人“${item.employeeName}”吗？`,
-    "移除负责人",
+    t('customerArchive.ownerRemoveConfirm', { name: item.employeeName }),
+    t('customerArchive.ownerRemove'),
+    { confirmButtonText: t('common.remove'), cancelButtonText: t('common.cancel') },
   );
   await del(`/customers/${id}/owners/${item.id}`);
   if (String(item.employeeId) === String(auth.employeeId)) {
@@ -545,7 +541,7 @@ onMounted(async () => {
 
 <style scoped>
 .mail-customer-name { margin-inline-start: 8px; color: var(--el-text-color-secondary); font-size: 13px; font-weight: 500; }
-.archive-nav { display: flex; gap: 20px; margin: 0 16px; border-bottom: 1px solid var(--el-border-color-lighter); }
+.archive-nav { display: flex; flex-wrap: wrap; gap: 20px; margin: 0 16px; border-bottom: 1px solid var(--el-border-color-lighter); }
 .archive-nav a { padding: 6px 0; border-bottom: 2px solid transparent; color: var(--el-text-color-regular); font-size: 14px; text-decoration: none; }
 .archive-nav a[aria-current="page"] { border-color: var(--el-color-primary); color: var(--el-color-primary); font-weight: 600; }
 .customer-detail .imported-value { background-color: var(--el-fill-color-lighter); color: var(--el-text-color-regular); }
@@ -589,7 +585,7 @@ onMounted(async () => {
 .detail-sections .profile-fields :deep(.info-row) { display: grid; grid-template-columns: 76px minmax(0, 1fr); align-items: baseline; gap: 4px; }
 .hero-main { min-width: 0; }
 .hero h1 {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px;
   margin: 0;
   font-size: 16px;
   line-height: 1.35;

@@ -18,7 +18,7 @@
       <CounterpartyMail v-if="mailPage" kind="suppliers" :party-id="id" />
       <div v-show="!mailPage" class="detail-sheet">
         <section id="supplier-profile" class="detail-section" tabindex="-1">
-          <el-form label-position="left" size="small" :disabled="!canWrite || savingProfile" @submit.prevent="saveProfile">
+          <el-form label-position="top" size="small" :disabled="!canWrite || savingProfile" @submit.prevent="saveProfile">
             <SupplierProfileFields v-model="edit" :code="supplier.code" :grade="supplier.creditGrade" :can-rate="canWrite" :rating-disabled="ratingBusy || savingProfile" @rate="saveRating" @history="ratingOpen = true" :business-options="businessOptions" :payments="paymentOptions" :role-label="optionLabel">
               <template #owners><button type="button" class="owner-picker" @click="ownersOpen = true">{{ owners.find(row => row.isPrimary)?.employeeName || owners[0]?.employeeName || '—' }}{{ owners.length > 1 ? ' +' + (owners.length - 1) : '' }} ▾</button></template>
             </SupplierProfileFields>

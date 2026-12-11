@@ -63,12 +63,12 @@
         <el-table-column :label="t('suppliers.businessType')" min-width="175"><template #default="{row}"><el-tag v-for="v in row.businessTypes" :key="v" size="small" effect="plain">{{ optionLabel(v) }}</el-tag></template></el-table-column>
         <el-table-column :label="t('suppliers.owners')" min-width="240" prop="ownerNames" />
         <el-table-column :label="t('common.status')" width="74"><template #default="{row}"><el-tag :type="row.status==='ACTIVE'?'success':'info'" size="small">{{ row.status==='ACTIVE'?t('common.active'):t('common.inactive') }}</el-tag></template></el-table-column>
-        <el-table-column :label="t('common.actions')" width="108" fixed="right"><template #default="{row}">
+        <el-table-column :label="t('common.actions')" width="124" fixed="right"><template #default="{row}">
           <el-dropdown trigger="click" @command="(command:string)=>handleAction(command,row)">
-            <el-button size="small" link type="primary">更多操作 <span class="caret">▼</span></el-button>
+            <el-button size="small" link type="primary" class="supplier-row-actions">{{ t('common.moreActions') }} <span class="caret" aria-hidden="true">▼</span></el-button>
             <template #dropdown><el-dropdown-menu>
               <el-dropdown-item command="view">{{ t('suppliers.view') }}</el-dropdown-item>
-              <el-dropdown-item v-if="canDelete" command="delete" divided class="danger-item">删除</el-dropdown-item>
+              <el-dropdown-item v-if="canDelete" command="delete" divided class="danger-item">{{ t('common.delete') }}</el-dropdown-item>
             </el-dropdown-menu></template>
           </el-dropdown>
         </template></el-table-column>
@@ -133,7 +133,18 @@ async function bulkOwnersSaved(){clearSelection();await load()}
 function openDetail(r:Supplier){router.push(`/basic/suppliers/${r.id}`)}
 async function refreshAll(){await Promise.all([load(),loadGroups()])}
 async function handleAction(command:string,row:Supplier){if(command==='view'){openDetail(row);return}if(command==='delete')await deleteSupplier(row)}
-async function deleteSupplier(row:Supplier){try{await ElMessageBox.confirm('确定删除该供应商吗？','删除供应商',{confirmButtonText:'确定',cancelButtonText:'取消',type:'warning'});await del(`/suppliers/${row.id}`,{reason:'最高权限用户删除供应商'});ElMessage.success('供应商已删除');await refreshAll()}catch{/* 用户取消或接口错误时保持当前状态。 */}}
+async function deleteSupplier(row: Supplier) {
+  try {
+    await ElMessageBox.confirm(t('suppliers.deleteConfirm'), t('suppliers.deleteTitle'), {
+      confirmButtonText: t('common.confirm'),
+      cancelButtonText: t('common.cancel'),
+      type: 'warning',
+    })
+    await del(`/suppliers/${row.id}`, { reason: '最高权限用户删除供应商' })
+    ElMessage.success(t('suppliers.deleted'))
+    await refreshAll()
+  } catch { /* 用户取消或接口错误时保持当前状态。 */ }
+}
 onMounted(async()=>{try{const [,business,payment,access]=await Promise.all([Promise.all([load(),loadGroups()]),get<any>('/options',{category:'SUPPLIER_BUSINESS_TYPE'}),get<any>('/options',{category:'PAYMENT_METHOD'}),get<any>('/suppliers/access')]);businessOptions.value=business.options||[];paymentOptions.value=payment.options||[];canDelete.value=Boolean(access.canDelete);canManageOwners.value=Boolean(access.canManageOwners)}catch{/* 各请求已由全局拦截器提示。 */}})
 </script>
 

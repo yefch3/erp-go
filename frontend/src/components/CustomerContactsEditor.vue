@@ -1,39 +1,39 @@
 <template>
         <div class="contact-toolbar">
-          <strong>客户联系人</strong><small>{{ contacts.length }} 条</small>
+          <strong>{{ t('customerArchive.contacts') }}</strong><small>{{ t('customerArchive.contactCount', { count: contacts.length }) }}</small>
           <template v-if="canWrite">
-            <el-button size="small" @click="openContact()">新增联系人</el-button>
-            <el-button size="small" :disabled="!selectedContact" @click="openContact(selectedContact)">编辑联系人</el-button>
-            <el-button size="small" type="danger" plain :disabled="!selectedContact || deletingContact" @click="removeContact(selectedContact)">删除联系人</el-button>
+            <el-button size="small" @click="openContact()">{{ t('customerArchive.addContact') }}</el-button>
+            <el-button size="small" :disabled="!selectedContact" @click="openContact(selectedContact)">{{ t('customerArchive.editContact') }}</el-button>
+            <el-button size="small" type="danger" plain :disabled="!selectedContact || deletingContact" @click="removeContact(selectedContact)">{{ t('customerArchive.deleteContact') }}</el-button>
           </template>
         </div>
-        <div class="contact-scroll" tabindex="0" aria-label="客户联系人表格">
+        <div class="contact-scroll" tabindex="0" :aria-label="t('customerArchive.contacts')">
           <table class="contact-table" :style="{ width: tableWidth + 'px' }">
             <colgroup><col v-for="column in contactColumns" :key="column" :style="{width: columnWidth(column) + 'px'}" /></colgroup>
             <thead><tr>
-              <th v-for="column in contactColumns" :key="column" scope="col">{{ column }}
-                <span class="column-grip" role="separator" tabindex="0" aria-orientation="vertical" :aria-label="'调整' + column + '列宽'" :aria-valuenow="columnWidth(column)"
+              <th v-for="column in contactColumns" :key="column" scope="col">{{ columnLabel(column) }}
+                <span class="column-grip" role="separator" tabindex="0" aria-orientation="vertical" :aria-label="t('customerArchive.resizeColumn', { column: columnLabel(column) })" :aria-valuenow="columnWidth(column)"
                   @pointerdown="beginColumnResize($event, column)" @pointermove="resizeColumn" @lostpointercapture="resizing = null"
                   @keydown.left.prevent="setColumnWidth(column, columnWidth(column) - 8)" @keydown.right.prevent="setColumnWidth(column, columnWidth(column) + 8)" />
               </th>
             </tr></thead>
             <tbody>
               <tr v-for="item in contacts" :key="item.id">
-                <td v-if="canWrite"><input v-model="selectedContactId" type="radio" name="archive-contact" :value="item.id" :disabled="item.status !== 'ACTIVE' || item.saved" :aria-label="'选择联系人 ' + item.name" /></td>
-                <td class="contact-name">{{ item.name || '—' }}<small v-if="item.status !== 'ACTIVE'">已停用</small></td>
+                <td v-if="canWrite"><input v-model="selectedContactId" type="radio" name="archive-contact" :value="item.id" :disabled="item.status !== 'ACTIVE' || item.saved" :aria-label="t('customerArchive.selectContact', { name: item.name })" /></td>
+                <td class="contact-name">{{ item.name || '—' }}<small v-if="item.status !== 'ACTIVE'">{{ t('customerArchive.INACTIVE') }}</small></td>
                 <td>{{ item.phone || '—' }}</td><td>{{ item.mobile || '—' }}</td>
-                <td class="contact-email">{{ item.email || '—' }}<small v-for="email in item.additionalEmails || []" :key="email">补充邮箱：{{ email }}</small></td>
+                <td class="contact-email">{{ item.email || '—' }}<small v-for="email in item.additionalEmails || []" :key="email">{{ t('customerArchive.additionalEmailValue', { email }) }}</small></td>
                 <td v-for="channel in beforePrimary" :key="channel">{{ contactChannels.get(item)?.[channel] || '—' }}</td>
-                <td>{{ item.isPrimary ? '是' : '—' }}</td>
+                <td>{{ item.isPrimary ? t('customerArchive.yes') : '—' }}</td>
                 <td v-for="channel in afterPrimary" :key="channel">{{ contactChannels.get(item)?.[channel] || '—' }}</td>
                 <td>{{ contactChannels.get(item)?.other || '—' }}</td>
                 <td>{{ item.department || '—' }}</td><td>{{ item.title || '—' }}</td>
                 <td>{{ emailPermissionLabel(item.emailPermission) }}</td>
-                <td>{{ item.emailCategories?.length ? item.emailCategories.map(emailCategoryLabel).join('、') : (!item.emailPermission || item.emailPermission === 'ALLOWED' ? '全部邮件类型' : '—') }}</td>
+                <td>{{ item.emailCategories?.length ? item.emailCategories.map(emailCategoryLabel).join('、') : (!item.emailPermission || item.emailPermission === 'ALLOWED' ? t('customerArchive.allEmailCategories') : '—') }}</td>
                 <td v-if="showContactLanguage">{{ item.language || '—' }}</td><td v-if="showContactRemark">{{ item.remark || '—' }}</td>
 
               </tr>
-              <tr v-if="!contacts.length"><td :colspan="contactColumns.length" class="empty-state">还没有维护联系人</td></tr>
+              <tr v-if="!contacts.length"><td :colspan="contactColumns.length" class="empty-state">{{ t('customerArchive.noContacts') }}</td></tr>
             </tbody>
           </table>
         </div>
@@ -41,57 +41,59 @@
       v-model="contactOpen"
       append-to-body
       top="5vh"
-      :title="contactEditing ? '编辑联系人' : '新增联系人'"
+      :title="t(contactEditing ? 'customerArchive.editContact' : 'customerArchive.addContact')"
       class="customer-contact-dialog" width="min(800px, 94vw)"
     >
-      <el-form :model="contactForm" label-position="left" label-width="90px" class="two-col-form">
-        <el-form-item label="姓名"><el-input v-model="contactForm.name" placeholder="姓名和邮箱至少填写一项" /></el-form-item>
-        <el-form-item label="电话"><el-input v-model="contactForm.phone" /></el-form-item>
-        <el-form-item label="手机"><el-input v-model="contactForm.mobile" /></el-form-item>
-        <el-form-item label="邮箱"><el-input v-model="contactForm.email" /></el-form-item>
-        <el-form-item v-if="contactEditing && contactForm.additionalEmails?.length" label="补充邮箱" class="full-row">{{ contactForm.additionalEmails.join('、') }}</el-form-item>
-        <el-form-item v-for="channel in beforePrimary" :key="channel" :label="channel"><el-input v-model="channelDraft[channel]" /></el-form-item>
-        <el-form-item label="主要联系人"><el-switch v-model="contactForm.isPrimary" /></el-form-item>
-        <el-form-item v-for="channel in afterPrimary" :key="channel" :label="channel"><el-input v-model="channelDraft[channel]" /></el-form-item>
-        <el-form-item label="即时通讯"><el-input v-model="channelDraft.other" /></el-form-item>
-        <el-form-item label="部门"><el-input v-model="contactForm.department" /></el-form-item>
-        <el-form-item label="职位"><el-input v-model="contactForm.title" /></el-form-item>
-        <el-form-item label="邮件接收"><el-select v-model="contactForm.emailPermission">
-          <el-option label="允许接收" value="ALLOWED" /><el-option label="已退订" value="OPTED_OUT" /><el-option label="邮箱无效" value="INVALID" />
+      <el-form :model="contactForm" :label-position="locale === 'zh' ? 'left' : 'top'" :label-width="locale === 'zh' ? '90px' : undefined" class="two-col-form">
+        <el-form-item :label="t('customerArchive.contactName')"><el-input v-model="contactForm.name" :placeholder="t('customerArchive.contactRequired')" /></el-form-item>
+        <el-form-item :label="t('customerArchive.phone')"><el-input v-model="contactForm.phone" /></el-form-item>
+        <el-form-item :label="t('customerArchive.mobile')"><el-input v-model="contactForm.mobile" /></el-form-item>
+        <el-form-item :label="t('customerArchive.email')"><el-input v-model="contactForm.email" /></el-form-item>
+        <el-form-item v-if="contactEditing && contactForm.additionalEmails?.length" :label="t('customerArchive.additionalEmail')" class="full-row">{{ contactForm.additionalEmails.join('、') }}</el-form-item>
+        <el-form-item v-for="channel in beforePrimary" :key="channel" :label="columnLabel(channel)"><el-input v-model="channelDraft[channel]" /></el-form-item>
+        <el-form-item :label="t('customerArchive.primaryContact')"><el-switch v-model="contactForm.isPrimary" /></el-form-item>
+        <el-form-item v-for="channel in afterPrimary" :key="channel" :label="columnLabel(channel)"><el-input v-model="channelDraft[channel]" /></el-form-item>
+        <el-form-item :label="t('customerArchive.messaging')"><el-input v-model="channelDraft.other" /></el-form-item>
+        <el-form-item :label="t('customerArchive.department')"><el-input v-model="contactForm.department" /></el-form-item>
+        <el-form-item :label="t('customerArchive.jobTitle')"><el-input v-model="contactForm.title" /></el-form-item>
+        <el-form-item :label="t('customerArchive.emailPermission')"><el-select v-model="contactForm.emailPermission">
+          <el-option :label="t('customerArchive.ALLOWED')" value="ALLOWED" /><el-option :label="t('customerArchive.OPTED_OUT')" value="OPTED_OUT" /><el-option :label="t('customerArchive.INVALID')" value="INVALID" />
         </el-select></el-form-item>
-        <el-form-item label="邮件类型" class="full-row"
+        <el-form-item :label="t('customerArchive.emailCategories')" class="full-row"
           ><el-select
             v-model="contactForm.emailCategories"
             multiple
             clearable
-            placeholder="不选表示全部类型"
-            ><el-option label="业务通知" value="BUSINESS" /><el-option
-              label="报价/产品"
+            :placeholder="t('customerArchive.emailCategoriesHint')"
+            ><el-option :label="t('customerArchive.BUSINESS')" value="BUSINESS" /><el-option
+              :label="t('customerArchive.QUOTATION')"
               value="QUOTATION" /><el-option
-              label="船期/物流"
+              :label="t('customerArchive.SHIPPING')"
               value="SHIPPING" /><el-option
-              label="营销活动"
+              :label="t('customerArchive.MARKETING')"
               value="MARKETING" /></el-select
         ></el-form-item>
-        <el-form-item label="首选语言"><el-select v-model="contactForm.language" clearable filterable allow-create default-first-option>
-          <el-option label="中文" value="zh-CN" /><el-option label="英语" value="en" /><el-option label="西班牙语" value="es" />
+        <el-form-item :label="t('customerArchive.language')"><el-select v-model="contactForm.language" clearable filterable allow-create default-first-option :placeholder="t('customerArchive.select')">
+          <el-option :label="t('customerArchive.chinese')" value="zh-CN" /><el-option :label="t('customerArchive.english')" value="en" /><el-option :label="t('customerArchive.spanish')" value="es" />
         </el-select></el-form-item>
-        <el-form-item label="备注" class="full-row"
+        <el-form-item :label="t('customerArchive.remark')" class="full-row"
           ><el-input v-model="contactForm.remark" type="textarea"
         /></el-form-item> </el-form
       ><template #footer
-        ><el-button @click="contactOpen = false">取消</el-button
+        ><el-button @click="contactOpen = false">{{ t('common.cancel') }}</el-button
         ><el-button type="primary" :loading="saving" @click="saveContact"
-          >保存</el-button
+          >{{ t('common.save') }}</el-button
         ></template
       >
     </el-dialog>
 </template>
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, reactive, ref, toRefs } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { customerContactInput, validateCustomerContact } from '../lib/customerForms'
 
+const { t, locale } = useI18n()
 const props = defineProps<{
   contacts: any[]
   canWrite: boolean
@@ -125,11 +127,17 @@ const channelKeys = [...beforePrimary, ...afterPrimary, "other"];
 const channelDraft = reactive<Record<string, string>>({});
 const originalChannels = ref<Record<string, string>>({});
 const contactColumns = computed(() => [
-  ...(canWrite.value ? ["选择"] : []), "姓名", "电话", "手机", "邮箱", ...beforePrimary, "主要联系人", ...afterPrimary,
-  "即时通讯", "部门", "职位", "邮件接收", "邮件类型", ...(showContactLanguage.value ? ["首选语言"] : []),
-  ...(showContactRemark.value ? ["备注"] : []),
+  ...(canWrite.value ? ["selectColumn"] : []), "contactName", "phone", "mobile", "email", ...beforePrimary, "primaryContact", ...afterPrimary,
+  "messaging", "department", "jobTitle", "emailPermission", "emailCategories", ...(showContactLanguage.value ? ["language"] : []),
+  ...(showContactRemark.value ? ["remark"] : []),
 ]);
-const widths = reactive<Record<string, number>>({ 选择: 54, 姓名: 128, 邮箱: 210, 电话: 120, 手机: 120 });
+function columnLabel(column: string) {
+  if (column === '旺旺') return t('customerArchive.wangwang');
+  if (column === '微信') return t('customerArchive.wechat');
+  if (beforePrimary.includes(column) || afterPrimary.includes(column)) return column;
+  return t('customerArchive.' + column);
+}
+const widths = reactive<Record<string, number>>({ selectColumn: 76, contactName: 128, email: 210, phone: 120, mobile: 100 });
 const columnWidth = (key: string) => widths[key] || 100;
 const tableWidth = computed(() => contactColumns.value.reduce((sum, key) => sum + columnWidth(key), 0));
 const resizing = ref<{key: string; x: number; width: number} | null>(null);
@@ -144,24 +152,12 @@ function resizeColumn(event: PointerEvent) {
   const drag = resizing.value;
   if (drag) setColumnWidth(drag.key, drag.width + event.clientX - drag.x);
 }
-function emailPermissionLabel(v: string) {
-  return (
-    ({ ALLOWED: "允许接收", OPTED_OUT: "已退订", INVALID: "邮箱无效" } as any)[
-      v
-    ] || "允许接收"
-  );
+function emailPermissionLabel(value: string) {
+  const permission = ['OPTED_OUT', 'INVALID'].includes(value) ? value : 'ALLOWED';
+  return t('customerArchive.' + permission);
 }
-function emailCategoryLabel(v: string) {
-  return (
-    (
-      {
-        BUSINESS: "业务通知",
-        QUOTATION: "报价/产品",
-        SHIPPING: "船期/物流",
-        MARKETING: "营销活动",
-      } as any
-    )[v] || v
-  );
+function emailCategoryLabel(value: string) {
+  return ['BUSINESS', 'QUOTATION', 'SHIPPING', 'MARKETING'].includes(value) ? t('customerArchive.' + value) : value;
 }
 function openContact(item?: any) {
   contactEditing.value = item?.id || null;
@@ -200,9 +196,9 @@ async function saveContact() {
     ElMessage.warning(
       (
         {
-          nameRequired: "联系人姓名和邮箱至少填写一项",
-          emailInvalid: "联系人邮箱格式不正确",
-          phoneInvalid: "电话或手机格式不正确",
+          nameRequired: t('customerArchive.contactRequired'),
+          emailInvalid: t('customerArchive.contactEmailInvalid'),
+          phoneInvalid: t('customerArchive.contactPhoneInvalid'),
         } as any
       )[error],
     );
@@ -218,7 +214,7 @@ async function saveContact() {
     const body = { contact: customerContactInput({ ...contactForm, instantMessaging: messaging }) };
     await props.saveRow(contactEditing.value, body.contact);
     contactOpen.value = false;
-    if (!props.draft) ElMessage.success("联系人已保存");
+    if (!props.draft) ElMessage.success(t('customerArchive.contactSaved'));
   } finally {
     saving.value = false;
   }
@@ -229,14 +225,14 @@ async function removeContact(item: any) {
   deletingContact.value = true;
   try {
     const confirmed = await ElMessageBox.confirm(
-      `确定删除联系人「${item.name || item.email}」吗？`,
-      "删除联系人",
-      { confirmButtonText: "删除", cancelButtonText: "取消", type: "warning" },
+      t('customerArchive.deleteContactConfirm', { name: item.name || item.email }),
+      t('customerArchive.deleteContact'),
+      { confirmButtonText: t('common.delete'), cancelButtonText: t('common.cancel'), type: "warning" },
     ).then(() => true, () => false);
     if (!confirmed) return;
     await props.deleteRow(item.id);
     selectedContactId.value = null;
-    ElMessage.success("联系人已删除");
+    ElMessage.success(t('customerArchive.contactDeleted'));
   } finally {
     deletingContact.value = false;
   }
@@ -244,7 +240,7 @@ async function removeContact(item: any) {
 
 </script>
 <style scoped>
-.contact-toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.contact-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 6px; }
 .contact-toolbar small { color: var(--el-text-color-secondary); }
 .contact-toolbar .el-button { margin: 0; }
 .contact-scroll { overflow-x: auto; }
@@ -253,7 +249,7 @@ async function removeContact(item: any) {
 .column-grip:hover, .column-grip:focus-visible { border-right-color: var(--el-color-primary); }
 .contact-table { table-layout: fixed; border-collapse: collapse; font-size: 13px; }
 .contact-table th, .contact-table td { text-align: left; padding: 7px 9px; border-bottom: 1px solid #dce7f4; }
-.contact-table th { background: #edf5fb; color: #214461; white-space: nowrap; }
+.contact-table th { background: #edf5fb; color: #214461; padding-inline-end: 14px; overflow-wrap: anywhere; }
 .contact-table small { display: block; color: #526578; }
 .contact-table td { max-width: 280px; overflow-wrap: anywhere; min-width: 64px; }
 .contact-table .contact-name { min-width: 8em; }
