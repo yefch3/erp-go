@@ -2,6 +2,7 @@
   <div class="business-workspace business-list shipping-requirements-page">
     <WorkflowPageHeader v-if="!inquiryMode || !detailOpen" :title="mode === 'orders' ? t('shipping.ordersTitle') : t('shipping.executionInquiryTitle')" :description="mode === 'orders' ? t('shipping.ordersSubtitle') : t('shipping.d4Subtitle')"><template v-if="mode === 'orders' && auth.can('shipping:schedule:write')" #actions><el-button type="primary" @click="manualOrderId='';manualOpen=true">补录历史物流订单</el-button></template></WorkflowPageHeader>
     <el-alert v-if="entryError" :title="entryError" type="error" :closable="false" class="entry-error"/>
+    <ShippingScheduleDialog v-model="scheduleFormOpen" :handoff="detail || undefined" @saved="finishContractAction" />
     <ManualShippingOrderDialog v-model="manualOpen" :order-id="manualOrderId" :forwarders="forwarders" :carriers="carriers" @saved="manualSaved" />
     <el-dialog v-model="linkOpen" title="关联合同" width="520px" :close-on-click-modal="false">
       <p>选择销售合同，或按当前合同号精确匹配。关联不会重新流转或创建单据。</p>
@@ -265,6 +266,90 @@
         </el-table-column>
       </el-table>
     </el-dialog>
+    <el-dialog v-else-if="!inquiryMode && detail && contractAndDelegatedStatuses.includes(detail.status)" v-model="detailOpen"
+      width="min(1540px, 96vw)" top="4vh" destroy-on-close :close-on-click-modal="false"
+      :show-close="!saving" :close-on-press-escape="!saving" class="contract-work-dialog">
+      <template #header="{ titleId }">
+        <div class="contract-head" :class="{'schedule-head':preparingSchedule}">
+          <span :id="titleId">{{ contractActionTitle }}</span>
+          <span>{{ detail.manualOrderNo || detail.contractNo }} · {{ t('shipping.todoBatchTitle',{n:detail.batchNo}) }}</span>
+          <small>{{ statusLabel(detail.status) }}</small>
+        </div>
+      </template>
+      <div class="contract-body" :class="{'schedule-body':preparingSchedule}">
+        <div class="contract-sections">
+          <section class="sheet-section sheet-route">
+            <h3>{{ t('shipping.transportGroup') }}</h3>
+            <dl class="contract-facts">
+              <div v-for="field in transportFields" :key="field[0]"><dt>{{ field[0] }}</dt><dd>{{ field[1] }}</dd></div>
+            </dl>
+            <el-button v-if="detail.manualOrderNo && !Number(detail.linkedContractId) && auth.can('shipping:schedule:write')" link @click="linkNumber=detail.contractNo;linkContractId='0';linkOpen=true">关联合同</el-button>
+          </section>
+          <section class="sheet-section sheet-contract">
+            <h3>{{ t('shipping.forwarderGroup') }}</h3>
+            <dl class="contract-facts">
+              <div v-for="field in forwarderFields" :key="field[0]"><dt>{{ field[0] }}</dt><dd>{{ field[1] }}</dd></div>
+            </dl>
+            <dl v-if="canUploadSigned || detail.forwarderContractNo || detail.signedContractName" class="contract-facts contract-number-line">
+              <div>
+                <dt>{{ t('shipping.logisticsContractNo') }}</dt>
+                <dd v-if="!canUploadSigned">{{ detail.forwarderContractNo || '—' }}</dd>
+                <dd v-else class="contract-number-edit"><el-input v-model="form.forwarderContractNo" :aria-label="t('shipping.logisticsContractNo')" maxlength="80" :placeholder="t('shipping.contractNoPlaceholder')" size="small"/></dd>
+              </div>
+            </dl>
+            <div v-if="detail.signedContractName || canUploadSigned" class="signed-file">
+              <span class="signed-file-label">{{ t('shipping.signedFileLabel') }}</span>
+              <div class="attachment-controls">
+                <span v-if="detail.signedContractName" class="attachment-name" :title="detail.signedContractName">
+                  <a v-if="detail.signedContractUrl" :href="detail.signedContractUrl" download @click.prevent="canPreviewSigned ? previewSigned=!previewSigned : downloadSignedContract()">{{ detail.signedContractName }}</a>
+                  <template v-else>{{ detail.signedContractName }}</template>
+                </span>
+                <span v-if="detail.signedContractUploadedAt" class="attachment-time">
+                  {{ t('contracts.uploadedAt') }}
+                  <time :datetime="detail.signedContractUploadedAt">{{ shortUploadTime(detail.signedContractUploadedAt) }}</time>
+                </span>
+                <el-upload v-if="canUploadSigned" :auto-upload="false" :limit="1" :on-change="pickContract" :on-remove="() => contractFile=null" :disabled="saving">
+                  <el-button size="small" :disabled="saving">{{ t(detail.signedContractName ? 'shipping.replaceContractFile' : 'shipping.d4ChooseContract') }}</el-button>
+                </el-upload>
+              </div>
+            </div>
+            <p v-if="actionError" role="alert" class="contract-error">{{ actionError }}</p>
+            <p v-if="detail.status==='CONTRACT_VERIFIED'">{{ t('shipping.d4VerifiedBy',{name:detail.contractVerifiedByName || '—',at:detail.contractVerifiedAt || '—'}) }}</p>
+            <div v-if="previewSigned && detail.signedContractUrl">
+              <iframe v-if="canPreviewSigned" :src="detail.signedContractUrl" sandbox="" class="contract-preview" :title="detail.signedContractName"/>
+              <el-button link @click="downloadSignedContract">{{ t('common.download') }}</el-button>
+            </div>
+          </section>
+          <section class="sheet-section sheet-wide">
+            <h3>{{ t('shipping.cargoDetails') }}</h3>
+            <p v-if="detail.allocationStatus==='PENDING_ALLOCATION'">{{ t('shipping.draftAllocationHint') }}</p>
+            <div class="contract-cargo"><table><thead><tr><th v-for="key in ['cargoProduct','cargoSpecification','cargoQuantity','contractRemark']" :key="key">{{ t('shipping.'+key) }}</th></tr></thead>
+              <tbody><tr v-for="item in detail.cargoItems" :key="item.id"><td>{{ item.productName }} <small>{{ item.productCode }}</small></td><td>{{ item.specification || '—' }}</td><td>{{ number(item.quantity) }} {{ item.uomCode }}</td><td>{{ [item.remark,item.cargoSupplement].filter(Boolean).join(' · ') || '—' }}</td></tr></tbody></table>
+              <small v-if="!detail.cargoItems?.length">{{ t('shipping.noCargoDetails') }}</small>
+            </div>
+          </section>
+          <section class="sheet-section sheet-wide" v-if="Number(detail.scheduleId)>0">
+            <h3>{{ t('shipping.scheduleGroup') }}</h3>
+            <div v-loading="scheduleLoading">
+              <dl v-if="scheduleInfo" class="contract-facts">
+                <div v-for="field in scheduleFields" :key="field[0]"><dt>{{ field[0] }}</dt><dd>{{ field[1] || '—' }}</dd></div>
+              </dl>
+              <el-button v-else-if="!scheduleLoading" link @click="loadScheduleInfo(detail.scheduleId)">{{ t('common.refresh') }}</el-button>
+            </div>
+          </section>
+          <ShippingPurchaseDeliverySummary v-if="preparingSchedule && auth.can('procurement:order:read')" :key="detail.id" :handoff-id="detail.id" hide-empty/>
+        </div>
+      </div>
+      <template #footer>
+        <div class="contract-footer" :class="{'schedule-footer':preparingSchedule}"><small>{{ detail.status==='APPROVED' ? t('shipping.afterSignedUpload') : '' }}</small>
+          <el-button text :disabled="saving" @click="detailOpen=false">{{ t('common.close') }}</el-button>
+          <el-button v-if="canUploadSigned && (detail.status==='APPROVED' || contractFile)" type="primary" :loading="saving" :disabled="!contractFile" @click="uploadContract">{{ t('shipping.d4Upload') }}</el-button>
+          <el-button v-else-if="detail.status==='CONTRACT_UPLOADED' && auth.can('procurement:recon:write')" type="primary" :loading="saving" @click="verifyContract">{{ t('supplierRecon.approveFinance') }}</el-button>
+          <el-button v-else-if="detail.status==='CONTRACT_VERIFIED' && auth.can('shipping:schedule:write')" type="primary" :loading="saving" @click="requestPayment">{{ t('shipping.d4RequestPayment') }}</el-button>
+          <el-button v-else-if="detail.status==='PAYMENT_REQUESTED' && !Number(detail.scheduleId) && auth.can('shipping:schedule:write')" type="primary" @click="scheduleFormOpen=true">{{ t('shipping.createFromHandoff') }}</el-button>
+        </div>
+      </template>
+    </el-dialog>
     <el-dialog v-else-if="!inquiryMode && detail" v-model="detailOpen" fullscreen :title="`${mode === 'inquiry' ? t('shipping.executionInquiryTitle') : t('shipping.ordersTitle')} · ${detail?.manualOrderNo || detail?.contractNo || ''}${detail && !detail.manualOrderNo ? ' · '+t('shipping.todoBatchTitle',{n:detail.batchNo}) : ''}`" destroy-on-close class="shipping-fullscreen-detail" :class="{'shipping-inquiry-dialog':mode==='inquiry'}">
       <div class="detail-content" :class="{'is-inquiry':mode==='inquiry'}">
       <template v-if="detail">
@@ -343,6 +428,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox, type UploadFile } from 'element-plus'
 import { del, get, post, quietErrors } from '../api'
 import ShippingContractNumberInput from '../components/ShippingContractNumberInput.vue'
+import ShippingScheduleDialog, { type ContractShippingHandoff } from '../components/ShippingScheduleDialog.vue'
+import type { ShippingSchedule } from '../shipping'
 import ManualShippingOrderDialog from '../components/ManualShippingOrderDialog.vue'
 import { useAuthStore } from '../stores/auth'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
@@ -352,7 +439,7 @@ import { useTableColumnOrder, type TableColumnDefinition } from '../composables/
 const entryError = ref('')
 const props=withDefaults(defineProps<{mode?:'inquiry'|'orders'}>(),{mode:'inquiry'}); const mode=computed(()=>props.mode)
 interface CargoItem { cargoSupplement?:string; quoteClosed?:boolean;draftHandoffId?:string; id:string;contractItemId:string;lineNo:number;productCode:string;productName:string;specification:string;quantity:string;uomCode:string;remark:string }
-interface Handoff extends LaycanDates {operatorName?:string;contractDeliveryDate?:string;contractIncoterm?:string;originalFreightCurrency?:string;originalFreightAmount?:string;negotiationAssignee?:string;canWithdrawDraft?:boolean;canWithdrawApproval?:boolean;updatedAt:string;inquiryParentId?:string;negotiationStatus?:string; negotiationRemark?:string;visibleQuoteCount:number;compareQuotes:boolean;canOpenOrder:boolean;batchQuantity:string;presaleReferencesJson?:string;allocationStatus?:string; linkedContractId?:string; manualOrderNo?:string;amountMissing?:boolean; id:string;contractNo:string;customerName:string;batchNo:number;carrierForwarder:string;serviceOptionName:string;currency:string;freightAmount:string;portOfLoading:string;portOfDischarge:string;estimatedDeparture:string;estimatedArrival:string;remark:string;sourceSalesRemark:string;status:string;scheduleId:string;finalForwarderId:string;finalForwarderName:string;actualCarrierId:string;actualCarrierName:string;finalServiceOption:string;finalCurrency:string;finalFreightAmount:string;finalEtd:string;finalEta:string;paymentTerms:string;forwarderContractNo:string;forwarderContractNoGenerated?:boolean;returnReason:string;signedContractName:string;signedContractUrl:string;signedContractUploadedAt:string;contractVerifiedAt:string;contractVerifiedByName:string;paymentRequestedAt:string;cargoItems:CargoItem[] }
+interface Handoff extends LaycanDates, ContractShippingHandoff {contractExpectedArrival?:string;operatorName?:string;contractDeliveryDate?:string;contractIncoterm?:string;originalFreightCurrency?:string;originalFreightAmount?:string;negotiationAssignee?:string;canWithdrawDraft?:boolean;canWithdrawApproval?:boolean;updatedAt:string;inquiryParentId?:string;negotiationStatus?:string; negotiationRemark?:string;visibleQuoteCount:number;compareQuotes:boolean;canOpenOrder:boolean;batchQuantity:string;presaleReferencesJson?:string;allocationStatus?:string; linkedContractId?:string; manualOrderNo?:string;amountMissing?:boolean; id:string;contractNo:string;customerName:string;batchNo:number;carrierForwarder:string;serviceOptionName:string;currency:string;freightAmount:string;portOfLoading:string;portOfDischarge:string;estimatedDeparture:string;estimatedArrival:string;remark:string;sourceSalesRemark:string;status:string;scheduleId:string;finalForwarderId:string;finalForwarderName:string;actualCarrierId:string;actualCarrierName:string;finalServiceOption:string;finalCurrency:string;finalFreightAmount:string;finalEtd:string;finalEta:string;paymentTerms:string;forwarderContractNo:string;forwarderContractNoGenerated?:boolean;returnReason:string;signedContractName:string;signedContractUrl:string;signedContractUploadedAt:string;contractVerifiedAt:string;contractVerifiedByName:string;paymentRequestedAt:string;cargoItems:CargoItem[] }
 interface Party { id:string;name:string }
 interface LaycanDates { laycanStart?:string; laycanEnd?:string }
 function laycanText(value:LaycanDates){return value.laycanStart&&value.laycanEnd?`${value.laycanStart} – ${value.laycanEnd}`:'—'}
@@ -514,7 +601,7 @@ function statusLabel(v:string){
  if(mode.value==='orders' && v==='PAYMENT_REQUESTED')return t('shipping.awaitingSchedule')
  if(mode.value==='orders' && v==='CONTRACT_VERIFIED')return t('shipping.awaitingPaymentRequest')
  return v==='CONTRACT_AND_DELEGATED'?t('shipping.orderTabs.contractAndDelegated'):t(inquiryStatusKey(v))} function statusType(v:string){if(v==='RETURNED')return 'danger';if(v==='WAITING_REQUOTE'||v==='DRAFT'||v==='PENDING_APPROVAL'||v==='CONTRACT_UPLOADED')return 'warning';if(v==='PAYMENT_REQUESTED')return 'success';return 'info'} function nextLabel(r:Handoff){if(mode.value==='inquiry' && isActiveNegotiation(r.negotiationStatus))return t('shipping.negTasks');if(mode.value==='inquiry')return t(r.compareQuotes?'shipping.compareQuotes':r.visibleQuoteCount?'shipping.viewMyQuotes':'shipping.d4Start');if(r.status==='RETURNED')return t('shipping.todoRetryInquiry');if(r.status==='WAITING_REQUOTE')return t('shipping.d4Start');if(r.status==='DRAFT')return t('shipping.editDraft');if(r.status==='PENDING_APPROVAL')return t('shipping.approvalDetails');if(r.status==='APPROVED')return t('shipping.d4Upload');if(['PAYMENT_REQUESTED','SCHEDULED'].includes(r.status))return Number(r.scheduleId||0)>0?t('shipping.viewFormalSchedule'):t('shipping.createFromHandoff');return t('shipping.d4View')}
-function handleRowAction(r:Handoff){if(mode.value==='inquiry'){openRowDetail(r);return}if(['PAYMENT_REQUESTED','SCHEDULED'].includes(r.status)&&Number(r.scheduleId||0)>0){void router.push(`/shipping/${r.scheduleId}`);return}void openDetail(r)}
+function handleRowAction(r:Handoff){if(mode.value==='inquiry'){openRowDetail(r);return}void openDetail(r)}
 const inquiryMode=computed(()=>mode.value==='inquiry')
 function backToInquiries(){
   const {handoff,...query}=route.query
@@ -542,12 +629,14 @@ async function loadOptions(){if(!detail.value){requoteOptions.value=[];return}co
 let detailRequest=0,routeRequest=0
 async function openDetail(r:Handoff,loaded?:Handoff){
  instructions.value={};dispatchErrors.value={};previewQuote.value=null;checkedItemIds.value=[];chosenByItem.value={};batchTab.value='quotes';tasks.value=[];assignOpen.value=false
+ previewSigned.value=false;actionError.value='';scheduleInfo.value=undefined
  const request=++detailRequest
  canManageOthers.value=false;detail.value=null;detailOpen.value=true;contractFile.value=null;requoteOptions.value=[]
  try{
   const handoff=loaded||(await get<{handoff:Handoff}>(`/shipping/contract-handoffs/${r.id}`,{view:mode.value},quietErrors)).handoff
   if(request!==detailRequest)return
   detail.value=handoff
+  if(mode.value==='orders' && Number(handoff.scheduleId)>0)void loadScheduleInfo(handoff.scheduleId)
   if(canManageCandidates.value)clearCandidateForm();else fillForm(handoff)
   if(mode.value==='inquiry'){
     await Promise.all([loadOptions(),reloadNegotiations()])
@@ -711,19 +800,109 @@ async function withdrawDraft(expected:'DRAFT'|'PENDING_APPROVAL',row=detail.valu
     await handleApprovalError(error, row.id)
   }finally{saving.value=false}
 }
-function pickContract(file:UploadFile){contractFile.value=file.raw??null}
-async function uploadContract(){if(!contractFile.value){ElMessage.warning(t('shipping.contractRequired'));return}saving.value=true;try{const f=contractFile.value,s=await post<{fileKey:string;uploadUrl:string}>(`/shipping/contract-handoffs/${detail.value?.id}/contract/presign`,{file_name:f.name}),r=await fetch(s.uploadUrl,{method:'PUT',body:f});if(!r.ok)throw new Error(t('shipping.d4UploadFailed'));await post(`/shipping/contract-handoffs/${detail.value?.id}/contract`,{file_key:s.fileKey,file_name:f.name,contract_no:form.forwarderContractNo.trim()});ElMessage.success(t('shipping.d4ContractSaved'));await refreshDetail()}finally{saving.value=false}}
-async function verifyContract() {
- if (!detail.value) return
- await ElMessageBox.confirm(t('supplierRecon.approveFinanceConfirm', { no:detail.value.contractNo, file:detail.value.signedContractName }), t('supplierRecon.approveFinance'), {type:'warning'})
- saving.value=true
- try {
-  await post(`/shipping/contract-handoffs/${detail.value.id}/contract/verify`, {})
-  ElMessage.success(t('supplierRecon.financeApproved'))
-  await refreshDetail()
- } finally {saving.value=false}
+const scheduleFormOpen=ref(false), previewSigned=ref(false), actionError=ref('')
+const scheduleInfo=ref<ShippingSchedule>(), scheduleLoading=ref(false)
+const preparingSchedule=computed(()=>detail.value?.status==='PAYMENT_REQUESTED' && !Number(detail.value.scheduleId))
+const canPreviewSigned=computed(()=>/[.](pdf|png|jpe?g|webp)$/i.test(detail.value?.signedContractName || ''))
+function shortUploadTime(value:string){
+ const match=value.match(/^(\d{4}-\d\d-\d\d)[ T](\d\d:\d\d)/)
+ return match ? match[1]+' '+match[2] : value
 }
-function createSchedule(){if(!detail.value)return;if(Number(detail.value.scheduleId||0)>0){void router.push(`/shipping/${detail.value.scheduleId}`);return}void router.push({path:'/shipping/schedules',query:{handoff:detail.value.id}})}
+const canUploadSigned=computed(()=>!!detail.value && ['APPROVED','CONTRACT_UPLOADED'].includes(detail.value.status) && auth.can('shipping:schedule:write'))
+const contractActionTitle=computed(()=>t('shipping.'+({APPROVED:'d4Upload',CONTRACT_UPLOADED:'d4SignedContract',CONTRACT_VERIFIED:'d4RequestPayment',PAYMENT_REQUESTED:'createFromHandoff',SCHEDULED:'viewFormalSchedule'}[detail.value?.status as string] || 'ordersTitle')))
+const transportFields=computed(()=>{
+ const h=detail.value
+ if(!h)return []
+ return [
+  [t('shipping.route'),[h.portOfLoading || '—',h.portOfDischarge || '—'].join(' → ')],
+  [t('shipping.customer'),h.customerName],
+  [t('shipping.inquiryQuantity'),h.batchQuantity || batchQuantity.value],
+  [t('shipping.laycan'),[h.laycanStart,h.laycanEnd].filter(Boolean).join(' – ')],
+  [t('shipping.contractDeliveryDate'),h.contractDeliveryDate],
+  [t('shipping.expectedContractArrival'),h.contractExpectedArrival],
+  [t('shipping.contractIncoterm'),h.contractIncoterm],
+  [t('shipping.d4Plan'),h.finalServiceOption],
+  [t('shipping.d4Etd'),h.finalEtd],[t('shipping.d4Eta'),h.finalEta],
+  [t('supplierRecon.exportContract'),h.manualOrderNo ? h.contractNo : ''],
+  [t('shipping.remark'),h.remark],
+ ].filter(([,value])=>value?.trim())
+})
+const forwarderFields=computed(()=>{
+ const h=detail.value
+ if(!h)return []
+ const financeStage=['CONTRACT_UPLOADED','CONTRACT_VERIFIED'].includes(h.status)
+ return [
+  [t('shipping.d4Forwarder'),h.finalForwarderName],
+  [t('shipping.d4Carrier'),h.actualCarrierName],
+  [t('shipping.d4Amount'),h.amountMissing ? '—' : draftMoney(h.finalCurrency,h.finalFreightAmount)],
+  [t('shipping.d4PaymentTerms'),financeStage ? h.paymentTerms : ''],
+  [t('shipping.negRemark'),h.negotiationRemark],
+ ].filter(([,value])=>value?.trim())
+})
+const scheduleFields=computed(()=>{
+ const s=scheduleInfo.value
+ return s?[[t('shipping.scheduleNo'),s.scheduleNo],[t('shipping.vessel'),s.vesselName],[t('shipping.voyage'),s.voyageNo],
+ [t('shipping.d4Etd'),s.etd],[t('shipping.d4Eta'),s.eta],[t('shipping.responsible'),s.responsibleName],[t('shipping.bookingLabel'),s.bookingNo],[t('shipping.blLabel'),s.billOfLadingNo],[t('shipping.actualDepartureLabel'),s.atd],[t('shipping.actualArrivalLabel'),s.ata]]:[]
+})
+async function loadScheduleInfo(id:string){
+ const request=detailRequest
+ scheduleLoading.value=true
+ try{
+  const data=await get<{schedule:ShippingSchedule}>(`/shipping/schedules/${id}`)
+  if(request===detailRequest)scheduleInfo.value=data.schedule
+ }catch{ /* API displays the error; refresh retries this schedule. */ }
+ finally{if(request===detailRequest)scheduleLoading.value=false}
+}
+async function downloadSignedContract(){
+ const row=detail.value
+ if(!row?.signedContractUrl)return
+ try{
+  const response=await fetch(row.signedContractUrl)
+  if(!response.ok)throw new Error(t('common.requestFailed'))
+  const url=URL.createObjectURL(await response.blob())
+  const link=document.createElement('a')
+  link.href=url
+  link.download=row.signedContractName
+  link.click()
+  setTimeout(()=>URL.revokeObjectURL(url),60000)
+ }catch{actionError.value=t('common.requestFailed')}
+}
+function pickContract(file:UploadFile){contractFile.value=file.raw??null;actionError.value=''}
+async function finishContractAction(){
+ detailOpen.value=false
+ await load(false)
+}
+async function uploadContract(){
+ const file=contractFile.value, row=detail.value
+ if(!row || !file || saving.value)return
+ saving.value=true;actionError.value=''
+ try{
+  const path=`/shipping/contract-handoffs/${row.id}/contract`
+  const signed=await post<{fileKey:string;uploadUrl:string}>(path+'/presign',{file_name:file.name})
+  const response=await fetch(signed.uploadUrl,{method:'PUT',body:file})
+  if(!response.ok)throw new Error(t('shipping.d4UploadFailed'))
+  await post(path,{file_key:signed.fileKey,file_name:file.name,contract_no:form.forwarderContractNo.trim()})
+  ElMessage.success(t('shipping.d4ContractSaved'))
+  await finishContractAction()
+ }catch(error){actionError.value=(error as Error)?.message || t('shipping.d4UploadFailed')}
+ finally{saving.value=false}
+}
+async function confirmContractAction(payment:boolean){
+ const row=detail.value
+ if(!row || saving.value)return
+ const title=t(payment?'shipping.d4RequestPayment':'supplierRecon.approveFinance')
+ saving.value=true
+ try{
+  await ElMessageBox.confirm(payment ? [row.manualOrderNo || row.contractNo,row.finalForwarderName,draftMoney(row.finalCurrency,row.finalFreightAmount)].join(' · ') : t('supplierRecon.approveFinanceConfirm',{no:row.contractNo,file:row.signedContractName}),title,{confirmButtonText:title,type:'warning'})
+  await post(`/shipping/contract-handoffs/${row.id}/${payment?'payment-request':'contract/verify'}`,{})
+  ElMessage.success(t(payment?'shipping.d4PaymentSubmitted':'supplierRecon.financeApproved'))
+  await finishContractAction()
+ }catch(error){if(error!=='cancel' && error!=='close')actionError.value=(error as Error)?.message || t('common.requestFailed')}
+ finally{saving.value=false}
+}
+function verifyContract(){return confirmContractAction(false)}
+function requestPayment(){return confirmContractAction(true)}
+function createSchedule(){scheduleFormOpen.value=true}
 async function openRoutedHandoff(request:number){
  entryError.value=''
  const id=String(route.query.handoff??'')
@@ -761,6 +940,61 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 </script>
 
 <style scoped>
+.contract-head,.contract-footer,.contract-file{display:flex;align-items:center;flex-wrap:wrap;gap:10px 18px;font-size:14px;font-weight:400}
+.contract-head{padding-right:32px}.contract-head span:first-child{font-size:17px}.contract-head small{margin-left:auto;color:#866531}
+.contract-body{max-height:65vh;overflow:auto;font-size:14px;color:#405361}.contract-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px 20px;margin:8px 0 18px}
+.contract-facts div,.contract-file label{display:flex;align-items:baseline;gap:12px;min-width:0}.contract-facts dt,.contract-body small,.contract-footer small{color:#687985}.contract-facts dt{flex:none}.contract-facts dd{margin:0;overflow-wrap:anywhere}
+.contract-file{margin:12px 0}.contract-file .el-input{width:190px}.contract-file :deep(.el-upload-list){margin:0}.contract-file a,.contract-body summary{color:#167ba6;cursor:pointer}
+.contract-cargo{overflow:auto;margin:18px 0 12px;max-height:23vh}.contract-cargo table{width:100%;border-collapse:collapse;text-align:left}.contract-cargo td,.contract-cargo th{padding:4px 12px 4px 0;font-weight:400}.contract-cargo th{color:#697b85;font-size:13px}
+.contract-body summary{font-size:13px}.contract-body details[open] summary{margin-bottom:12px}.contract-footer{justify-content:flex-end}.contract-footer small{margin-right:auto}.contract-preview{width:100%;height:32vh;border:0}.contract-error{color:var(--el-color-danger)}
+.contract-body{max-height:calc(92dvh - 132px);overflow-y:auto;overscroll-behavior:contain;padding-right:5px}
+.contract-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.sheet-section,.contract-sections>.purchase-delivery-summary{min-width:0;padding:6px 0;background:transparent}
+.sheet-section .contract-facts>div{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:baseline;column-gap:8px}
+.sheet-section .contract-facts dt{font-size:13px;align-self:center}
+.sheet-section .contract-facts dd{min-width:0;padding:4px 8px;border:1px solid #d4e1e8;border-radius:4px;background:#f7fafc;line-height:1.45;white-space:pre-line}
+.sheet-wide,.contract-sections>.purchase-delivery-summary{grid-column:1/-1}
+.sheet-section h3{margin:0 0 10px;font-size:15px;font-weight:500;color:#29495e}
+.sheet-section .contract-facts{grid-template-columns:repeat(2,minmax(0,1fr));margin:0;gap:7px 16px}
+.sheet-section dd{white-space:pre-line}.sheet-section .contract-file{margin:10px 0 0}
+.sheet-wide .contract-facts{grid-template-columns:repeat(3,minmax(0,1fr))}
+.contract-sections>.purchase-delivery-summary{margin:0}
+.contract-sections .contract-cargo{margin:0;max-height:none}
+@media(max-width:900px){.contract-sections{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:580px){.sheet-section .contract-facts{grid-template-columns:minmax(0,1fr)}}
+.schedule-head{gap:8px 16px;min-height:30px}
+.schedule-head span:nth-child(2){color:#526778;font-size:14px}
+.schedule-head small{margin-left:auto;padding:2px 9px;border-radius:4px;background:#fff5df;color:#805c23;font-size:12px}
+.schedule-body>.contract-facts{grid-template-columns:1.1fr 1.1fr 1fr;gap:10px 24px;margin:3px 0 18px}
+.schedule-body>.contract-facts div{gap:12px}.schedule-body>.contract-facts dt{font-size:13px}
+.schedule-cargo-title{font-size:14px;font-weight:400;color:#344f60;margin-bottom:7px}
+.schedule-body .contract-cargo{border:1px solid #dce6eb;border-radius:6px;margin:0 0 14px}
+.schedule-body th{background:#f1f6f8}
+.schedule-body .contract-cargo :is(td,th){padding:8px 12px;vertical-align:top}
+.schedule-body .contract-cargo tr+tr td{border-top:1px solid #e6edf0}
+.schedule-body .contract-cargo :is(td,th):nth-child(3){text-align:right;white-space:nowrap}
+.sheet-route,.sheet-contract{--field-label:6.2rem}
+.sheet-route .contract-facts>div,.sheet-contract .contract-facts>div,.signed-file{grid-template-columns:var(--field-label) minmax(0,1fr);column-gap:8px}
+.sheet-section .contract-number-line,.signed-file{margin-top:8px}
+.sheet-section dd.contract-number-edit{padding:0;border:0;background:transparent}
+.contract-number-edit :deep(.el-input__wrapper){min-height:28px;box-sizing:border-box}
+.signed-file{display:grid;align-items:center}
+.signed-file-label,.attachment-time{color:#687985;font-size:13px}
+.attachment-controls,.attachment-time{display:flex;align-items:center;gap:8px;min-width:0}
+.attachment-name,.attachment-time time{padding:4px 8px;border:1px solid #d4e1e8;border-radius:4px;background:#f7fafc;line-height:1.45}
+.attachment-name{min-width:0;overflow-wrap:anywhere}
+.attachment-time{flex:none;white-space:nowrap}
+.attachment-time time{color:#405664}
+.attachment-controls>:last-child{max-width:100%}
+@media(min-width:901px) and (max-width:1240px){.contract-sections{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.attachment-controls{flex-wrap:wrap}}
+
+.schedule-footer{border-top:1px solid #e2e9ed;padding-top:12px}
+.signed-file a{color:#167ba6;overflow-wrap:anywhere;text-decoration:none}.signed-file a:hover{text-decoration:underline}
+
+@media(max-width:720px){.schedule-body>.contract-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:720px){.contract-facts{grid-template-columns:1fr 1fr}.contract-cargo table{min-width:520px}}
+
 .freight-draft-header{display:flex;align-items:center;gap:10px}
 .freight-draft-header{flex-wrap:wrap;margin-right:32px}
 .freight-draft-dialog .draft-cargo-table{margin-top:8px}

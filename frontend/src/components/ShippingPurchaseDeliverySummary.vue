@@ -1,5 +1,5 @@
 <template>
-  <section class="purchase-delivery-summary" v-loading="loading">
+  <section v-if="!hideEmpty || items.length || failed || loading" class="purchase-delivery-summary" v-loading="loading">
     <div class="summary-heading"><h3>工厂交货情况</h3><el-button size="small" :loading="loading" @click="load">刷新交货情况</el-button></div>
     <p>由采购确认后同步，只读展示相关采购单累计交货数量，不代表本批装船数量。</p>
     <el-alert v-if="failed" title="工厂交货情况加载失败，请重试" type="error" :closable="false"/>
@@ -20,7 +20,7 @@ import {ref,watch,onUnmounted} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {get,quietErrors} from '../api'
 import PurchaseDeliveryDialog from './PurchaseDeliveryDialog.vue'
-const props=defineProps<{handoffId:string}>()
+const props=defineProps<{handoffId:string; hideEmpty?:boolean}>()
 const {t}=useI18n()
 type Item={orderId:string;poNo:string;supplierName:string;purchaseOrderRemark?:string;productName:string;qty:string;deliveredQty:string;uomCode:string}
 const items=ref<Item[]>([]),loading=ref(false),failed=ref(false),opened=ref(false),selectedId=ref('')
