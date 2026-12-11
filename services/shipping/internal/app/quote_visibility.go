@@ -152,7 +152,8 @@ func (s *Service) orderReads(ctx context.Context, rows []ContractHandoff, op Ope
 			out = append(out, inquiryDemand(h))
 			continue
 		}
-		if (approver && h.Status == "PENDING_APPROVAL") || (h.ManualOrderNo != "" && h.SelectedQuoteID == 0) || selectedParticipant(h, op) {
+		ownSubmission := op.ID > 0 && h.OperatorID == op.ID && (h.Status == "PENDING_APPROVAL" || h.Status == "DRAFT")
+		if ownSubmission || (approver && h.Status == "PENDING_APPROVAL") || (h.ManualOrderNo != "" && h.SelectedQuoteID == 0) || selectedParticipant(h, op) {
 			out = append(out, h)
 		}
 	}
@@ -188,6 +189,9 @@ func (s *Service) ReadHandoff(ctx context.Context, tenant, id int64, inquiry boo
 		return ContractHandoff{}, apierr.NotFound("SHIPPING_HANDOFF_NOT_FOUND", "物流任务不存在")
 	}
 	result := rows[0]
+	if !inquiry && result.Status == "PENDING_APPROVAL" {
+		result.CanWithdrawApproval = result.ApprovalInstanceID > 0 && op.ID > 0 && result.OperatorID == op.ID
+	}
 	if !inquiry && result.InquiryParentID > 0 && (result.Status == "DRAFT" || result.Status == "PENDING_APPROVAL") {
 		if err := s.populateDraftDetail(ctx, tenant, &result, op); err != nil {
 			return ContractHandoff{}, err

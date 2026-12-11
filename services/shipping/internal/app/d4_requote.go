@@ -40,6 +40,7 @@ type ContractUpload struct {
 	Expires  int32
 }
 type ContractHandoff struct {
+	OperatorID                                                                                                                                                                                                                                                                                                                  int64
 	ContractExpectedArrival                                                                                                                                                                                                                                                                                                     string
 	ContractDeliveryDate, ContractIncoterm                                                                                                                                                                                                                                                                                      string
 	OriginalFreightAmount, OriginalFreightCurrency, NegotiationAssignee                                                                                                                                                                                                                                                         string
@@ -78,11 +79,11 @@ type ContractShippingCargoItem struct {
 }
 
 const handoffSelect = `SELECT coalesce((SELECT to_char(m.contract_expected_arrival,'YYYY-MM-DD HH24:MI') FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),''),contract_delivery_date,contract_incoterm,presale_references_json,allocation_status,id,contract_id,contract_no,contract_version_id,version_no,customer_id,customer_name,batch_no,shipment_group_key,carrier_forwarder,service_option_name,customer_managed,currency,freight_amount::text,charge_basis,port_of_loading,port_of_discharge,coalesce(estimated_departure::text,''),coalesce(estimated_arrival::text,''),coalesce(valid_until::text,''),remark,source_sales_remark,status,coalesce(schedule_id,0),created_at::text,final_forwarder_id,final_forwarder_name,actual_carrier_id,actual_carrier_name,final_service_option,final_currency,final_freight_amount::text,coalesce(final_etd::text,''),coalesce(final_eta::text,''),payment_terms,forwarder_contract_no,coalesce(approval_instance_id,0),return_reason,operator_name,signed_contract_key,signed_contract_name,coalesce(signed_contract_uploaded_at::text,''),coalesce(contract_verified_at::text,''),contract_verified_by_name,coalesce(payment_requested_at::text,''),updated_at::text,coalesce((SELECT m.order_no FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),''),coalesce((SELECT m.amount_missing FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),false),coalesce((SELECT m.linked_contract_id FROM manual_shipping_orders m WHERE m.tenant_id=contract_shipping_handoffs.tenant_id AND m.handoff_id=contract_shipping_handoffs.id),0),forwarder_contract_no_generated,coalesce(laycan_start::text,''),coalesce(laycan_end::text,''),coalesce(selected_quote_id,0),coalesce(quote_selected_by,0),
- coalesce((SELECT o.created_by FROM shipping_execution_requote_options o WHERE o.tenant_id=contract_shipping_handoffs.tenant_id AND o.handoff_id=coalesce(contract_shipping_handoffs.inquiry_parent_id,contract_shipping_handoffs.id) AND o.id=contract_shipping_handoffs.selected_quote_id),0),negotiation_remark,coalesce(inquiry_parent_id,0) FROM contract_shipping_handoffs`
+ coalesce((SELECT o.created_by FROM shipping_execution_requote_options o WHERE o.tenant_id=contract_shipping_handoffs.tenant_id AND o.handoff_id=coalesce(contract_shipping_handoffs.inquiry_parent_id,contract_shipping_handoffs.id) AND o.id=contract_shipping_handoffs.selected_quote_id),0),negotiation_remark,coalesce(inquiry_parent_id,0),operator_id FROM contract_shipping_handoffs`
 
 func scanHandoff(row pgx.Row) (ContractHandoff, error) {
 	var v ContractHandoff
-	err := row.Scan(&v.ContractExpectedArrival, &v.ContractDeliveryDate, &v.ContractIncoterm, &v.PresaleReferencesJSON, &v.AllocationStatus, &v.ID, &v.ContractID, &v.ContractNo, &v.ContractVersionID, &v.VersionNo, &v.CustomerID, &v.CustomerName, &v.BatchNo, &v.ShipmentGroupKey, &v.CarrierForwarder, &v.ServiceOptionName, &v.CustomerManaged, &v.Currency, &v.FreightAmount, &v.ChargeBasis, &v.PortOfLoading, &v.PortOfDischarge, &v.EstimatedDeparture, &v.EstimatedArrival, &v.ValidUntil, &v.Remark, &v.SourceSalesRemark, &v.Status, &v.ScheduleID, &v.CreatedAt, &v.FinalForwarderID, &v.FinalForwarderName, &v.ActualCarrierID, &v.ActualCarrierName, &v.FinalServiceOption, &v.FinalCurrency, &v.FinalFreightAmount, &v.FinalETD, &v.FinalETA, &v.PaymentTerms, &v.ForwarderContractNo, &v.ApprovalInstanceID, &v.ReturnReason, &v.OperatorName, &v.SignedContractKey, &v.SignedContractName, &v.SignedContractUploadedAt, &v.ContractVerifiedAt, &v.ContractVerifiedByName, &v.PaymentRequestedAt, &v.UpdatedAt, &v.ManualOrderNo, &v.AmountMissing, &v.LinkedContractID, &v.ForwarderContractNoGenerated, &v.LaycanStart, &v.LaycanEnd, &v.SelectedQuoteID, &v.SelectedByID, &v.SelectedAuthorID, &v.NegotiationRemark, &v.InquiryParentID)
+	err := row.Scan(&v.ContractExpectedArrival, &v.ContractDeliveryDate, &v.ContractIncoterm, &v.PresaleReferencesJSON, &v.AllocationStatus, &v.ID, &v.ContractID, &v.ContractNo, &v.ContractVersionID, &v.VersionNo, &v.CustomerID, &v.CustomerName, &v.BatchNo, &v.ShipmentGroupKey, &v.CarrierForwarder, &v.ServiceOptionName, &v.CustomerManaged, &v.Currency, &v.FreightAmount, &v.ChargeBasis, &v.PortOfLoading, &v.PortOfDischarge, &v.EstimatedDeparture, &v.EstimatedArrival, &v.ValidUntil, &v.Remark, &v.SourceSalesRemark, &v.Status, &v.ScheduleID, &v.CreatedAt, &v.FinalForwarderID, &v.FinalForwarderName, &v.ActualCarrierID, &v.ActualCarrierName, &v.FinalServiceOption, &v.FinalCurrency, &v.FinalFreightAmount, &v.FinalETD, &v.FinalETA, &v.PaymentTerms, &v.ForwarderContractNo, &v.ApprovalInstanceID, &v.ReturnReason, &v.OperatorName, &v.SignedContractKey, &v.SignedContractName, &v.SignedContractUploadedAt, &v.ContractVerifiedAt, &v.ContractVerifiedByName, &v.PaymentRequestedAt, &v.UpdatedAt, &v.ManualOrderNo, &v.AmountMissing, &v.LinkedContractID, &v.ForwarderContractNoGenerated, &v.LaycanStart, &v.LaycanEnd, &v.SelectedQuoteID, &v.SelectedByID, &v.SelectedAuthorID, &v.NegotiationRemark, &v.InquiryParentID, &v.OperatorID)
 	return v, err
 }
 func (s *Service) GetContractHandoff(ctx context.Context, tenantID, id int64) (ContractHandoff, error) {
@@ -479,18 +480,33 @@ func (s *Service) ApplyRequoteApproval(ctx context.Context, tenantID, id, instan
 				return err
 			}
 		}
-		status := "RETURNED"
-		if result == "APPROVED" {
-			status = "APPROVED"
+		if result != "APPROVED" && result != "REJECTED" && result != "RETURNED" {
+			return nil
 		}
-		cmd, err := tx.Exec(ctx, `UPDATE contract_shipping_handoffs SET status=$4,return_reason=$5,updated_at=now() WHERE tenant_id=$1 AND id=$2 AND approval_instance_id=$3 AND status='PENDING_APPROVAL'`, tenantID, id, instance, status, strings.TrimSpace(comment))
+		// Serialize with submission and withdrawal. A replay for a completed or
+		// superseded approval cannot change the current order.
+		var currentStatus string
+		var currentInstance int64
+		err := tx.QueryRow(ctx, `SELECT status,coalesce(approval_instance_id,0)
+			FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, tenantID, id).Scan(&currentStatus, &currentInstance)
+		if err == pgx.ErrNoRows {
+			return nil
+		}
 		if err != nil {
 			return err
 		}
-		if cmd.RowsAffected() == 0 {
-			return apierr.Conflict("SHIPPING_APPROVAL_STALE", "物流方案审批已处理或版本不一致")
+		if currentStatus != "PENDING_APPROVAL" || currentInstance != instance {
+			return nil
 		}
-		return nil
+		status := "DRAFT"
+		reason := strings.TrimSpace(comment)
+		if result == "APPROVED" {
+			status = "APPROVED"
+		} else if reason == "" {
+			reason = "物流实单审批未通过"
+		}
+		_, err = tx.Exec(ctx, `UPDATE contract_shipping_handoffs SET status=$3,return_reason=$4,updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenantID, id, status, reason)
+		return err
 	})
 }
 func shippingContractPrefix(tenantID, id int64) string {
