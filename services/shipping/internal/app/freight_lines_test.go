@@ -204,6 +204,55 @@ func TestFreightSpecsNegotiateAndGenerateIndependently(t *testing.T) {
 	if err != nil || resubmitted.ID != draft.ID || resubmitted.Status != "PENDING_APPROVAL" || approvals.input.Amount != "850.00" {
 		t.Fatal("resubmit revised draft", resubmitted, err)
 	}
+	if err := svc.ApplyRequoteApproval(ctx, tenant, draft.ID, resubmitted.ApprovalInstanceID, "REJECTED", "补齐资料", nil); err != nil {
+		t.Fatal(err)
+	}
+	rejected, err := svc.ReadHandoff(ctx, tenant, draft.ID, false, a)
+	if err != nil || rejected.Status != "DRAFT" || rejected.ReturnReason != "补齐资料" || rejected.FinalFreightAmount != "850.00" {
+		t.Fatalf("rejected draft lost its reason or terms: %+v, %v", rejected, err)
+	}
+	assertListed(false)
+	if err := svc.ApplyRequoteApproval(ctx, tenant, draft.ID, resubmitted.ApprovalInstanceID, "APPROVED", "", nil); err != nil {
+		t.Fatal(err)
+	}
+	replayed, err := svc.GetContractHandoff(ctx, tenant, draft.ID)
+	if err != nil || replayed.Status != "DRAFT" || replayed.ReturnReason != "补齐资料" {
+		t.Fatalf("old decision changed the rejected draft: %+v, %v", replayed, err)
+	}
+}
+
+func TestShippingSubmitterCanWithdrawWholeOrderApproval(t *testing.T) {
+	ctx, pool, tenant := deliveryTestDB(t)
+	svc := New(pool, nil)
+	svc.UseAccessControl(shippingQuoteTestScopes{manager: 3}, nil)
+	approvals := &draftWithdrawalRecorder{}
+	svc.UseApprovals(approvals)
+	var id int64
+	err := pool.QueryRow(ctx, `INSERT INTO contract_shipping_handoffs
+		(tenant_id,contract_id,contract_no,contract_version_id,version_no,batch_no,currency,status,final_forwarder_id,final_forwarder_name,final_currency,final_freight_amount)
+		VALUES($1,1,'QA',1,1,1,'USD','DRAFT',1,'测试货代','USD',100) RETURNING id`, tenant).Scan(&id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	submitter := Operator{ID: 1, Name: "提交人"}
+	pending, err := svc.SubmitFinalRequote(ctx, tenant, id, FinalRequoteInput{}, submitter)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ownerView, err := svc.ReadHandoff(ctx, tenant, id, false, submitter)
+	if err != nil || !ownerView.CanWithdrawApproval {
+		t.Fatalf("submitter cannot see withdrawal for a whole order: %+v, %v", ownerView, err)
+	}
+	if err := svc.WithdrawShippingDraft(ctx, tenant, id, "PENDING_APPROVAL", pending.UpdatedAt, Operator{ID: 3}); err == nil {
+		t.Fatal("an approver withdrew someone else's approval")
+	}
+	if err := svc.WithdrawShippingDraft(ctx, tenant, id, "PENDING_APPROVAL", pending.UpdatedAt, submitter); err != nil {
+		t.Fatal(err)
+	}
+	draft, err := svc.ReadHandoff(ctx, tenant, id, false, submitter)
+	if err != nil || draft.Status != "DRAFT" || draft.FinalFreightAmount != "100.00" || approvals.instance != pending.ApprovalInstanceID {
+		t.Fatalf("whole draft wasn't restored: %+v, %v", draft, err)
+	}
 }
 
 type draftWithdrawalRecorder struct {

@@ -89,6 +89,9 @@ func (s *Service) Act(ctx context.Context, tenantID, actorID, taskID int64, acti
 		if !slices.Contains(sharedApprovers, actorID) {
 			return store.ApprovalInstance{}, nil, apierr.Permission("AP_SHIPPING_APPROVAL_FORBIDDEN", "你没有审批物流实单的权限")
 		}
+		if action != ActionApprove && strings.TrimSpace(comment) == "" {
+			return store.ApprovalInstance{}, nil, apierr.Invalid("AP_SHIPPING_REASON_REQUIRED", "请填写驳回原因")
+		}
 	} else if sharedFinanceTask {
 		sharedApprovers, err = s.reimbursementApprovers(ctx)
 		if err != nil {

@@ -84,6 +84,9 @@ func TestShippingRoleApproval(t *testing.T) {
 		t.Fatalf("revoked reviewer was still able to act: %v", err)
 	}
 	dir.members = []int64{admin, reviewer}
+	if _, _, err := svc.Act(ctx, tenant, reviewer, nextTasks[0].ID, ActionReject, " "); apierr.CodeFromError(err) != "AP_SHIPPING_REASON_REQUIRED" {
+		t.Fatalf("blank rejection reason was accepted: %v", err)
+	}
 	rejected, _, err := svc.Act(ctx, tenant, reviewer, nextTasks[0].ID, ActionReject, "需补齐资料")
 	if err != nil || rejected.Status != statusRejected {
 		t.Fatalf("authorized employee could not reject the order: %+v, %v", rejected, err)

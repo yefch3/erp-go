@@ -10,12 +10,12 @@ import (
 // Only expose the winning negotiation snapshot after the ordinary order access check.
 func (s *Service) populateDraftDetail(ctx context.Context, tenant int64, h *ContractHandoff, op Operator) error {
 	var source ShippingRequoteOption
-	var assignee, submitter int64
-	err := s.pool.QueryRow(ctx, `SELECT n.original,n.assignee_id,n.assignee_name,h.operator_id
+	var assignee int64
+	err := s.pool.QueryRow(ctx, `SELECT n.original,n.assignee_id,n.assignee_name
  FROM contract_shipping_handoffs h JOIN shipping_negotiations n ON n.tenant_id=h.tenant_id
  AND n.draft_handoff_id=h.id AND n.option_id=h.selected_quote_id AND n.handoff_id=h.inquiry_parent_id
  AND n.contract_item_id=h.inquiry_item_id AND n.status='GENERATED'
- WHERE h.tenant_id=$1 AND h.id=$2`, tenant, h.ID).Scan(&source, &assignee, &h.NegotiationAssignee, &submitter)
+ WHERE h.tenant_id=$1 AND h.id=$2`, tenant, h.ID).Scan(&source, &assignee, &h.NegotiationAssignee)
 	if err == pgx.ErrNoRows {
 		return nil
 	}
@@ -25,7 +25,6 @@ func (s *Service) populateDraftDetail(ctx context.Context, tenant int64, h *Cont
 	h.OriginalFreightAmount = source.FreightAmount
 	h.OriginalFreightCurrency = source.Currency
 	if h.Status == "PENDING_APPROVAL" {
-		h.CanWithdrawApproval = op.ID > 0 && op.ID == submitter
 		return nil
 	}
 	if assignee == op.ID && op.ID > 0 {
@@ -45,7 +44,7 @@ func (s *Service) WithdrawShippingDraft(ctx context.Context, tenant, id int64, e
 	if err != nil {
 		return err
 	}
-	if h.InquiryParentID == 0 || revision == "" || h.UpdatedAt != revision || h.Status != expected {
+	if revision == "" || h.UpdatedAt != revision || h.Status != expected {
 		return negotiationUnavailable()
 	}
 	if !(expected == "DRAFT" && h.CanWithdrawDraft || expected == "PENDING_APPROVAL" && h.CanWithdrawApproval) {
@@ -54,8 +53,10 @@ func (s *Service) WithdrawShippingDraft(ctx context.Context, tenant, id int64, e
 	return pgx.BeginFunc(ctx, s.pool, func(tx pgx.Tx) error {
 		// Generation locks the batch before its specification draft. Use the same lock order.
 		var parent int64
-		if err := tx.QueryRow(ctx, `SELECT id FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, tenant, h.InquiryParentID).Scan(&parent); err != nil {
-			return err
+		if expected == "DRAFT" {
+			if err := tx.QueryRow(ctx, `SELECT id FROM contract_shipping_handoffs WHERE tenant_id=$1 AND id=$2 FOR UPDATE`, tenant, h.InquiryParentID).Scan(&parent); err != nil {
+				return err
+			}
 		}
 		var instance int64
 		err := tx.QueryRow(ctx, `SELECT coalesce(approval_instance_id,0) FROM contract_shipping_handoffs
