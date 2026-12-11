@@ -1,25 +1,25 @@
 <template>
   <section v-loading="loading" class="customer-basic">
-    <el-form label-position="left" label-width="auto" size="small" :disabled="busy || loading || saving" @submit.prevent="emit('submit')">
-      <div class="basic-fields">
+    <el-form :label-position="locale === 'zh' ? 'left' : 'top'" :label-width="locale === 'zh' ? 'auto' : undefined" size="small" :disabled="busy || loading || saving" @submit.prevent="emit('submit')">
+      <div class="basic-fields" :class="{ 'labels-above': locale !== 'zh' }">
         <el-form-item
           v-for="field in fields"
           :key="field.key"
-          :label="field.label"
+          :label="t('customerArchive.' + field.key)"
           :required="canWrite && field.key === 'name'"
           :error="fieldErrors[field.key]"
           :style="{ gridArea: field.key }"
         >
           <div v-if="!canWrite || field.key === 'code' || !loaded" class="basic-value" :class="{ 'customer-code': field.key === 'code' }" :title="form[field.key]">
-            {{ form[field.key] || '—' }}
+            {{ displayValue(field.key) || '—' }}
           </div>
-          <el-select v-else-if="field.key === 'countryRegion'" v-model="form.countryRegion" filterable clearable allow-create default-first-option>
-            <el-option v-for="country in countries" :key="country.code" :label="country.name" :value="country.name" />
+          <el-select v-else-if="field.key === 'countryRegion'" v-model="form.countryRegion" filterable clearable allow-create default-first-option :placeholder="t('customerArchive.select')">
+            <el-option v-for="country in countries" :key="country.code" :label="country.name" :value="country.value" />
           </el-select>
-          <el-select v-else-if="field.key === 'customerType' || field.key === 'source'" v-model="form[field.key]" filterable clearable allow-create default-first-option>
-            <el-option v-for="option in field.key === 'source' ? sources : customerTypes" :key="option.code" :label="option.label" :value="option.code" />
+          <el-select v-else-if="field.key === 'customerType' || field.key === 'source'" v-model="form[field.key]" filterable clearable allow-create default-first-option :placeholder="t('customerArchive.select')">
+            <el-option v-for="option in field.key === 'source' ? sources : customerTypes" :key="option.code" :label="optionLabel(field.key, option)" :value="option.code" />
           </el-select>
-          <el-select v-else-if="field.key === 'creditGrade'" v-model="form.creditGrade" clearable placeholder="未设置">
+          <el-select v-else-if="field.key === 'creditGrade'" v-model="form.creditGrade" clearable :placeholder="t('customerArchive.notSet')">
             <el-option v-for="grade in ['A', 'B', 'C', 'D']" :key="grade" :label="grade" :value="grade" />
           </el-select>
           <el-input
@@ -29,12 +29,12 @@
             @input="delete fieldErrors[field.key]"
           />
         </el-form-item>
-        <el-form-item v-for="field in archiveFields" :key="field.area" :label="field.label" :style="{ gridArea: field.area }">
+        <el-form-item v-for="field in archiveFields" :key="field.area" :label="t('customerArchive.' + field.area)" :style="{ gridArea: field.area }">
           <el-input v-if="canWrite && loaded" v-model="archiveDraft[field.label]" maxlength="500" />
           <span v-else class="basic-value">{{ archiveDraft[field.label] || '—' }}</span>
         </el-form-item>
-        <el-form-item label="建档时间" style="grid-area: created">
-          <span class="basic-value">{{ createdAt ? new Date(createdAt).toLocaleString('zh-CN') : '—' }}</span>
+        <el-form-item :label="t('customerArchive.createdAt')" style="grid-area: created">
+          <span class="basic-value">{{ createdAt ? new Date(createdAt).toLocaleString(locale) : '—' }}</span>
         </el-form-item>
         <slot />
       </div>
@@ -44,18 +44,23 @@
 </template>
 
 <script setup lang="ts">
+import { useI18n } from 'vue-i18n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { get, put, quietErrors, type Envelope } from '../api'
-import { countryName, countryOptions } from '../lib/countries'
+import { COUNTRY_CODES, countryName, countryOptions } from '../lib/countries'
 import { resolveImportedCountry } from '../lib/customerImport'
+import { archiveFields } from '../lib/customerArchive'
 
+const { t, te, locale } = useI18n()
 type Option = { code: string; label: string }
-const countries = countryOptions("zh-CN")
+const countries = computed(() => countryOptions(locale.value).map(country => ({
+  ...country,
+  value: matchingCountry.value === country.code && form.countryRegion ? form.countryRegion : countryName(country.code, 'zh-CN'),
+})))
 const props = defineProps<{ customerId: string; canWrite: boolean; busy?: boolean; customerTypes: Option[]; sources: Option[] }>()
 const emit = defineEmits<{ submit: []; "saving-change": [saving: boolean] }>()
 
-import { archiveFields } from '../lib/customerArchive'
 const archiveDraft = reactive<Record<string,string>>({})
 const archiveSaved = ref<Record<string,string>>({})
 const createdAt = ref('')
@@ -63,25 +68,44 @@ const archiveChanges = computed(() => Object.fromEntries(archiveFields
   .filter(({label}) => (archiveDraft[label] || '') !== (archiveSaved.value[label] || ''))
   .map(({label}) => [label, archiveDraft[label].trim()])))
 const fields = [
-  { key: 'code', label: '客户代码', max: 50 },
-  { key: 'countryRegion', label: '所属地区', max: 100 },
-  { key: 'name', label: '客户名称', max: 200 },
-  { key: 'shortName', label: '客户简称', max: 100 },
-  { key: 'customerType', label: '客户类型', max: 50 },
-  { key: 'source', label: '客户来源', max: 50 },
-  { key: 'archiveCreator', label: '建档人', max: 100 },
-  { key: 'creditGrade', label: '客户等级', max: 32 },
-  { key: 'postalCode', label: '邮政编码', max: 30 },
-  { key: 'companyPhone', label: '公司电话', max: 50 },
-  { key: 'faxNumber', label: '传真号码', max: 50 },
-  { key: 'companyEmail', label: '电子信箱', max: 200 },
-  { key: 'address', label: '通信地址', max: 500 },
+  { key: 'code', max: 50 },
+  { key: 'countryRegion', max: 100 },
+  { key: 'name', max: 200 },
+  { key: 'shortName', max: 100 },
+  { key: 'customerType', max: 50 },
+  { key: 'source', max: 50 },
+  { key: 'archiveCreator', max: 100 },
+  { key: 'creditGrade', max: 32 },
+  { key: 'postalCode', max: 30 },
+  { key: 'companyPhone', max: 50 },
+  { key: 'faxNumber', max: 50 },
+  { key: 'companyEmail', max: 200 },
+  { key: 'address', max: 500 },
 ] as const
 
 type FieldKey = (typeof fields)[number]['key']
 type BasicData = Partial<Record<FieldKey | 'countryCode' | 'addressState', string>> & { customFields?: Record<string,string> }
 
 const form = reactive<BasicData>({})
+const matchingCountry = computed(() => {
+  const raw = form.countryRegion || ''
+  if (!raw) return ''
+  const { countryCode, state } = resolveImportedCountry(raw)
+  return !state && COUNTRY_CODES.includes(countryCode) ? countryCode : ''
+})
+function optionLabel(field: 'customerType' | 'source', option: Option) {
+  const key = `customerArchive.${field}Options.${option.code}`
+  return locale.value !== 'zh' && te(key) ? t(key) : option.label
+}
+function displayValue(key: FieldKey) {
+  const value = form[key]
+  if (key === 'countryRegion' && matchingCountry.value) return countryName(matchingCountry.value, locale.value)
+  if (key === 'customerType' || key === 'source') {
+    const option = (key === 'source' ? props.sources : props.customerTypes).find(item => item.code === value)
+    if (option) return optionLabel(key, option)
+  }
+  return value
+}
 const baseline = ref<BasicData>({})
 const fieldErrors = reactive<Partial<Record<FieldKey, string>>>({})
 const saveError = ref('')
@@ -127,7 +151,7 @@ async function save() {
   if (!props.canWrite || props.busy || loading.value || saving.value || !dirty.value) return
   saveError.value = ''
   if (!form.name?.trim()) {
-    fieldErrors.name = '请填写客户名称'
+    fieldErrors.name = t('customerArchive.nameRequired')
     return
   }
 
@@ -143,14 +167,14 @@ async function save() {
   try {
     const { basic } = await put<{ basic: BasicData }>(endpoint.value, { basic: body }, quietErrors)
     if (Object.entries(changes).some(([label, value]) => (basic.customFields?.[label] || '') !== value)) {
-      saveError.value = '服务器未保存扩展资料，请重试。'
+      saveError.value = t('customerArchive.extraSaveFailed')
       return
     }
     applyBasic(basic, false)
-    ElMessage.success('基本资料已保存')
+    ElMessage.success(t('customerArchive.basicSaved'))
   } catch (error) {
     const failure = error as Partial<Envelope<unknown>> | undefined
-    saveError.value = (failure?.success === false && failure.message) || '基本资料保存失败，请重试。'
+    saveError.value = (failure?.success === false && failure.message) || t('customerArchive.basicSaveFailed')
     if (failure?.code === 'MD_COMPANY_EMAIL_INVALID') fieldErrors.companyEmail = saveError.value
   } finally {
     saving.value = false
@@ -163,3 +187,29 @@ defineExpose({ load, save, reset, dirty })
 </script>
 
 <style scoped src="./customerArchiveGrid.css"></style>
+<style scoped>
+.customer-basic { container-type: inline-size; }
+.labels-above :deep(.el-form-item) { grid-template-columns: minmax(0, 1fr); }
+.labels-above :deep(.el-form-item__label) {
+  height: auto;
+  line-height: 1.25;
+  margin-bottom: 4px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.basic-fields:not(.labels-above) :deep(.el-form-item__label) {
+  height: auto;
+  min-height: 24px;
+  line-height: 1.25;
+  align-items: center;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.basic-fields:not(.labels-above) :deep(.el-form-item__label-wrap) { min-width: 0; }
+@container (max-width: 800px) {
+  .basic-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "name shortName" "code countryRegion" "owner owner" "companyPhone postalCode" "address address" "faxNumber companyEmail" "website backupEmail" "otherMethod interests" "created archiveCreator" "nature industry" "source customerType" "creditGrade importedCreditGrade" "bank account" "taxId mnemonic" "englishName businessStatus" "remark remark";
+  }
+}
+</style>
