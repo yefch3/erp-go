@@ -695,6 +695,7 @@ import { useAuthStore } from '../stores/auth'
 import HistoricalPurchaseOrderDialog from '../components/HistoricalPurchaseOrderDialog.vue'
 import SupplierSelect from '../components/masterdata/SupplierSelect.vue'
 import { paymentTermOptions } from '../lib/paymentTermOptions'
+import { relayFailureReason, relayTimedOut, uploadViaRelay } from '../lib/storageRelay'
 import HistoricalShippingContextDialog from '../components/HistoricalShippingContextDialog.vue'
 import OrderBuyerDialog from '../components/OrderBuyerDialog.vue'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
@@ -1450,7 +1451,46 @@ function openContract(row: Order) {
   contractFiles.value = []
   contractOpen.value = true
 }
-async function saveContract(){const row=contractOrder.value,file=contractFile.value;if(!row||!file){ElMessage.warning('请选择双方签署合同文件');return}if(!contractForm.contractNo.trim()||!contractForm.paymentTerms.trim()){ElMessage.warning('请填写采购合同号和付款条件');return}saving.value=true;try{const signed=await post<{fileKey:string;uploadUrl:string}>(`/purchase-orders/${row.id}/contract/presign`,{file_name:file.name});const putResult=await fetch(signed.uploadUrl,{method:'PUT',body:file});if(!putResult.ok)throw new Error('合同文件上传失败');await post(`/purchase-orders/${row.id}/contract`,{contract_no:contractForm.contractNo,payment_terms:contractForm.paymentTerms,file_key:signed.fileKey,file_name:file.name});ElMessage.success('签署合同已保存，等待财务审核');contractOpen.value=false;status.value='PENDING_CONTRACT';await router.replace({path:'/purchase-orders',query:{status:'PENDING_CONTRACT',order:row.id}});await reload()}finally{saving.value=false}}
+async function saveContract() {
+  if (saving.value) return
+  const row = contractOrder.value
+  const file = contractFile.value
+  if (!row || !file) {
+    ElMessage.warning('请选择双方签署合同文件')
+    return
+  }
+  const contractNo = contractForm.contractNo.trim()
+  const paymentTerms = contractForm.paymentTerms.trim()
+  if (!contractNo || !paymentTerms) {
+    ElMessage.warning('请填写采购合同号和付款条件')
+    return
+  }
+  const endpoint = `/purchase-orders/${row.id}/contract`
+  saving.value = true
+  try {
+    const signed = await post<{ fileKey: string; uploadUrl: string }>(
+      `${endpoint}/presign`, { file_name: file.name }, quietErrors,
+    )
+    await uploadViaRelay(signed.uploadUrl, file)
+    await post(endpoint, {
+      contract_no: contractNo,
+      payment_terms: paymentTerms,
+      file_key: signed.fileKey,
+      file_name: file.name,
+    }, quietErrors)
+  } catch (err) {
+    const reason = relayTimedOut(err) ? '请求超时，请稍后重试' : relayFailureReason(err) || '请稍后重试'
+    ElMessage.error(`保存签署合同失败：${reason}`)
+    return
+  } finally {
+    saving.value = false
+  }
+  ElMessage.success('签署合同已保存，等待财务审核')
+  contractOpen.value = false
+  status.value = 'PENDING_CONTRACT'
+  await router.replace({ path: '/purchase-orders', query: { status: 'PENDING_CONTRACT', order: row.id } })
+  await reload()
+}
 async function loadDraftRequirements(items: OrderItem[]) {
   const pages = await Promise.all(['PENDING', 'PARTIALLY_ORDERED'].map(status =>
     get<{ requirements: Requirement[] }>('/requirements', { status, page_size: 200 }, quietErrors)
