@@ -61,3 +61,55 @@ func TestPurchaseOrderWorkAndHistoryLists(t *testing.T) {
 		t.Fatalf("history must contain closed and voided orders: err=%v total=%d rows=%v", err, total, rows)
 	}
 }
+
+func TestPurchaseOrderContractListsAfterPaymentRequest(t *testing.T) {
+	dsn := os.Getenv("PROCUREMENT_TEST_DSN")
+	if dsn == "" {
+		t.Skip("PROCUREMENT_TEST_DSN not set; skipping DB-backed order contract test")
+	}
+	ctx := context.Background()
+	pool, err := pgdb.New(ctx, dsn)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer pool.Close()
+
+	tenantID := time.Now().UnixNano()
+	defer func() { _, _ = pool.Exec(ctx, `DELETE FROM purchase_orders WHERE tenant_id=$1`, tenantID) }()
+	_, err = pool.Exec(ctx, `
+		INSERT INTO purchase_orders
+		(tenant_id, po_no, supplier_id, supplier_name, currency, total_amount,
+		 expected_date, status, buyer_id, buyer_name, source_business_id,
+		 signed_contract_uploaded_at, contract_verified_at, payment_requested_at)
+		VALUES
+		($1,'PO-NEEDS-CONTRACT',9,'Mill','USD',100,current_date,'ORDERED',77,'Buyer',1,NULL,NULL,NULL),
+		($1,'PO-NEEDS-VERIFICATION',9,'Mill','USD',100,current_date,'ORDERED',77,'Buyer',2,now(),NULL,NULL),
+		($1,'PO-PAYMENT-REQUESTED',9,'Mill','USD',100,current_date,'ORDERED',77,'Buyer',3,NULL,NULL,now()),
+		($1,'PO-CONTRACT-VERIFIED',9,'Mill','USD',100,current_date,'ORDERED',77,'Buyer',4,now(),now(),now())`, tenantID)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	svc := New(pool, Deps{})
+	op := Operator{ID: 77, Name: "Buyer"}
+	for filter, expected := range map[string][]string{
+		"PENDING_CONTRACT": {"PO-NEEDS-CONTRACT", "PO-NEEDS-VERIFICATION"},
+		"ORDERED":          {"PO-PAYMENT-REQUESTED", "PO-CONTRACT-VERIFIED"},
+	} {
+		t.Run(filter, func(t *testing.T) {
+			rows, total, err := svc.ListOrders(ctx, tenantID, OrderFilter{Status: filter}, 1, 20, op)
+			if err != nil || total != int64(len(expected)) || len(rows) != len(expected) {
+				t.Fatalf("contract list %s: err=%v total=%d rows=%v", filter, err, total, rows)
+			}
+			found := make(map[string]bool, len(rows))
+			for _, row := range rows {
+				found[row.PoNo] = true
+			}
+			for _, no := range expected {
+				if !found[no] {
+					t.Errorf("contract list %s did not include %s", filter, no)
+				}
+			}
+		})
+	}
+}

@@ -50,7 +50,10 @@
            </template>
            <template v-else-if="column.key==='expectedDate'">{{ row.expectedDate || '—' }}</template>
            <template v-else-if="column.key==='status'">
-            <el-tag v-if="status === 'PENDING_CONTRACT'" size="small" :type="row.signedContractUploadedAt ? 'primary' : 'warning'" effect="light">
+            <el-tag v-if="hasPaymentRequestWithoutContractReview(row)" size="small" type="info" effect="light">
+              {{ t('shipping.d4PaymentRequested') }}
+            </el-tag>
+            <el-tag v-else-if="status === 'PENDING_CONTRACT'" size="small" :type="row.signedContractUploadedAt ? 'primary' : 'warning'" effect="light">
               {{ row.signedContractUploadedAt ? '待财务核验合同' : '待上传签署合同' }}
             </el-tag>
             <template v-else-if="status === 'ORDERED' && row.businessType === 'PROCUREMENT'">
@@ -372,7 +375,7 @@
         <div class="side-title">双方签署的采购合同</div>
         <p><a v-if="detail.signedContractUrl" :href="detail.signedContractUrl" target="_blank" rel="noopener noreferrer">{{detail.signedContractName}} · 查看合同附件</a><span v-else>{{detail.signedContractName}}（附件链接暂不可用，请刷新）</span></p>
         <p v-if="!contractDetail && detail.remark && detail.remark !== detail.paymentTerms" class="sub">{{ t('orders.remark') }}：{{ detail.remark }}</p>
-        <p class="sub">{{detail.contractVerifiedAt?'已完成财务核验':'等待财务在“出账 → 待合同核验”中核验签署合同。'}}</p>
+        <p class="sub">{{ detail.contractVerifiedAt ? '已完成财务核验' : detail.paymentRequestedAt ? t('shipping.d4PaymentRequested') : '等待财务在“出账 → 待合同核验”中核验签署合同。' }}</p>
         <p v-if="detail.contractVerifiedAt" class="sub">核验人：{{detail.contractVerifiedByName||'—'}}；核验时间：{{formatTime(detail.contractVerifiedAt)}}</p>
       </section>
 
@@ -933,7 +936,7 @@ const approvalPriceFormat = new Intl.NumberFormat('en-US', { minimumFractionDigi
 const approvalDetail = computed(() => detail.value?.status === 'PENDING_APPROVAL')
 const contractDetail = computed(() => {
   const order = detail.value
-  return order?.status === 'ORDERED' && Number(order.sourceBusinessId) > 0 && !order.contractVerifiedAt && !order.closedAt && !order.historical
+  return Boolean(order && isContractOrder(order) && !order.contractVerifiedAt && !order.paymentRequestedAt && !order.closedAt && !order.historical)
 })
 const approvalOrContractDetail = computed(() => approvalDetail.value || contractDetail.value)
 function contractSourceLabel(item: OrderItem) {
@@ -1124,6 +1127,18 @@ function toggleSupplierSwitch() {
   }
 }
 
+function isContractOrder(row: Order) {
+  return row.status === 'ORDERED' && Number(row.sourceBusinessId) > 0
+}
+
+function hasPaymentRequestWithoutContractReview(row: Order) {
+  return isContractOrder(row) && Boolean(row.paymentRequestedAt) && !row.contractVerifiedAt
+}
+
+function canUploadSignedContract(row: Order) {
+  return canWrite && isContractOrder(row) && !row.closedAt && !row.paymentRequestedAt
+}
+
 interface RowAction { key: string; label: string; tone: 'primary' | 'success' | 'warning' | 'danger'; run: () => void }
 function primaryAction(row: Order): RowAction | null {
  if(row.historical && row.status==='DRAFT')return canWrite?{key:'history',label:'继续补录',tone:'primary',run:()=>{historyId.value=row.id;historyOpen.value=true}}:null
@@ -1135,10 +1150,11 @@ function primaryAction(row: Order): RowAction | null {
     return { key: 'submit', label: t('orders.submit'), tone: 'primary', run: () => void submit(row) }
   if (row.status === 'REJECTED' && canWrite)
     return { key: 'edit', label: t('orders.editAndResubmit'), tone: 'warning', run: () => void openEdit(row) }
-	if (Number(row.sourceBusinessId) > 0 && row.status === 'ORDERED') {
-		if (!row.signedContractUploadedAt && canWrite) return { key:'contract', label:'上传签署合同', tone:'primary', run:()=>openContract(row) }
-		if (!row.contractVerifiedAt) return null
-	}
+  if (isContractOrder(row)) {
+    if (!row.signedContractUploadedAt && canUploadSignedContract(row))
+      return { key: 'contract', label: '上传签署合同', tone: 'primary', run: () => openContract(row) }
+    if (!row.contractVerifiedAt) return null
+  }
   // 收满、还没结案——当前该做的就是宣布这单到此为止（A3）。
   if (row.status === 'RECEIVED' && !row.closedAt && canClose)
     return { key: 'close', label: t('orders.closeOrder'), tone: 'primary', run: () => void closeOrder(row) }
@@ -1205,10 +1221,10 @@ function moreActions(row: Order): { key: string; label: string }[] {
   else if (qualityMenuTasks[row.id] === false && status.value !== 'PENDING_CONTRACT') {
     add('quality', t('quality.apply'), canRequestQuality(row))
   }
-	if (Number(row.sourceBusinessId)>0 && row.status==='ORDERED') {
-		add('contract','上传/更换签署合同',canWrite&&!row.paymentRequestedAt)
-		if (!row.contractVerifiedAt) return out
-	}
+  if (isContractOrder(row)) {
+    add('contract', '上传/更换签署合同', canUploadSignedContract(row))
+    if (!row.contractVerifiedAt) return out
+  }
   add('execution', t('purchaseFulfillment.view'), canViewFulfillment(row))
   add('downloadXlsx', t('orders.downloadExcel'), ['ORDERED', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(row.status))
   add('downloadPdf', t('orders.downloadPdf'), ['ORDERED', 'PARTIALLY_RECEIVED', 'RECEIVED'].includes(row.status))
@@ -1425,7 +1441,15 @@ async function openCreate(preselect?: string[]) {
 }
 
 function selectContractFile(file:any){contractFile.value=file.raw as File;contractFiles.value=[file]}
-function openContract(row:Order){contractOrder.value=row;contractForm.contractNo=row.businessDocumentNo||row.poNo;contractForm.paymentTerms=row.paymentTerms||'';contractFile.value=null;contractFiles.value=[];contractOpen.value=true}
+function openContract(row: Order) {
+  if (!canUploadSignedContract(row)) return
+  contractOrder.value = row
+  contractForm.contractNo = row.businessDocumentNo || row.poNo
+  contractForm.paymentTerms = row.paymentTerms || ''
+  contractFile.value = null
+  contractFiles.value = []
+  contractOpen.value = true
+}
 async function saveContract(){const row=contractOrder.value,file=contractFile.value;if(!row||!file){ElMessage.warning('请选择双方签署合同文件');return}if(!contractForm.contractNo.trim()||!contractForm.paymentTerms.trim()){ElMessage.warning('请填写采购合同号和付款条件');return}saving.value=true;try{const signed=await post<{fileKey:string;uploadUrl:string}>(`/purchase-orders/${row.id}/contract/presign`,{file_name:file.name});const putResult=await fetch(signed.uploadUrl,{method:'PUT',body:file});if(!putResult.ok)throw new Error('合同文件上传失败');await post(`/purchase-orders/${row.id}/contract`,{contract_no:contractForm.contractNo,payment_terms:contractForm.paymentTerms,file_key:signed.fileKey,file_name:file.name});ElMessage.success('签署合同已保存，等待财务审核');contractOpen.value=false;status.value='PENDING_CONTRACT';await router.replace({path:'/purchase-orders',query:{status:'PENDING_CONTRACT',order:row.id}});await reload()}finally{saving.value=false}}
 async function loadDraftRequirements(items: OrderItem[]) {
   const pages = await Promise.all(['PENDING', 'PARTIALLY_ORDERED'].map(status =>
@@ -1953,9 +1977,10 @@ function handleOrderAction(row: Order, command: string) {
 
 // 数据库沿用 ORDERED，页面根据合同资料是否上传、财务是否核验展示真实业务阶段。
 function orderStatusLabel(row: Order): string {
-  if (row.status === 'ORDERED' && Number(row.sourceBusinessId) > 0 && !row.signedContractUploadedAt)
+  if (hasPaymentRequestWithoutContractReview(row)) return t('shipping.d4PaymentRequested')
+  if (isContractOrder(row) && !row.signedContractUploadedAt && !row.paymentRequestedAt)
     return t('orders.statuses.PENDING_CONTRACT')
-  if (row.status === 'ORDERED' && Number(row.sourceBusinessId) > 0 && !row.contractVerifiedAt)
+  if (isContractOrder(row) && !row.contractVerifiedAt)
     return t('orders.statuses.PENDING_FINANCE')
   if (row.status === 'ORDERED') return t('orders.businessStatuses.ORDERED')
   return t(deliveryStatusKey(row))

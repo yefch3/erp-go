@@ -417,10 +417,10 @@ WHERE o.tenant_id = sqlc.arg(tenant_id)::bigint
            AND (o.status = 'CANCELLED' OR o.closed_at IS NOT NULL))
        OR (sqlc.arg(status)::text = 'PENDING_CONTRACT'
            AND o.status = 'ORDERED' AND o.source_business_id <> 0
-           AND o.contract_verified_at IS NULL AND o.closed_at IS NULL)
+           AND o.contract_verified_at IS NULL AND o.payment_requested_at IS NULL AND o.closed_at IS NULL)
        OR (sqlc.arg(status)::text = 'ORDERED'
            AND o.status = 'ORDERED'
-           AND (o.source_business_id = 0 OR o.contract_verified_at IS NOT NULL)
+           AND (o.source_business_id = 0 OR o.contract_verified_at IS NOT NULL OR o.payment_requested_at IS NOT NULL)
            AND o.closed_at IS NULL)
        OR (sqlc.arg(status)::text = 'DRAFT'
            AND o.status IN ('DRAFT', 'REJECTED') AND o.closed_at IS NULL)
