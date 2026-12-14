@@ -173,6 +173,7 @@ import {
   base64ToBytes,
   excelPollAfterFailure,
   hydrateExcelResult,
+  inquiryPreviewMaxRows,
   serverMessageOf,
   type ExcelResult,
 } from '../lib/excelJobResult'
@@ -424,7 +425,7 @@ async function openAttachmentDirect(source: ExcelSource, file: MailFile): Promis
     const response = await fetch(file.downloadUrl)
     if (!response.ok) throw new Error(`attachment fetch failed: ${response.status}`)
     const data = await response.arrayBuffer()
-    const parsed = await parseTableFile(file.fileName, data)
+    const parsed = await parseTableFile(file.fileName, data, { maxRows: inquiryPreviewMaxRows })
     const result: ExcelResult = {
       fileName: file.fileName,
       fileData: bytesToBase64(new Uint8Array(data)),
