@@ -128,6 +128,7 @@
               <el-tab-pane :label="t('shipping.negTasks')+' ('+tasks.filter(n=>n.status!=='CANCELLED').length+')'" name="negotiations"/>
             </el-tabs>
             <div v-if="batchTab==='quotes'" class="batch-actions">
+              <el-button v-if="unmatchedQuotes.length" @click="originalQuotesOpen = true">{{ t('shipping.viewOriginalQuotes') }}</el-button>
               <el-button v-if="requoteOptions.length" @click="exportVisibleQuotes">{{t('inquiryProducts.exportExcel')}}</el-button>
               <el-button v-if="canManageCandidates && detail.negotiationStatus!=='CLOSED'" type="primary" @click="clearCandidateForm();quoteEditorOpen=true">{{t('shipping.addForwarderQuote')}}</el-button>
             </div>
@@ -158,11 +159,30 @@
               </el-table>
               <template #footer><el-button :disabled="saving" @click="assignOpen=false">{{t('shipping.backToChecks')}}</el-button><el-button type="primary" :loading="saving" :disabled="!checkedOffers.length" @click="dispatchQuotes">{{t('shipping.dispatchCount',{n:checkedOffers.length})}}</el-button></template>
             </el-dialog>
+            <el-dialog v-model="originalQuotesOpen" :title="t('shipping.viewOriginalQuotes')" width="min(1000px, 94vw)" append-to-body>
+              <el-table :data="unmatchedQuotes" row-key="id" size="small" border max-height="480" class="original-quotes-table">
+                <el-table-column :label="t('shipping.specProduct')" min-width="150">
+                  <template #default="{ row }">{{ quoteSpecLabel(row) }}</template>
+                </el-table-column>
+                <el-table-column :label="t('shipping.d4Forwarder')" prop="forwarderName" min-width="130" />
+                <el-table-column :label="t('shipping.originalQuote')" min-width="120">
+                  <template #default="{ row }"><strong>{{ quoteAmount(row) }}</strong></template>
+                </el-table-column>
+                <el-table-column :label="t('shipping.laycan')" min-width="170">
+                  <template #default="{ row }">{{ laycanText(row) }}</template>
+                </el-table-column>
+                <el-table-column :label="t('shipping.d4Carrier')" prop="actualCarrierName" min-width="115" />
+                <el-table-column :label="t('shipping.offerNote')" min-width="155">
+                  <template #default="{ row }">{{ quoteNoteText(row.serviceOption, row.remark) }}</template>
+                </el-table-column>
+                <el-table-column v-if="detail.compareQuotes" :label="t('shipping.quoteAuthor')" prop="createdByName" min-width="115" />
+              </el-table>
+            </el-dialog>
             <el-dialog :model-value="!!previewQuote" @close="previewQuote=null" :title="t('shipping.originalQuote')" width="min(580px, 94vw)" append-to-body>
               <el-descriptions v-if="previewQuote" :column="1" border size="small">
-                <el-descriptions-item :label="t('shipping.specProduct')">{{specLabel(previewQuote.contractItemId)}}</el-descriptions-item>
+                <el-descriptions-item :label="t('shipping.specProduct')">{{quoteSpecLabel(previewQuote)}}</el-descriptions-item>
                 <el-descriptions-item :label="t('shipping.d4Forwarder')">{{previewQuote.forwarderName}}</el-descriptions-item>
-                <el-descriptions-item :label="t('shipping.originalQuote')">{{previewQuote.currency}} {{previewQuote.freightAmount}}</el-descriptions-item>
+                <el-descriptions-item :label="t('shipping.originalQuote')">{{ quoteAmount(previewQuote) }}</el-descriptions-item>
                 <el-descriptions-item :label="t('shipping.laycan')">{{laycanText(previewQuote)}}</el-descriptions-item>
                 <el-descriptions-item v-if="previewQuote.actualCarrierName" :label="t('shipping.d4Carrier')">{{previewQuote.actualCarrierName}}</el-descriptions-item>
                 <el-descriptions-item v-if="quoteNoteText(previewQuote.serviceOption,previewQuote.remark)" :label="t('shipping.offerNote')">{{quoteNoteText(previewQuote.serviceOption,previewQuote.remark)}}</el-descriptions-item>
@@ -180,11 +200,11 @@
                   <td class="batch-qty">{{number(line.item.quantity)}} {{line.item.uomCode}}</td>
                   <td class="batch-offers">
                     <el-select v-if="line.offers.length" :placeholder="t('shipping.selectFreight')" :model-value="line.selected?.id" :aria-label="line.item.specification" popper-class="shipping-offer-menu" @update:model-value="chosenByItem[line.item.contractItemId]=$event">
-                      <template v-if="line.selected" #label><strong>{{line.selected.currency}} {{line.selected.freightAmount}}</strong>　{{line.selected.forwarderName}}
+                      <template v-if="line.selected" #label><strong>{{ quoteAmount(line.selected) }}</strong>　{{line.selected.forwarderName}}
                         <div class="sub">{{t('shipping.laycan')}} · {{laycanText(line.selected)}} <span v-if="detail.compareQuotes"> · {{line.selected.createdByName}}</span></div>
                       </template>
-                      <el-option v-for="o in line.offers" :key="o.id" :value="o.id" :label="o.currency+' '+o.freightAmount+' · '+o.forwarderName">
-                        <strong>{{o.currency}} {{o.freightAmount}}</strong>　{{o.forwarderName}}
+                      <el-option v-for="o in line.offers" :key="o.id" :value="o.id" :label="quoteAmount(o) + ' · ' + o.forwarderName">
+                        <strong>{{ quoteAmount(o) }}</strong>　{{o.forwarderName}}
                         <div>{{t('shipping.laycan')}} · {{laycanText(o)}} <span v-if="detail.compareQuotes"> · {{o.createdByName}}</span></div>
                         <div v-if="o.actualCarrierName">{{t('shipping.d4Carrier')}} · {{o.actualCarrierName}}</div>
                         <div v-if="quoteNoteText(o.serviceOption,o.remark)">{{t('shipping.contractRemark')}} · {{quoteNoteText(o.serviceOption,o.remark)}}</div>
@@ -200,29 +220,10 @@
                       <el-dropdown-item v-if="canManageCandidates && !line.task && !line.item.quoteClosed && (canManageOthers || line.selected.createdBy===auth.employeeId)" @click="removeOption(line.selected!)">{{t('common.delete')}}</el-dropdown-item>
                     </el-dropdown-menu></template></el-dropdown>
                   </td>
-                </tr></tbody>
+                </tr>
+                </tbody>
               </table>
             </div>
-            <section v-if="unmatchedQuotes.length" class="unmatched-quotes" aria-labelledby="shipping-unmatched-quote-heading">
-              <h3 id="shipping-unmatched-quote-heading">{{ t('shipping.unmatchedQuotes') }}</h3>
-              <el-table :data="unmatchedQuotes" row-key="id" size="small" border>
-                <el-table-column :label="t('shipping.specProduct')" min-width="150">
-                  <template #default="{ row }">{{ quoteSpecLabel(row) }}</template>
-                </el-table-column>
-                <el-table-column :label="t('shipping.d4Forwarder')" prop="forwarderName" min-width="130" />
-                <el-table-column :label="t('shipping.originalQuote')" min-width="120">
-                  <template #default="{ row }"><strong>{{ quoteAmount(row) }}</strong></template>
-                </el-table-column>
-                <el-table-column :label="t('shipping.laycan')" min-width="170">
-                  <template #default="{ row }">{{ laycanText(row) }}</template>
-                </el-table-column>
-                <el-table-column :label="t('shipping.d4Carrier')" prop="actualCarrierName" min-width="115" />
-                <el-table-column :label="t('shipping.offerNote')" min-width="155">
-                  <template #default="{ row }">{{ quoteNoteText(row.serviceOption, row.remark) }}</template>
-                </el-table-column>
-                <el-table-column v-if="detail.compareQuotes" :label="t('shipping.quoteAuthor')" prop="createdByName" min-width="115" />
-              </el-table>
-            </section>
           </template>
         </template>
       </div>
@@ -517,6 +518,7 @@ const activeTask=computed(()=>tasks.value.find(n=>isActiveNegotiation(n.status))
 const assignOpen=ref(false), previewQuote=ref<RequoteOption|null>(null)
 const instructions=ref<Record<string,string>>({}),dispatchErrors=ref<Record<string,string>>({})
 const batchTab=ref('quotes')
+const originalQuotesOpen = ref(false)
 async function reloadNegotiations(){
   const id=detail.value?.id
   if(!id)return
@@ -637,7 +639,12 @@ function quoteError(field: keyof typeof quoteErrors.value) {
   const key = quoteErrors.value[field]
   return quoteSaveAttempted.value && key ? t(key) : ''
 }
-watch(detailOpen,open=>{if(!open)quoteEditorOpen.value=false})
+watch(detailOpen, open => {
+  if (!open) {
+    quoteEditorOpen.value = false
+    originalQuotesOpen.value = false
+  }
+})
 const batchQuantity=computed(()=>cargoQuantityTotals(detail.value?.cargoItems||[]).map(row=>`${number(row.quantity)} ${row.unit}`).join(' / '))
 function statusLabel(v:string){
  if(mode.value==='orders' && v==='PAYMENT_REQUESTED')return t('shipping.awaitingSchedule')
@@ -670,7 +677,7 @@ async function loadParties(){if(!auth.can('masterdata:supplier:read'))return;con
 async function loadOptions(){if(!detail.value){requoteOptions.value=[];return}const id=detail.value.id;const d=await get<{options:RequoteOption[];canManageOthers:boolean}>(`/shipping/contract-handoffs/${id}/requote-options`);if(detail.value?.id!==id)return;canManageOthers.value=d.canManageOthers===true;requoteOptions.value=d.options??[]}
 let detailRequest=0,routeRequest=0
 async function openDetail(r:Handoff,loaded?:Handoff){
- instructions.value={};dispatchErrors.value={};previewQuote.value=null;checkedItemIds.value=[];chosenByItem.value={};batchTab.value='quotes';tasks.value=[];assignOpen.value=false
+ instructions.value={};dispatchErrors.value={};originalQuotesOpen.value=false;previewQuote.value=null;checkedItemIds.value=[];chosenByItem.value={};batchTab.value='quotes';tasks.value=[];assignOpen.value=false
  previewSigned.value=false;actionError.value='';scheduleInfo.value=undefined
  const request=++detailRequest
  canManageOthers.value=false;detail.value=null;detailOpen.value=true;contractFile.value=null;requoteOptions.value=[]
