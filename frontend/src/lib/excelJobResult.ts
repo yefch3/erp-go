@@ -9,6 +9,8 @@
 
 import { parseTableFile } from './attachmentExcel'
 
+export const inquiryPreviewMaxRows = 500
+
 export interface ExcelSheet {
   name: string
   summary: string
@@ -66,7 +68,7 @@ export function base64ToBytes(encoded: string): Uint8Array<ArrayBuffer> {
  *
  * 每张表都已经带行的（改动前完成的旧任务）原样返回。否则从 fileData 解：
  * 文件里的表和 metadata 里的表按位置一一对应——写文件时就是按 sheets 的
- * 顺序写的。表头、说明、字段标识以 metadata 为准，行数和前 200 行取自文件。
+ * 顺序写的。表头、说明、字段标识以 metadata 为准，行数和预览明细取自文件。
  *
  * 解不出来就抛：文件是我们自己生成的，格式固定，解不出来是真出了事，
  * 调用方该让人知道，而不是给一张空表。
@@ -74,7 +76,7 @@ export function base64ToBytes(encoded: string): Uint8Array<ArrayBuffer> {
 export async function hydrateExcelResult(result: ExcelResult): Promise<ExcelResult> {
   if (result.sheets.length > 0 && result.sheets.every((sheet) => sheet.rows.length > 0)) return result
   const bytes = base64ToBytes(result.fileData)
-  const parsed = await parseTableFile(result.fileName, bytes.buffer)
+  const parsed = await parseTableFile(result.fileName, bytes.buffer, { maxRows: inquiryPreviewMaxRows })
   if (parsed.sheets.length < result.sheets.length) {
     throw new Error(`workbook has ${parsed.sheets.length} sheets, metadata lists ${result.sheets.length}`)
   }

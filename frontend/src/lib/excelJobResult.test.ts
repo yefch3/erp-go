@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import * as XLSX from 'xlsx'
 import {
   excelPollAfterFailure,
   excelPollGiveUpAfter,
@@ -8,6 +9,7 @@ import {
   serverMessageOf,
   type ExcelResult,
 } from './excelJobResult'
+import { sourcingLinesFromSheet } from './mailSourcingLines'
 import './testsupport/deflateRaw'
 
 // 这份文件是邮件服务的 Go 代码真写出来的——services/mail/internal/app/
@@ -74,6 +76,29 @@ describe('hydrateExcelResult', () => {
   it('metadata 里有表头就用 metadata 的', async () => {
     const out = await hydrateExcelResult(delivered({ sheets: [{ ...delivered().sheets[0], columns: ['A'] }] }))
     expect(out.sheets[0].columns).toEqual(['A'])
+  })
+
+  it.each([
+    { total: 207, shown: 207 },
+    { total: 500, shown: 500 },
+    { total: 501, shown: 500 },
+  ])('$total 条询盘预览 $shown 行并保留实际总行数', async ({ total, shown }) => {
+    const rows = Array.from({ length: total }, (_, index) => [`产品 ${index + 1}`, index + 1])
+    const workbook = XLSX.utils.book_new()
+    const sheet = XLSX.utils.aoa_to_sheet([['产品', '数量'], ...rows])
+    XLSX.utils.book_append_sheet(workbook, sheet, '询盘')
+    const fileData: string = XLSX.write(workbook, { bookType: 'xlsx', type: 'base64' })
+
+    const result = await hydrateExcelResult(delivered({ fileData }))
+    const preview = result.sheets[0]
+    expect(preview.totalRows).toBe(String(total))
+    expect(preview.rows).toHaveLength(shown)
+    expect(result.fileData).toBe(fileData)
+    if (total === shown) {
+      const lines = sourcingLinesFromSheet(preview)
+      expect(lines).toHaveLength(total)
+      expect(lines.at(-1)?.product).toBe(`产品 ${total}`)
+    }
   })
 
   it('文件里的表比 metadata 少，是错，不是空表', async () => {
