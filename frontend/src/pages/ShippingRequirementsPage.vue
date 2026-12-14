@@ -203,6 +203,26 @@
                 </tr></tbody>
               </table>
             </div>
+            <section v-if="unmatchedQuotes.length" class="unmatched-quotes" aria-labelledby="shipping-unmatched-quote-heading">
+              <h3 id="shipping-unmatched-quote-heading">{{ t('shipping.unmatchedQuotes') }}</h3>
+              <el-table :data="unmatchedQuotes" row-key="id" size="small" border>
+                <el-table-column :label="t('shipping.specProduct')" min-width="150">
+                  <template #default="{ row }">{{ quoteSpecLabel(row) }}</template>
+                </el-table-column>
+                <el-table-column :label="t('shipping.d4Forwarder')" prop="forwarderName" min-width="130" />
+                <el-table-column :label="t('shipping.originalQuote')" min-width="120">
+                  <template #default="{ row }"><strong>{{ quoteAmount(row) }}</strong></template>
+                </el-table-column>
+                <el-table-column :label="t('shipping.laycan')" min-width="170">
+                  <template #default="{ row }">{{ laycanText(row) }}</template>
+                </el-table-column>
+                <el-table-column :label="t('shipping.d4Carrier')" prop="actualCarrierName" min-width="115" />
+                <el-table-column :label="t('shipping.offerNote')" min-width="155">
+                  <template #default="{ row }">{{ quoteNoteText(row.serviceOption, row.remark) }}</template>
+                </el-table-column>
+                <el-table-column v-if="detail.compareQuotes" :label="t('shipping.quoteAuthor')" prop="createdByName" min-width="115" />
+              </el-table>
+            </section>
           </template>
         </template>
       </div>
@@ -553,11 +573,33 @@ function toggleSpec(id:string,checked:boolean){
   if(checked)checkedItemIds.value.push(id)
 }
 function specLabel(id:string){
- const row=detail.value?.cargoItems?.find(c=>c.contractItemId===id)
+ const row=detail.value?.cargoItems?.find(c=>String(c.contractItemId)===String(id))
  return row?[row.productName,row.specification].filter(Boolean).join(' · '):t('shipping.legacyFreight')
 }
+const currentCargoItemIds = computed(() => new Set(
+  (detail.value?.cargoItems || []).map(item => String(item.contractItemId)),
+))
+const unmatchedQuotes = computed(() =>
+  requoteOptions.value.filter(quote => !hasCurrentQuoteSpec(quote)),
+)
+
+function hasCurrentQuoteSpec(quote: RequoteOption) {
+  const id = String(quote.contractItemId || '0')
+  return id !== '0' && currentCargoItemIds.value.has(id)
+}
+
+function quoteSpecLabel(quote: RequoteOption) {
+  if (!quote.contractItemId || String(quote.contractItemId) === '0') return t('shipping.legacyFreight')
+  if (!hasCurrentQuoteSpec(quote)) return t('shipping.quoteSpecNeedsReview')
+  return specLabel(quote.contractItemId)
+}
+
+function quoteAmount(quote: RequoteOption) {
+  return quote.currency + ' ' + quote.freightAmount
+}
+
 const compareLines=computed(()=>(detail.value?.cargoItems||[]).map(item=>{
- const offers=requoteOptions.value.filter(o=>o.contractItemId===item.contractItemId)
+ const offers=requoteOptions.value.filter(o=>String(o.contractItemId || '0') !== '0' && String(o.contractItemId)===String(item.contractItemId))
  const task=tasks.value.find(n=>isActiveNegotiation(n.status) && n.original.contractItemId===item.contractItemId)
  const selected=offers.find(o=>o.id===(chosenByItem.value[item.contractItemId]||task?.original.id))||(offers.length===1?offers[0]:undefined)
  return {item,offers,selected,task}
@@ -580,7 +622,7 @@ async function exportVisibleQuotes(){
   const fields=[t('shipping.specProduct'),t('shipping.d4Forwarder'),t('shipping.d4Amount'),t('shipping.laycan'),t('shipping.d4Carrier'),t('shipping.contractRemark')]
   if(detail.value.compareQuotes)fields.push(t('shipping.quoteAuthor'))
   const data=requoteOptions.value.map(o=>{
-    const values=[specLabel(o.contractItemId),o.forwarderName,o.currency+' '+o.freightAmount,laycanText(o),o.actualCarrierName,quoteNoteText(o.serviceOption,o.remark)]
+    const values=[quoteSpecLabel(o),o.forwarderName,quoteAmount(o),laycanText(o),o.actualCarrierName,quoteNoteText(o.serviceOption,o.remark)]
     if(detail.value?.compareQuotes)values.push(o.createdByName)
     return values
   })
