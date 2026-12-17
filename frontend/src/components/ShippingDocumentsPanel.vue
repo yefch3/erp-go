@@ -100,6 +100,8 @@ const stage = ref<keyof typeof uploadStageLabels>()
 const uploading = computed(() => stage.value !== undefined)
 const uploadedKey = ref('')
 const uploadError = ref('')
+const maxDocumentMB = 50
+const registrationTimeoutMS = 60_000
 const uploadOpen = ref(false)
 const selectedFile = ref<File>()
 const documents = ref<ShippingDocument[]>([])
@@ -156,7 +158,9 @@ async function upload() {
   if (uploading.value) return
   const file = selectedFile.value
   if (!file) return ElMessage.warning('请选择要上传的文件')
-  if (file.size <= 0 || file.size > 20 * 1024 * 1024) return ElMessage.warning('文件不能为空，且不能超过 20 MB')
+  if (file.size <= 0 || file.size > maxDocumentMB * 1024 * 1024) {
+    return ElMessage.warning('文件不能为空，且不能超过 ' + maxDocumentMB + ' MB')
+  }
 
   const endpoint = '/shipping/schedules/' + props.scheduleId + '/documents'
   const { category, remark, replacesDocumentId } = form
@@ -173,7 +177,7 @@ async function upload() {
     await post(endpoint, {
       fileKey: uploadedKey.value, fileName: file.name, category, remark,
       ...(replacesDocumentId ? { replacesDocumentId } : {}),
-    }, quietErrors)
+    }, { ...quietErrors, timeout: registrationTimeoutMS })
   } catch (error) {
     const reason = relayTimedOut(error) ? '请求超时，请稍后重试' : relayFailureReason(error) || '请稍后重试'
     if (stage.value === 'presign') {
