@@ -21,12 +21,13 @@ type OfferRate struct {
 	At    string `json:"at"`
 }
 type OfferInquiry struct {
-	ID      string `json:"id"`
-	Number  string `json:"number"`
-	OwnerID string `json:"ownerId"`
-	Owner   string `json:"owner"`
-	State   string `json:"state"`
-	Body    struct {
+	CustomerInactive bool   `json:"customerInactive,omitempty"`
+	ID               string `json:"id"`
+	Number           string `json:"number"`
+	OwnerID          string `json:"ownerId"`
+	Owner            string `json:"owner"`
+	State            string `json:"state"`
+	Body             struct {
 		Template        json.RawMessage `json:"template"`
 		Attachments     json.RawMessage `json:"attachments"`
 		CustomerID      string          `json:"customerId"`

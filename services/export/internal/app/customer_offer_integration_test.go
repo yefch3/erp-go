@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sgao19/erp-go/pkg/apierr"
 	"github.com/sgao19/erp-go/pkg/grpcx"
 	"github.com/shopspring/decimal"
 )
@@ -131,6 +132,18 @@ func TestD2OfferNegotiationConfirmationAndWithdrawal(t *testing.T) {
 	if saved.Body.Total != "7500.00" || source.inquiry.Body.Products[0].Quantity != "100" {
 		t.Fatal("negotiation changed original inquiry", saved)
 	}
+	source.inquiry.CustomerInactive = true
+	history, err := call(1, OfferCommand{Action: "get", CaseID: "901"})
+	if err != nil || history.CanEdit || history.Body.Total != saved.Body.Total {
+		t.Fatalf("inactive customer's saved offer should remain readable: %+v %v", history, err)
+	}
+	for _, action := range []string{"calculate", "stage_selections", "save", "confirm"} {
+		_, err := call(1, OfferCommand{Action: action, CaseID: "901", Body: body, Revision: saved.Revision})
+		if apierr.CodeFromError(err) != "MD_CUSTOMER_INACTIVE" {
+			t.Fatalf("%s should reject an inactive customer: %v", action, err)
+		}
+	}
+	source.inquiry.CustomerInactive = false
 	if _, err := call(1, OfferCommand{Action: "save", CaseID: "901", Body: body}); err == nil {
 		t.Fatal("stale save accepted")
 	}

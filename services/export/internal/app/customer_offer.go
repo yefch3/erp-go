@@ -113,7 +113,10 @@ func (s *Service) CustomerOffer(ctx context.Context, raw string) (string, error)
 			return "", err
 		}
 	}
-	view.CanEdit = canWrite && ownerVisible && view.Status != "CONFIRMED"
+	if write && source.CustomerInactive {
+		return "", apierr.Invalid("MD_CUSTOMER_INACTIVE", "客户已停用")
+	}
+	view.CanEdit = canWrite && ownerVisible && !source.CustomerInactive && view.Status != "CONFIRMED"
 
 	switch cmd.Action {
 	case "get":
