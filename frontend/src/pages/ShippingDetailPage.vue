@@ -1,6 +1,16 @@
 <template><div class="business-workspace" v-loading="loading">
   <p>{{ t('quality.planningHint') }}</p>
   <div class="page-head"><div><el-button link @click="router.push('/shipping/schedules')">← {{ t('shipping.back') }}</el-button><div v-if="schedule" class="schedule-heading"><h2>{{ shippingBusinessLabel(schedule,t) }}</h2><div class="schedule-context">{{ schedule.customerName || '—' }} · {{ schedule.portOfLoading || '—' }} → {{ schedule.portOfDischarge || '—' }}</div><small>{{ t('shipping.scheduleNo') }}：{{ schedule.scheduleNo }}</small></div></div><div v-if="schedule"><el-tag :type="statusTag(schedule.status)">{{ shippingStatusLabel(schedule,t) }}</el-tag><el-tag v-if="schedule.delayDays>0" :type="schedule.delayDays>=4?'danger':'warning'">+{{schedule.delayDays}}天</el-tag><el-tag v-if="schedule.hasTemporaryCall" type="warning">临时挂港</el-tag><el-button v-if="schedule.manualOrderNo && auth.can('procurement:recon:read')" @click="router.push({path:'/supplier-recon',query:{keyword:schedule.manualOrderNo}})">查看物流账目</el-button><el-button v-if="auth.can('shipping:route:write')" @click="portMetadataOpen=true">纠正港口资料</el-button><el-button v-if="basicWritable" @click="editOpen=true">编辑基础信息</el-button><el-button v-if="progressWritable" type="primary" @click="progressOpen=true">更新船期进度</el-button><el-button v-if="basicWritable&&schedule.status==='ARRIVED'" :loading="saving" @click="completeSchedule">确认完成</el-button><el-button v-if="basicWritable&&schedule.status!=='ARRIVED'" type="danger" plain @click="cancelSchedule">{{ t('shipping.cancelSchedule') }}</el-button></div></div>
+  <div v-if="schedule?.manualOrderNo && originNode && (historicalATD || progressWritable)" class="historical-atd">
+    <div v-if="historicalATD">
+      <strong>实际离港（历史补录）</strong>
+      <span>{{ formatNodeTime(historicalATD, originNode.timezone) }}</span>
+      <el-tag size="small" type="warning">待核对</el-tag>
+    </div>
+    <el-button v-if="progressWritable" :type="historicalATD ? undefined : 'primary'" plain @click="historicalATDOpen = true">
+      {{ historicalATD ? '更正历史离港时间' : '补录实际离港时间' }}
+    </el-button>
+  </div>
   <div v-if="transportNotices.length" class="transport-notices"><el-alert v-for="notice in transportNotices" :key="notice.key" :title="notice.title" :type="notice.type" :closable="false" show-icon /></div>
   <el-card v-if="schedule" shadow="never"><el-tabs>
     <el-tab-pane label="基础信息"><el-descriptions :column="2" border><el-descriptions-item :label="t('shipping.contractNo')">{{schedule.contractNo||'—'}}</el-descriptions-item><el-descriptions-item :label="t('shipping.customer')">{{schedule.customerName||'—'}}</el-descriptions-item><el-descriptions-item :label="t('shipping.carrier')">{{schedule.carrierForwarder||'—'}}</el-descriptions-item><el-descriptions-item :label="t('shipping.responsible')">{{schedule.responsibleName}}</el-descriptions-item><el-descriptions-item :label="t('shipping.vessel')">{{schedule.vesselName||'待补充'}}</el-descriptions-item><el-descriptions-item :label="t('shipping.voyage')">{{schedule.voyageNo||'待补充'}}</el-descriptions-item><el-descriptions-item label="订舱号">{{schedule.bookingNo||'待补充'}}</el-descriptions-item><el-descriptions-item label="提单号">{{schedule.billOfLadingNo||'待补充'}}</el-descriptions-item><el-descriptions-item label="进仓日期">{{schedule.warehouseEntryDate||'—'}}</el-descriptions-item><el-descriptions-item label="报关日期">{{schedule.customsDeclarationDate||'—'}}</el-descriptions-item><el-descriptions-item label="物流费用">{{schedule.freightAmount?`${schedule.freightCurrency} ${schedule.freightAmount}`:'—'}}</el-descriptions-item><el-descriptions-item label="原始预计到港（ETA）">{{schedule.originalEta}}</el-descriptions-item><el-descriptions-item label="最新预计到港（ETA）"><span :class="delayClass">{{schedule.eta}}</span><span v-if="schedule.delayDays>0">（+{{schedule.delayDays}}天）</span></el-descriptions-item><el-descriptions-item label="当前进度">{{schedule.currentProgress||'—'}}</el-descriptions-item><el-descriptions-item :label="t('shipping.remark')">{{schedule.remark||'—'}}</el-descriptions-item><el-descriptions-item :label="t('shipping.createdBy')">{{schedule.createdByName}} · {{formatTime(schedule.createdAt)}}</el-descriptions-item><el-descriptions-item :label="t('shipping.updatedBy')">{{schedule.updatedByName}} · {{formatTime(schedule.updatedAt)}}</el-descriptions-item></el-descriptions></el-tab-pane>
@@ -20,12 +30,26 @@
       <el-table :data="delayEvents" size="small" empty-text="尚未调整过港口预计时间"><el-table-column label="港口" min-width="130"><template #default="{row}">{{delayPortName(row)}}</template></el-table-column><el-table-column label="时间项目" width="150"><template #default="{row}">{{delayEventName(row)}}</template></el-table-column><el-table-column label="变更前" width="130"><template #default="{row}">{{row.oldEta||'—'}}</template></el-table-column><el-table-column label="变更后" width="130"><template #default="{row}">{{row.newEta||'—'}}</template></el-table-column><el-table-column label="变化" width="120"><template #default="{row}"><span :class="delayChangeClass(row)">{{delayChangeText(row)}}</span></template></el-table-column><el-table-column prop="reason" label="说明" min-width="220"/><el-table-column prop="operatorName" label="操作人" width="110"/><el-table-column prop="createdAt" label="更新时间" width="170"><template #default="{row}">{{formatTime(row.createdAt)}}</template></el-table-column></el-table>
     </el-tab-pane>
     <el-tab-pane label="单证附件"><ShippingDocumentsPanel v-if="schedule" :schedule-id="schedule.id" @changed="load" /></el-tab-pane>
-    <el-tab-pane label="协同提醒"><el-table :data="operationalAlerts" empty-text="暂无跨部门协同提醒"><el-table-column prop="title" label="事项" min-width="220"/><el-table-column label="变化" width="190"><template #default="{row}">{{row.oldValue||'—'}} → {{row.newValue||'—'}}</template></el-table-column><el-table-column prop="recipientRole" label="处理部门" width="110"><template #default="{row}">{{row.recipientRole==='FINANCE'?'财务':'采购'}}</template></el-table-column><el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="row.resolvedAt?'success':'warning'">{{row.resolvedAt?'已处理':'待处理'}}</el-tag></template></el-table-column><el-table-column label="处理结果" min-width="210"><template #default="{row}">{{row.resolutionNote||'—'}}<span v-if="row.resolvedByName" class="muted"> · {{row.resolvedByName}}</span></template></el-table-column><el-table-column label="操作" width="100"><template #default="{row}"><el-button v-if="!row.resolvedAt&&String(row.recipientEmployeeId)===String(auth.employeeId)" link type="primary" @click="resolveAlert(row)">填写结果</el-button></template></el-table-column></el-table></el-tab-pane><el-tab-pane label="变更记录"><el-timeline v-if="changes.length"><el-timeline-item v-for="change in changes" :key="change.id" :timestamp="formatTime(change.createdAt)" placement="top"><strong>{{change.operatorName}} · {{change.changeType}}</strong><div>{{change.fieldName}}：{{change.oldValue||'—'}} → {{change.newValue||'—'}}</div><div class="reason">{{change.reason}}</div></el-timeline-item></el-timeline><el-empty v-else :description="t('shipping.noChanges')" /></el-tab-pane>
+    <el-tab-pane label="协同提醒"><el-table :data="operationalAlerts" empty-text="暂无跨部门协同提醒"><el-table-column prop="title" label="事项" min-width="220"/><el-table-column label="变化" width="190"><template #default="{row}">{{row.oldValue||'—'}} → {{row.newValue||'—'}}</template></el-table-column><el-table-column prop="recipientRole" label="处理部门" width="110"><template #default="{row}">{{row.recipientRole==='FINANCE'?'财务':'采购'}}</template></el-table-column><el-table-column label="状态" width="110"><template #default="{row}"><el-tag :type="row.resolvedAt?'success':'warning'">{{row.resolvedAt?'已处理':'待处理'}}</el-tag></template></el-table-column><el-table-column label="处理结果" min-width="210"><template #default="{row}">{{row.resolutionNote||'—'}}<span v-if="row.resolvedByName" class="muted"> · {{row.resolvedByName}}</span></template></el-table-column><el-table-column label="操作" width="100"><template #default="{row}"><el-button v-if="!row.resolvedAt&&String(row.recipientEmployeeId)===String(auth.employeeId)" link type="primary" @click="resolveAlert(row)">填写结果</el-button></template></el-table-column></el-table></el-tab-pane><el-tab-pane label="变更记录"><el-timeline v-if="changes.length"><el-timeline-item v-for="change in changes" :key="change.id" :timestamp="formatTime(change.createdAt)" placement="top"><strong>{{change.operatorName}} · {{change.changeType}}</strong><div>{{change.fieldName === 'historical_atd' ? '实际离港（历史补录）' : change.fieldName}}：{{change.oldValue||'—'}} → {{change.newValue||'—'}}</div><div class="reason">{{change.reason}}</div></el-timeline-item></el-timeline><el-empty v-else :description="t('shipping.noChanges')" /></el-tab-pane>
   </el-tabs></el-card>
   <ShippingPortMetadataDialog v-if="schedule" v-model="portMetadataOpen" :schedule="schedule" @saved="load"/>
   <ShippingScheduleDialog v-if="schedule" v-model="editOpen" :schedule="schedule" @saved="load" />
   <ShippingRouteNodeDialog v-if="schedule" v-model="routeOpen" :schedule-id="schedule.id" :route-version="schedule.routeVersion" :nodes="routeNodes" @saved="load" />
-  <ShippingProgressDialog v-if="schedule" v-model="progressOpen" :schedule-id="schedule.id" :route-version="schedule.routeVersion" :nodes="routeNodes" @saved="load" />
+  <ShippingProgressDialog v-if="schedule" v-model="progressOpen" :schedule-id="schedule.id" :route-version="schedule.routeVersion" :nodes="routeNodes" @saved="load">
+    <template v-if="Number(schedule.contractHandoffId) > 0" #help>
+      <el-button link type="primary" @click="router.push({path: '/shipping/orders', query: {handoff: schedule.contractHandoffId}})">查看物流实单</el-button>
+      <el-button v-if="auth.can('quality:task:read')" link type="primary" @click="router.push('/quality/tasks')">查看质检任务</el-button>
+    </template>
+  </ShippingProgressDialog>
+  <ShippingHistoricalATDDialog
+    v-if="schedule?.manualOrderNo && originNode && progressWritable"
+    v-model="historicalATDOpen"
+    :schedule-id="schedule.id"
+    :route-version="schedule.routeVersion"
+    :node="originNode"
+    :recorded-at="historicalATD"
+    @saved="load"
+  />
   <ShippingRouteNodeTimeDialog v-if="schedule&&editingNode" v-model="timeOpen" :schedule-id="schedule.id" :route-version="schedule.routeVersion" :node="editingNode" @saved="load" />
 </div></template>
 <script setup lang="ts">
@@ -38,6 +62,7 @@ import ShippingScheduleDialog from '../components/ShippingScheduleDialog.vue'
 import ShippingPortMetadataDialog from '../components/ShippingPortMetadataDialog.vue'
 import ShippingRouteNodeDialog from '../components/ShippingRouteNodeDialog.vue'
 import ShippingProgressDialog from '../components/ShippingProgressDialog.vue'
+import ShippingHistoricalATDDialog from '../components/ShippingHistoricalATDDialog.vue'
 import ShippingRouteNodeTimeDialog from '../components/ShippingRouteNodeTimeDialog.vue'
 import ShippingDocumentsPanel from '../components/ShippingDocumentsPanel.vue'
 import { shippingBusinessLabel, shippingStatusLabel, statusTag, type ScheduleChange, type ShippingSchedule, type ShippingRouteNode, type ShippingDelayEvent, type ShippingOperationalAlert } from '../shipping'
@@ -62,6 +87,15 @@ const editOpen = ref(false)
 const portMetadataOpen=ref(false)
 const routeOpen = ref(false)
 const progressOpen = ref(false)
+const historicalATDOpen = ref(false)
+const originNode = computed(() => routeNodes.value.find(node => node.nodeType === 'ORIGIN'))
+const historicalATD = computed(() => {
+  let latest: ScheduleChange | undefined
+  for (const change of changes.value) {
+    if (change.fieldName === 'historical_atd' && (!latest || BigInt(change.id) > BigInt(latest.id))) latest = change
+  }
+  return latest?.newValue ?? ''
+})
 const timeOpen = ref(false)
 const showCompleted = ref(false)
 
@@ -96,7 +130,9 @@ const transportNotices = computed<TransportNotice[]>(() => {
   for (const node of routeNodes.value) {
     if (node.nodeStatus === 'SKIPPED') continue
     if (!node.actualArrivalAt) add(node, 'arrival', node.latestEtaAt)
-    if (node.nodeType !== 'DESTINATION' && !node.actualDepartureAt) add(node, 'departure', node.latestEtdAt)
+    if (node.nodeType !== 'DESTINATION' && !node.actualDepartureAt && !(node.nodeType === 'ORIGIN' && historicalATD.value)) {
+      add(node, 'departure', node.latestEtdAt)
+    }
   }
   return notices.sort((a,b) => a.key.localeCompare(b.key))
 })
@@ -246,6 +282,9 @@ async function cancelSchedule() {
 onMounted(load)
 </script>
 <style scoped>
+.historical-atd,
+.historical-atd > div { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.historical-atd { margin-bottom: 12px; }
 .page-head{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:16px;flex-wrap:wrap}.page-head h2{margin:0;font-size:21px;color:#172b4d}.page-head>div{display:flex;align-items:flex-start;gap:10px}.page-head>div:last-child{flex-wrap:wrap;align-items:center}.schedule-heading{display:flex;flex-direction:column;gap:6px}.schedule-context{font-size:14px;color:#596b7d}.schedule-heading small{font-size:12px;color:#7a8794}.transport-notices{display:grid;gap:8px;margin-bottom:16px}
 .route-head,.node-title{display:flex;align-items:center;justify-content:space-between}.route-head{margin-bottom:14px}.route-overview{margin-bottom:24px;padding:14px;border:1px solid var(--el-border-color-lighter);border-radius:10px;background:var(--el-fill-color-extra-light)}.overview-title{display:flex;align-items:baseline;gap:12px;margin-bottom:12px}.overview-title span,.change-help{color:var(--el-text-color-secondary);font-size:13px}.change-help{margin:-4px 0 12px}.route-timeline{max-width:900px}.route-node.temporary{border-color:var(--el-color-warning)}.route-node.completed{opacity:.72;background:var(--el-fill-color-lighter)}.route-node.current{border-color:var(--el-color-primary);box-shadow:0 0 0 1px var(--el-color-primary-light-7)}
 .node-title>div,.node-actions{display:flex;align-items:center;gap:8px}.completed-toggle{display:flex;align-items:center;gap:8px;margin:0 0 16px 28px;color:var(--el-text-color-secondary)}

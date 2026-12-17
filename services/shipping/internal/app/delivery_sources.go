@@ -33,7 +33,7 @@ func lockDeliveryContract(ctx context.Context, tx pgx.Tx, tenant, contract int64
 }
 
 func deliverySourceMissing() error {
-	return apierr.Conflict("QUALITY_DELIVERY_SOURCE_REQUIRED", "本批货物缺少可核验的外销合同明细，请先关联销售合同并核对货物资料，再完成质检")
+	return apierr.Conflict("QUALITY_DELIVERY_SOURCE_REQUIRED", "本批货物缺少可核验的外销合同明细。请到物流实单核对外销合同、货物分配和数量，再完成质检后确认发运。")
 }
 
 func deliveryHistoryMissing() error {
@@ -59,7 +59,10 @@ func deliveryContractID(ctx context.Context, tx pgx.Tx, current store.ShippingSc
 		return 0, err
 	}
 	if manual {
-		if handoffContract != 0 || linked <= 0 || (current.ContractID != nil && *current.ContractID != 0 && *current.ContractID != linked) {
+		if linked <= 0 {
+			return 0, apierr.Conflict("QUALITY_DELIVERY_CONTRACT_LINK_REQUIRED", "此补录物流单尚未关联外销合同。请到物流实单选择「关联合同」，核对货物并完成质检后再确认发运。")
+		}
+		if handoffContract != 0 || (current.ContractID != nil && *current.ContractID != 0 && *current.ContractID != linked) {
 			return 0, deliverySourceMissing()
 		}
 		return linked, nil
