@@ -152,6 +152,7 @@ type InquiryView struct {
 	Number              string             `json:"number"`
 	DisplayInquiryNo    string             `json:"displayInquiryNo"`
 	CustomerDisplayName string             `json:"customerDisplayName,omitempty"`
+	CustomerInactive    bool               `json:"customerInactive,omitempty"`
 	OwnerID             string             `json:"ownerId"`
 	Owner               string             `json:"owner"`
 	State               string             `json:"state"`
@@ -461,6 +462,19 @@ func (s *Service) InquiryWorkspace(ctx context.Context, tenant int64, op Operato
 	}
 }
 
+// The customer lookup has already checked access. Older adapters can report
+// an inactive customer without a name, in which case use the recorded name.
+func (v *InquiryView) applyInquiryCustomer(customer CustomerCurrentName, snapshot string) string {
+	v.CustomerInactive = !customer.Active
+	if v.CustomerInactive {
+		v.ReadOnlyReason = "客户已停用，历史询盘和报价仍可查看"
+	}
+	if name := strings.TrimSpace(customer.Name); name != "" {
+		return name
+	}
+	return snapshot
+}
+
 func (s *Service) readInquiry(ctx context.Context, tenant, id int64, op Operator, view string) (*InquiryView, error) {
 	var v InquiryView
 	var raw []byte
@@ -496,14 +510,11 @@ func (s *Service) readInquiry(ctx context.Context, tenant, id int64, op Operator
 				}
 			}
 			if customerID > 0 {
-				currentCustomerName, checkErr := s.customers.Check(ctx, customerID)
+				customers, checkErr := s.currentCustomerNames(ctx, []int64{customerID})
 				if checkErr != nil {
 					return nil, checkErr
 				}
-				if strings.TrimSpace(currentCustomerName) != "" {
-					// 列表和详情使用当前客户主档简称。数据库中的历史快照不改写。
-					customerName = strings.TrimSpace(currentCustomerName)
-				}
+				customerName = v.applyInquiryCustomer(customers[customerID], customerName)
 			}
 		}
 	} else if v.State != "INQUIRING" {
@@ -511,9 +522,9 @@ func (s *Service) readInquiry(ctx context.Context, tenant, id int64, op Operator
 	}
 	// SALES visibility was checked above. Managers use the same write permission
 	// as salespeople, within the employee range supplied by IAM.
-	v.CanEdit = view == "SALES" && s.inquiryAllowed(ctx, op, view, true) == nil
+	v.CanEdit = view == "SALES" && !v.CustomerInactive && s.inquiryAllowed(ctx, op, view, true) == nil
 	v.CanDelete = view == "SALES" && s.inquiryDeleteAllowed(ctx, op) == nil
-	if view == "SALES" && !v.CanEdit {
+	if view == "SALES" && !v.CanEdit && !v.CustomerInactive {
 		v.ReadOnlyReason = "当前账号没有询盘编辑权限"
 	}
 	if view == "SALES" && v.CanEdit && v.State == "INQUIRING" {
@@ -820,6 +831,9 @@ func (s *Service) changeInquiry(ctx context.Context, tenant int64, op Operator, 
 	view, err := s.readInquiry(ctx, tenant, id, op, "SALES")
 	if err != nil {
 		return InquiryResult{}, err
+	}
+	if view.CustomerInactive {
+		return InquiryResult{}, apierr.Invalid("MD_CUSTOMER_INACTIVE", "客户已停用")
 	}
 	if in.Action == "submit" {
 		if err = validateInquiryBody(view.Body, true); err != nil {

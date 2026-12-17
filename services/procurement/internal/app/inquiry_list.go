@@ -299,11 +299,11 @@ func (s *Service) readInquiryPage(ctx context.Context, tenant int64, op Operator
 		}
 		v := l.view
 		v.CustomerDisplayName = strings.TrimSpace(customerNames[l.row.customerID].Name)
-		v.CanEdit, v.CanDelete = canEdit, canDelete
-		if view == "SALES" && !canEdit {
+		v.CanEdit, v.CanDelete = canEdit && !v.CustomerInactive, canDelete
+		if view == "SALES" && !canEdit && !v.CustomerInactive {
 			v.ReadOnlyReason = "当前账号没有询盘编辑权限"
 		}
-		if canEdit && v.State == "INQUIRING" {
+		if v.CanEdit && v.State == "INQUIRING" {
 			v.CanWithdraw = !confirmed[id]
 			if confirmed[id] {
 				v.WithdrawReason = "客户已确认，不能直接撤回，请走后续业务变更流程"
@@ -406,10 +406,7 @@ func (s *Service) refreshInquiryCustomers(ctx context.Context, tenant int64, pag
 	}
 	for _, id := range page {
 		if l, ok := byID[id]; ok && l.row.customerID > 0 {
-			if name := strings.TrimSpace(names[l.row.customerID]); name != "" {
-				// 列表和详情使用当前客户主档简称。数据库中的历史快照不改写。
-				l.row.customerName = name
-			}
+			l.row.customerName = l.view.applyInquiryCustomer(names[l.row.customerID], l.row.customerName)
 		}
 	}
 	return nil

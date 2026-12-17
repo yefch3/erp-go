@@ -89,26 +89,24 @@ type CustomerCurrentName struct {
 	Active bool
 }
 
-// currentCustomerNames is Check for many customers at once, with Check's
-// outcomes: the current display name, "已停用" for an inactive customer and
-// not-found for one the caller cannot see. The first failing id, in the order
-// given, decides the error.
-func (s *Service) currentCustomerNames(ctx context.Context, ids []int64) (map[int64]string, error) {
-	names := map[int64]string{}
+// A visible customer can be inactive. Keep that state on the individual
+// inquiry, but never substitute a snapshot for a failed visibility check.
+func (s *Service) currentCustomerNames(ctx context.Context, ids []int64) (map[int64]CustomerCurrentName, error) {
 	if len(ids) == 0 {
-		return names, nil
+		return nil, nil
 	}
 	batch, ok := s.customers.(CustomerNameBatch)
 	if !ok {
+		names := make(map[int64]CustomerCurrentName, len(ids))
 		for _, id := range ids {
 			if _, done := names[id]; done {
 				continue
 			}
 			name, err := s.customers.Check(ctx, id)
-			if err != nil {
+			if err != nil && apierr.CodeFromError(err) != "MD_CUSTOMER_INACTIVE" {
 				return nil, err
 			}
-			names[id] = name
+			names[id] = CustomerCurrentName{Name: name, Active: err == nil}
 		}
 		return names, nil
 	}
@@ -117,14 +115,9 @@ func (s *Service) currentCustomerNames(ctx context.Context, ids []int64) (map[in
 		return nil, err
 	}
 	for _, id := range ids {
-		c, ok := found[id]
-		if !ok {
+		if _, ok := found[id]; !ok {
 			return nil, apierr.NotFound("MD_CUSTOMER_NOT_FOUND", "客户不存在或无权访问")
 		}
-		if !c.Active {
-			return nil, apierr.Invalid("MD_CUSTOMER_INACTIVE", "客户已停用")
-		}
-		names[id] = c.Name
 	}
-	return names, nil
+	return found, nil
 }

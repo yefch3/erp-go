@@ -301,8 +301,7 @@ func TestInquiryListMatchesReadingEveryInquiry(t *testing.T) {
 		name      string
 		customers CustomerAccess
 		names     map[int64]string
-		inactive  map[int64]bool
-	}{{"batch customer names", batch, batch.names, batch.inactive}, {"one Check per customer", &plain, plain.names, plain.inactive}} {
+	}{{"batch customer names", batch, batch.names}, {"one Check per customer", &plain, plain.names}} {
 		t.Run(tc.name, func(t *testing.T) {
 			s, _, tenant := listTestService(t, tc.customers)
 			seedInquiries(t, s, tenant, 23)
@@ -354,15 +353,71 @@ func TestInquiryListMatchesReadingEveryInquiry(t *testing.T) {
 			if checked < 100 {
 				t.Fatalf("only %d comparisons ran", checked)
 			}
-			// A deactivated customer on the page fails the list, as it always did.
-			tc.inactive[11] = true
-			defer delete(tc.inactive, 11)
-			in := InquiryCommand{Action: "list", View: "SALES", Page: 1, Size: 100}
-			if _, err := s.legacyListInquiryWorkspace(ctx, tenant, Operator{ID: 101}, in); err == nil {
-				t.Fatal("legacy list accepted an inactive customer")
+		})
+	}
+}
+
+func TestInquiryCustomerLookupDistinguishesInactiveFromInaccessible(t *testing.T) {
+	customers := &listCustomersBatch{listCustomers: newListCustomers()}
+	customers.inactive[11] = true
+	for _, access := range []CustomerAccess{customers, &customers.listCustomers} {
+		s := &Service{customers: access}
+		found, err := s.currentCustomerNames(context.Background(), []int64{11, 10, 11})
+		if err != nil || len(found) != 2 || found[11].Active || !found[10].Active {
+			t.Fatalf("%T: expected both visible customers and their status: %+v %v", access, found, err)
+		}
+		_, err = s.currentCustomerNames(context.Background(), []int64{11, 12})
+		if apierr.CodeFromError(err) != "MD_CUSTOMER_NOT_FOUND" {
+			t.Fatalf("%T: hidden customer must still be rejected: %v", access, err)
+		}
+	}
+}
+
+func TestInactiveCustomerDoesNotBlockInquiryOrQuotation(t *testing.T) {
+	for _, batch := range []bool{true, false} {
+		t.Run(fmt.Sprintf("batch=%t", batch), func(t *testing.T) {
+			customers := &listCustomersBatch{listCustomers: newListCustomers()}
+			var access CustomerAccess = &customers.listCustomers
+			if batch {
+				access = customers
 			}
-			if _, err := s.listInquiryWorkspace(ctx, tenant, Operator{ID: 101}, in); err == nil {
-				t.Fatal("new list accepted an inactive customer the old one refused")
+			s, _, tenant := listTestService(t, access)
+			ids := seedInquiries(t, s, tenant, 0)
+			ctx, op := context.Background(), Operator{ID: 101}
+			customers.inactive[11] = true
+			for _, view := range []string{"SALES", "QUOTATIONS"} {
+				t.Run(view, func(t *testing.T) {
+					list, err := s.InquiryWorkspace(ctx, tenant, op, InquiryCommand{Action: "list", View: view, Page: 1, Size: 100})
+					if err != nil {
+						t.Fatal(err)
+					}
+					rows := map[string]InquiryView{}
+					for _, row := range list.Items {
+						rows[row.ID] = row
+					}
+					if list.Total != len(rows) || rows[ids[2]].Body.Customer != "Canonical" || rows[ids[2]].CanEdit != (view == "SALES") {
+						t.Fatalf("active customer affected: total=%d rows=%d", list.Total, len(rows))
+					}
+					detail, err := s.InquiryWorkspace(ctx, tenant, op, InquiryCommand{Action: "get", View: view, ID: ids[1]})
+					if err != nil || detail.Item == nil || detail.Item.ProcurementCount != 1 {
+						t.Fatalf("lost existing quotation: %v", err)
+					}
+					for _, v := range []InquiryView{rows[ids[1]], *detail.Item} {
+						if v.Body.Customer != "Second" || !v.CustomerInactive || v.CanEdit || v.CanWithdraw || v.ReadOnlyReason == "" {
+							t.Fatalf("expected read-only history for inactive customer: %+v", v)
+						}
+					}
+				})
+			}
+			for _, cmd := range []InquiryCommand{
+				{Action: "save", Body: InquiryBody{CustomerID: "11"}},
+				{Action: "submit", ID: ids[3]},
+				{Action: "withdraw", ID: ids[1]},
+			} {
+				cmd.View = "SALES"
+				if _, err := s.InquiryWorkspace(ctx, tenant, op, cmd); apierr.CodeFromError(err) != "MD_CUSTOMER_INACTIVE" {
+					t.Errorf("%s: expected inactive customer error, got %v", cmd.Action, err)
+				}
 			}
 		})
 	}
