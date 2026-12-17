@@ -20,11 +20,10 @@ import (
 	"github.com/sgao19/erp-go/services/shipping/internal/store"
 )
 
-const maxDocumentBytes int64 = 20 * 1024 * 1024
+const maxDocumentBytes int64 = 50 << 20
 
-// Files is the private object store used by shipping documents. File bytes do
-// not pass through the gateway; the application validates the stored object
-// before it records any metadata.
+// Files is the private object store used by shipping documents. The shipping
+// service validates the stored object before recording its metadata.
 type Files interface {
 	PresignPut(context.Context, string) (string, int32, error)
 	PresignDownload(context.Context, string, string) (string, error)
@@ -222,7 +221,7 @@ func (s *Service) RegisterDocument(ctx context.Context, tenantID, scheduleID int
 	}
 	if size <= 0 || size > maxDocumentBytes {
 		_ = s.files.Remove(ctx, key)
-		return store.ShippingDocument{}, apierr.Invalid("SHIPPING_DOCUMENT_SIZE_INVALID", "文件不能为空，且单个文件不能超过 20 MB")
+		return store.ShippingDocument{}, apierr.Invalid("SHIPPING_DOCUMENT_SIZE_INVALID", fmt.Sprintf("文件不能为空，且单个文件不能超过 %d MB", maxDocumentBytes>>20))
 	}
 	if contentType == "" {
 		contentType = "application/octet-stream"

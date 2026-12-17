@@ -45,8 +45,16 @@
       </el-table-column>
     </el-table>
 
-    <el-dialog v-model="uploadOpen" :title="form.replacesDocumentId ? '上传单证新版本' : '上传新单证'" width="560px" destroy-on-close>
-      <el-form label-width="100px">
+    <el-dialog
+      v-model="uploadOpen"
+      :title="form.replacesDocumentId ? '上传单证新版本' : '上传新单证'"
+      width="min(560px, 94vw)"
+      :close-on-click-modal="!uploading"
+      :close-on-press-escape="!uploading"
+      :show-close="!uploading"
+      destroy-on-close
+    >
+      <el-form label-width="100px" :disabled="uploading || !!uploadedKey">
 		<el-alert v-if="form.replacesDocumentId" type="info" :closable="false" show-icon title="新文件将成为下一版本，原版本仍会保留" style="margin-bottom:16px" />
         <el-form-item label="文件分类" required>
           <el-select v-model="form.category" style="width:100%">
@@ -54,15 +62,18 @@
           </el-select>
         </el-form-item>
         <el-form-item label="选择文件" required>
-          <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" @change="selectFile" />
+          <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" :disabled="uploading || !!uploadedKey" @change="selectFile" />
         </el-form-item>
         <el-form-item label="备注">
           <el-input v-model="form.remark" type="textarea" :rows="3" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
+      <el-alert v-if="uploadError" :title="uploadError" type="error" :closable="false" show-icon />
       <template #footer>
-        <el-button @click="uploadOpen=false">取消</el-button>
-        <el-button type="primary" :loading="uploading" @click="upload">上传</el-button>
+        <el-button :disabled="uploading" @click="uploadOpen=false">取消</el-button>
+        <el-button type="primary" :loading="uploading" @click="upload">
+          {{ stage ? uploadStageLabels[stage] : uploadedKey ? '重试登记' : '上传' }}
+        </el-button>
       </template>
     </el-dialog>
   </div>
@@ -71,7 +82,8 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { get, post } from '../api'
+import { get, post, quietErrors } from '../api'
+import { relayFailureReason, relayTimedOut, uploadViaRelay } from '../lib/storageRelay'
 import type { ShippingDocument } from '../shipping'
 import { useAuthStore } from '../stores/auth'
 
@@ -79,12 +91,21 @@ const props = defineProps<{ scheduleId: string }>()
 const emit = defineEmits<{ changed: [] }>()
 const auth = useAuthStore()
 const loading = ref(false)
-const uploading = ref(false)
+const uploadStageLabels = {
+  presign: '正在获取上传地址',
+  transfer: '正在传输文件',
+  register: '正在登记单证',
+}
+const stage = ref<keyof typeof uploadStageLabels>()
+const uploading = computed(() => stage.value !== undefined)
+const uploadedKey = ref('')
+const uploadError = ref('')
+const maxDocumentMB = 50
+const registrationTimeoutMS = 60_000
 const uploadOpen = ref(false)
 const selectedFile = ref<File>()
 const documents = ref<ShippingDocument[]>([])
 const form = reactive({ category: 'OTHER', remark: '', replacesDocumentId: '' })
-let pendingUpload: { file: File; key: string; category: string; remark: string; replacesDocumentId: string } | undefined
 
 const canView = computed(() => auth.can('shipping:document:view'))
 const canDownload = computed(() => auth.can('shipping:document:download'))
@@ -113,40 +134,73 @@ function openUpload(previous?: ShippingDocument) {
   form.remark = ''
   form.replacesDocumentId = previous?.id ?? ''
   selectedFile.value = undefined
-  pendingUpload = undefined
+  uploadedKey.value = ''
+  uploadError.value = ''
   uploadOpen.value = true
 }
 
 function selectFile(event: Event) {
   selectedFile.value = (event.target as HTMLInputElement).files?.[0]
-  pendingUpload = undefined
+  uploadedKey.value = ''
+  uploadError.value = ''
 }
 
+// These rejections mean the object is missing or was removed during validation.
+const rejectedUploadCodes = new Set([
+  'SHIPPING_DOCUMENT_NOT_UPLOADED',
+  'SHIPPING_DOCUMENT_SIZE_INVALID',
+  'SHIPPING_DOCUMENT_TYPE_INVALID',
+  'SHIPPING_DOCUMENT_CONTENT_INVALID',
+  'SHIPPING_DOCUMENT_CONTENT_UNREADABLE',
+])
+
 async function upload() {
+  if (uploading.value) return
   const file = selectedFile.value
   if (!file) return ElMessage.warning('请选择要上传的文件')
-  if (file.size <= 0 || file.size > 20 * 1024 * 1024) return ElMessage.warning('文件不能为空，且不能超过 20 MB')
-  uploading.value = true
-  try {
-    if (!pendingUpload || pendingUpload.file !== file || pendingUpload.category !== form.category || pendingUpload.remark !== form.remark || pendingUpload.replacesDocumentId !== form.replacesDocumentId) {
-      const signed = await post<{ fileKey: string; uploadUrl: string }>(`/shipping/schedules/${props.scheduleId}/documents/presign`, { fileName: file.name })
-      const result = await fetch(signed.uploadUrl, { method: 'PUT', body: file, headers: { 'Content-Type': file.type || 'application/octet-stream' } })
-      if (!result.ok) throw new Error(`对象存储上传失败（${result.status}）`)
-      pendingUpload = { file, key: signed.fileKey, category: form.category, remark: form.remark, replacesDocumentId: form.replacesDocumentId }
-    }
-    await post(`/shipping/schedules/${props.scheduleId}/documents`, {
-      fileKey: pendingUpload.key, fileName: file.name, category: form.category,
-      remark: form.remark,
-      ...(form.replacesDocumentId ? { replacesDocumentId: form.replacesDocumentId } : {}),
-    })
-    pendingUpload = undefined
-    ElMessage.success(form.replacesDocumentId ? '单证新版本已上传，旧版本已保留' : '单证已上传')
-    uploadOpen.value = false
-    await load()
-    emit('changed')
-  } finally {
-    uploading.value = false
+  if (file.size <= 0 || file.size > maxDocumentMB * 1024 * 1024) {
+    return ElMessage.warning('文件不能为空，且不能超过 ' + maxDocumentMB + ' MB')
   }
+
+  const endpoint = '/shipping/schedules/' + props.scheduleId + '/documents'
+  const { category, remark, replacesDocumentId } = form
+  uploadError.value = ''
+  try {
+    if (!uploadedKey.value) {
+      stage.value = 'presign'
+      const signed = await post<{ fileKey: string; uploadUrl: string }>(endpoint + '/presign', { fileName: file.name }, quietErrors)
+      stage.value = 'transfer'
+      await uploadViaRelay(signed.uploadUrl, file)
+      uploadedKey.value = signed.fileKey
+    }
+    stage.value = 'register'
+    await post(endpoint, {
+      fileKey: uploadedKey.value, fileName: file.name, category, remark,
+      ...(replacesDocumentId ? { replacesDocumentId } : {}),
+    }, { ...quietErrors, timeout: registrationTimeoutMS })
+  } catch (error) {
+    const reason = relayTimedOut(error) ? '请求超时，请稍后重试' : relayFailureReason(error) || '请稍后重试'
+    if (stage.value === 'presign') {
+      uploadError.value = '获取上传地址失败：' + reason
+    } else if (stage.value === 'transfer') {
+      uploadError.value = '文件传输失败：' + reason
+    } else {
+      const code = (error as { code?: string } | null)?.code ?? ''
+      if (rejectedUploadCodes.has(code)) uploadedKey.value = ''
+      uploadError.value = uploadedKey.value
+        ? '文件已上传，单证登记失败：' + reason
+        : '单证登记失败：' + reason
+    }
+    return
+  } finally {
+    stage.value = undefined
+  }
+
+  uploadedKey.value = ''
+  ElMessage.success(replacesDocumentId ? '单证新版本已上传，旧版本已保留' : '单证已上传')
+  uploadOpen.value = false
+  await load()
+  emit('changed')
 }
 
 function canPreview(row: ShippingDocument) {
