@@ -13,7 +13,7 @@
       </template>
       <el-form-item label="备注"><el-input v-model="form.note" type="textarea" :rows="2" /></el-form-item>
     </el-form>
-    <template #footer><el-button @click="open=false">取消</el-button><el-button type="primary" :loading="saving" @click="save">更新进度</el-button></template>
+    <template #footer><slot name="help" /><el-button @click="open=false">取消</el-button><el-button type="primary" :loading="saving" @click="save">更新进度</el-button></template>
   </el-dialog>
 </template>
 

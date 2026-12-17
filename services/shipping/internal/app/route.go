@@ -763,6 +763,9 @@ func (s *Service) UpdateProgress(ctx context.Context, tenantID, id int64, in Pro
 		oldStatus := node.NodeStatus
 		progress := ""
 		switch in.Action {
+		case "RECORD_HISTORICAL_ATD":
+			out = current
+			return recordHistoricalATD(ctx, tx, q, current, node, in, op)
 		case "APPROACH":
 			if node.NodeType != "ORIGIN" {
 				dispatched, err := recordedDispatch(ctx, tx, current)
@@ -956,7 +959,9 @@ func (s *Service) UpdateProgress(ctx context.Context, tenantID, id int64, in Pro
 	if err != nil {
 		return store.ShippingSchedule{}, nil, nil, err
 	}
-	s.wakeReminderWorker()
+	if in.Action != "RECORD_HISTORICAL_ATD" {
+		s.wakeReminderWorker()
+	}
 	route, err := s.q.ListRouteNodes(ctx, store.ListRouteNodesParams{TenantID: tenantID, ScheduleID: id})
 	if err != nil {
 		return store.ShippingSchedule{}, nil, nil, err
