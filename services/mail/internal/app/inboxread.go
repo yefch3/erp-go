@@ -143,6 +143,39 @@ func threadRowsFromView(rows []store.ListThreadsByViewRow) []threadRow {
 	return out
 }
 
+// The default UI order is unread first, newest first within each group.
+// Keep the wire cursor identical to the general sorter, including microseconds.
+func (s *Service) sortedThreads(ctx context.Context, p store.ListThreadsByViewSortedParams) ([]store.ListThreadsByViewSortedRow, error) {
+	if p.AccountID == nil || p.SortBy != "date" || p.SortDir != "desc" || p.StarFirst || !p.UnreadFirst {
+		return s.q.ListThreadsByViewSorted(ctx, p)
+	}
+	q := store.ListThreadsUnreadFirstParams{
+		TenantID: p.TenantID, OwnerID: p.OwnerID, AccountID: *p.AccountID, View: p.View,
+		UnreadOnly: p.UnreadOnly, CursorID: p.CursorID, RowLimit: p.RowLimit,
+	}
+	if p.CursorKey != nil {
+		key := *p.CursorKey
+		if len(key) != 21 || (key[0] != '0' && key[0] != '1') {
+			return nil, errBadCursor()
+		}
+		at, err := time.Parse("20060102150405.000000", key[1:15]+"."+key[15:])
+		if err != nil {
+			return nil, errBadCursor()
+		}
+		q.CursorUnread = key[0] == '1'
+		q.CursorAt = pgtype.Timestamptz{Time: at, Valid: true}
+	}
+	page, err := s.q.ListThreadsUnreadFirst(ctx, q)
+	if err != nil {
+		return nil, err
+	}
+	rows := make([]store.ListThreadsByViewSortedRow, len(page))
+	for i, row := range page {
+		rows[i] = store.ListThreadsByViewSortedRow(row)
+	}
+	return rows, nil
+}
+
 func threadRowsFromSorted(rows []store.ListThreadsByViewSortedRow) []threadRow {
 	out := make([]threadRow, 0, len(rows))
 	for _, r := range rows {
@@ -351,7 +384,7 @@ func (s *Service) ListInbound(ctx context.Context, tenantID, ownerID, accountID 
 		if err != nil {
 			return InboundPage{}, err
 		}
-		sorted, err := s.q.ListThreadsByViewSorted(ctx, store.ListThreadsByViewSortedParams{
+		sorted, err := s.sortedThreads(ctx, store.ListThreadsByViewSortedParams{
 			TenantID: tenantID, OwnerID: ownerID, AccountID: acct, View: view,
 			SortBy: sort.By, SortDir: sort.Dir,
 			StarFirst: sort.StarFirst, UnreadFirst: sort.UnreadFirst,
