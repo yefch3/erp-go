@@ -1,5 +1,5 @@
 <template>
- <div class="comparison-specification">
+ <div class="comparison-specification" v-bind="$attrs">
   <strong v-if="!hideName">{{productName||'—'}}</strong>
   <span ref="content" class="specification-preview">{{text||'—'}}</span>
   <el-button v-if="overflowing" link type="primary" class="specification-more" @click="open=true">{{t('inquiryWorkspace.offer.viewFullProductDescription')}}</el-button>
@@ -13,6 +13,7 @@
 import {ref,onMounted,onBeforeUnmount,watch,nextTick} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {ElMessage} from 'element-plus'
+defineOptions({inheritAttrs:false})
 const props=defineProps<{productName:string;text:string;hideName?:boolean}>()
 const {t}=useI18n(),content=ref<HTMLElement|null>(null),overflowing=ref(false),open=ref(false)
 let observer:ResizeObserver|undefined
