@@ -31,8 +31,12 @@ func (s *Service) confirmOffer(ctx context.Context, op grpcx.Operator, id int64,
 	}
 	ownerName := view.Source.Owner
 	for _, line := range b.Lines {
-		if strings.TrimSpace(line.UnitPrice) == "" {
+		unitPrice, err := decimal.NewFromString(strings.TrimSpace(line.UnitPrice))
+		if err != nil || unitPrice.IsNegative() {
 			return apierr.Invalid("OFFER_PRICE_REQUIRED", "请在客户选定物流后核对最终单价，再确认成交")
+		}
+		if err := validateDealPricePrecision(unitPrice); err != nil {
+			return err
 		}
 	}
 	if len(b.Transports) > 0 && b.Incoterm != "FOB" {
