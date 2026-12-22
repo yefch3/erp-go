@@ -42,6 +42,19 @@ export function formatCfrUnitPrice(value?:string){
   return Number.isFinite(parsed)?parsed.toFixed(2):raw
 }
 
+export function dealPriceIssue(value: string): 'invalidPrice' | 'pricePrecision' | undefined {
+  const raw = value.trim()
+  const match = /^([+-]?)(\d*)(?:\.(\d*))?(?:[eE]([+-]?\d+))?$/.exec(raw)
+  if (!match || !(match[2] || match[3]) || !Number.isFinite(Number(raw))) return 'invalidPrice'
+
+  const fraction = match[3] || ''
+  const digits = (match[2] + fraction).replace(/0+$/, '')
+  if (!digits) return
+  if (match[1] === '-') return 'invalidPrice'
+  const trailingZeros = match[2].length + fraction.length - digits.length
+  if (fraction.length - Number(match[4] || '0') - trailingZeros > 2) return 'pricePrecision'
+}
+
 export function offerProductTotal(lines:OfferLine[]){
   let cents=0n
   for(const line of lines){

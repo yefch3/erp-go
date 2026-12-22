@@ -1,5 +1,5 @@
 <template>
- <section v-loading="busy" class="quote-workspace" :class="{'compare-mode':isCompare,'customer-mode':!isCompare}">
+ <section ref="workspace" v-loading="busy" class="quote-workspace" :class="{'compare-mode':isCompare,'customer-mode':!isCompare}">
   <el-alert v-if="error" :title="error" type="error" :closable="false" show-icon/>
   <template v-if="offer">
    <template v-if="isCompare">
@@ -130,7 +130,7 @@
         <th>{{t('inquiryWorkspace.offer.calculatedCustomerPrice')}}</th>
         <th>{{t('inquiryWorkspace.offer.customerQuotePrice')}}</th>
        </tr></thead>
-       <tbody><tr v-for="row in group.rows" :key="selectionKey({productId:row.product.id,category:row.category,quoteId:row.quote.id})">
+       <tbody><tr v-for="row in group.rows" :key="customerRowKey(row)" :data-offer-row="customerRowKey(row)" :class="{'confirmation-invalid-row': flaggedRow===customerRowKey(row)}">
         <td :data-label="t('inquiryWorkspace.offer.customerSelectedPlan')"><el-checkbox :aria-label="t('inquiryWorkspace.offer.customerSelectedPlan')+' · '+row.product.product" :model-value="customerPlanAccepted(row)" :disabled="!editable" @change="chooseAccepted(row,!!$event)">{{t(customerPlanAccepted(row)?'inquiryWorkspace.offer.planSelected':'inquiryWorkspace.offer.planPending')}}</el-checkbox></td>
         <td :data-label="t('inquiryWorkspace.offer.productDescription')"><ComparisonSpecification :product-name="row.product.product" :text="comparisonSpecificationSentence(row.product)" hide-name/></td>
         <td :data-label="t('inquiryWorkspace.offer.qtyUnit')">{{formatQuantity(row.product.quantity)}} {{row.product.unit}}</td>
@@ -154,14 +154,14 @@
          </el-popover>
         </td>
         <td :data-label="t('inquiryWorkspace.offer.calculatedCustomerPrice')">USD {{formatCfrUnitPrice(initialCalculatedPrice(row))||'—'}} / {{row.product.unit}}</td>
-        <td :data-label="t('inquiryWorkspace.offer.customerQuotePrice')"><el-input v-model="negotiationFor(row).proposedPrice" size="small" :disabled="!editable" inputmode="decimal" :aria-label="t('inquiryWorkspace.offer.customerQuotePrice')+' · '+row.product.product" :title="t('inquiryWorkspace.offer.customerQuotePricePlaceholder')" placeholder="—" @blur="normalizeProposedPrice(row)"><template #prepend>USD</template></el-input></td>
+        <td :data-label="t('inquiryWorkspace.offer.customerQuotePrice')"><el-input v-model="negotiationFor(row).proposedPrice" size="small" @update:model-value="clearConfirmationIssue" :disabled="!editable" inputmode="decimal" :aria-label="t('inquiryWorkspace.offer.customerQuotePrice')+' · '+row.product.product" :title="t('inquiryWorkspace.offer.customerQuotePricePlaceholder')" placeholder="—" @blur="normalizeProposedPrice(row)"><template #prepend>USD</template></el-input></td>
        </tr></tbody>
       </table>
      </div>
     </section>
     <section class="document-panel"><div><h3>{{t('inquiryWorkspace.offer.customerQuotationDocument')}}</h3><p>{{t('inquiryWorkspace.offer.documentHint')}}</p></div><div class="document-actions"><label>{{t('inquiryWorkspace.offer.documentLanguage')}}<el-select v-model="offer.body.documentLanguage" :disabled="!editable"><el-option v-for="option in documentLanguages" :key="option.value" :value="option.value" :label="option.label"/></el-select></label><el-tooltip :content="documentTooltip"><span><el-button :disabled="!canGenerateDocument" :loading="busy" type="primary" @click="generateDocument">{{t('inquiryWorkspace.offer.generateDocument')}}</el-button></span></el-tooltip></div></section>
    </template>
-   <footer class="workspace-footer"><div><strong>{{t(isCompare?'inquiryWorkspace.offer.compareSummary':'inquiryWorkspace.offer.customerSummary',isCompare?{products:selections.length,logistics:selectedFreightQuoteIds.length}:customerSelectionCounts)}}</strong><small>{{t(dirty?'inquiryWorkspace.offer.unsaved':isCompare?'inquiryWorkspace.offer.compareFooterHint':'inquiryWorkspace.offer.offerFooterHint')}}</small></div><div class="footer-actions"><el-button @click="refreshSources" :disabled="busy">{{t('inquiryWorkspace.offer.refreshSources')}}</el-button><el-button v-if="!isCompare" @click="emit('navigate','quotes')">{{t('inquiryWorkspace.offer.backToCompare')}}</el-button><el-button v-if="editable" @click="persist(false)">{{t(isCompare?'inquiryWorkspace.offer.saveSelection':'inquiryWorkspace.offer.saveQuoteInfo')}}</el-button><el-button v-if="isCompare&&editable" type="primary" :disabled="!selections.length" @click="persist(true)">{{t(customerRows.length?'inquiryWorkspace.offer.updateCustomerSelection':'inquiryWorkspace.offer.addToCustomerQuote')}}</el-button><el-button v-if="!isCompare&&editable" type="success" :disabled="busy||(offer.body.categoryWorkflow?!customerRows.length:!offer.body.lines.length)" @click="confirmCustomerContract">{{t('contractRepair.confirm')}}</el-button><el-button v-if="offer.contractId&&offer.contractId!=='0'" type="primary" @click="router.push({path:'/contracts',query:{id:offer.contractId}})">{{t('inquiryWorkspace.offer.openContract')}}</el-button></div></footer>
+   <footer class="workspace-footer"><p v-if="!isCompare && confirmationError" class="confirmation-error" role="alert">{{confirmationError}}</p><div><strong>{{t(isCompare?'inquiryWorkspace.offer.compareSummary':'inquiryWorkspace.offer.customerSummary',isCompare?{products:selections.length,logistics:selectedFreightQuoteIds.length}:customerSelectionCounts)}}</strong><small>{{t(dirty?'inquiryWorkspace.offer.unsaved':isCompare?'inquiryWorkspace.offer.compareFooterHint':'inquiryWorkspace.offer.offerFooterHint')}}</small></div><div class="footer-actions"><el-button @click="refreshSources" :disabled="busy">{{t('inquiryWorkspace.offer.refreshSources')}}</el-button><el-button v-if="!isCompare" @click="emit('navigate','quotes')">{{t('inquiryWorkspace.offer.backToCompare')}}</el-button><el-button v-if="editable" @click="persist(false)">{{t(isCompare?'inquiryWorkspace.offer.saveSelection':'inquiryWorkspace.offer.saveQuoteInfo')}}</el-button><el-button v-if="isCompare&&editable" type="primary" :disabled="!selections.length" @click="persist(true)">{{t(customerRows.length?'inquiryWorkspace.offer.updateCustomerSelection':'inquiryWorkspace.offer.addToCustomerQuote')}}</el-button><el-button v-if="!isCompare&&editable" type="success" :disabled="busy||confirming||(offer.body.categoryWorkflow?!customerRows.length:!offer.body.lines.length)" @click="confirmCustomerContract">{{t('contractRepair.confirm')}}</el-button><el-button v-if="offer.contractId&&offer.contractId!=='0'" type="primary" @click="openConfirmedContract(offer.contractId)">{{t('inquiryWorkspace.offer.openContract')}}</el-button></div></footer>
   </template>
   <el-dialog :model-value="!!preview" :title="t(preview?.kind==='LOGISTICS'?'inquiryWorkspace.offer.logisticsOriginalQuote':'inquiryWorkspace.offer.supplierOriginalQuote')" width="min(1000px,95vw)" @close="preview=null">
    <template v-if="preview">
@@ -204,15 +204,15 @@
  </section>
 </template>
 <script setup lang="ts">
-import {computed,ref,watch,onBeforeUnmount} from 'vue'
+import {computed,nextTick,ref,watch,onBeforeUnmount} from 'vue'
 import {useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import {suggestPaymentTerms} from '../lib/paymentTermOptions'
-import {post,quietErrors,saveBlob} from '../api'
+import {get,post,quietErrors,saveBlob} from '../api'
 import {productTemplateValue,type Quote,type Product,type Price} from '../lib/inquiryWorkspace'
 import type {Offer,CategorySelection,OfferSelectionSnapshot,CategoryCalculation,OfferNegotiation} from '../lib/customerOffer'
-import {formatCfrUnitPrice,offerSpecification as specification} from '../lib/customerOffer'
+import {dealPriceIssue,formatCfrUnitPrice,offerSpecification as specification} from '../lib/customerOffer'
 import {freightProductKey,freightCovers,commonProductFreight,applyProductFreight,productFreightPriceLabel,productFreightPriceSummary} from '../lib/productFreight'
 import {latestCalculation} from '../lib/latestCalculation'
 import {automaticOfferInputKey,offerCalculationIssue,readyOfferCalculationBody} from '../lib/automaticOfferCalculation'
@@ -223,6 +223,10 @@ import {offerSourceChanges} from '../lib/offerSourceChanges'
 const props=defineProps<{caseId:string;sourceVersion?:string;mode:'compare'|'offer'}>()
 const emit=defineEmits<{navigate:[tab:string]}>()
 const router=useRouter(),{t,locale}=useI18n(),offer=ref<Offer|null>(null),busy=ref(false),error=ref(''),search=ref(''),preview=ref<Quote|null>(null),savedBody=ref('')
+const workspace=ref<HTMLElement>()
+const confirmationError=ref('')
+const flaggedRow=ref('')
+const confirming=ref(false)
 const showEmptyCategories=ref(false)
 const automaticPending=ref(false),automaticError=ref('')
 const productFreightChoices=ref<Record<string,{id:string;version?:number}>>({})
@@ -292,8 +296,11 @@ function selectedProductCount(category:string){return new Set(rowsFor(category).
 function snapshotRow(s:OfferSelectionSnapshot):Candidate{return{product:s.product,quote:s.quote,category:s.category,price:s.quote.body.prices?.find(p=>p.productId===s.productId)||{productId:s.productId,price:'',delivery:'',remark:''}}}
 const customerRows=computed(()=>offer.value?.body.customerSelections?.map(snapshotRow)||[])
 const acceptedCustomerPlans=computed(()=>new Set(offer.value?.body.negotiations?.filter(n=>n.status==='AGREED').map(selectionKey)))
+function customerRowKey(row:Candidate){
+ return selectionKey({productId:row.product.id,category:row.category,quoteId:row.quote.id})
+}
 function customerPlanAccepted(row:Candidate){
- return acceptedCustomerPlans.value.has(selectionKey({productId:row.product.id,category:row.category,quoteId:row.quote.id}))
+ return acceptedCustomerPlans.value.has(customerRowKey(row))
 }
 const customerSelectionCounts=computed(()=>{
  const rows=customerRows.value
@@ -340,6 +347,7 @@ let sequence=0
 async function refreshSources(){if(busy.value)return;const request=++sequence;busy.value=true;error.value='';try{const next=prepare(await post<Offer>('/customer-offer',{action:'get',caseId:props.caseId},quietErrors));if(request!==sequence)return;if(offer.value&&dirty.value){if(next.revision!==offer.value.revision){error.value=t('inquiryWorkspace.offer.concurrentUpdate');return}offer.value.source=next.source;offer.value.canEdit=next.canEdit}else{savedBody.value=JSON.stringify(next.body);offer.value=next}}catch(e){error.value=(e as Error).message||t('inquiryWorkspace.offer.loadFailed')}finally{if(request===sequence)busy.value=false}}
 function chooseAccepted(row:Candidate,yes:boolean){
  if(!offer.value)return
+ clearConfirmationIssue()
  if(yes)for(const n of offer.value.body.negotiations||[])if(n.productId===row.product.id&&n.status==='AGREED')n.status='QUOTED'
  negotiationFor(row).status=yes?'AGREED':'QUOTED'
 }
@@ -357,16 +365,110 @@ function chooseAllAccepted(rows:Candidate[],yes:boolean){
   if(!customerPlanAccepted(row))chooseAccepted(row,true)
  }
 }
-async function confirmCustomerContract(){
- if(!offer.value||busy.value)return
- try{await ElMessageBox.confirm(t('contractRepair.confirmHint'),t('contractRepair.confirmTitle'))}catch{return}
- busy.value=true;error.value=''
- try{
-  if(dirty.value){offer.value=prepare(await post<Offer>('/customer-offer',{action:'save',caseId:props.caseId,revision:offer.value.revision,body:offer.value.body},quietErrors));savedBody.value=JSON.stringify(offer.value.body)}
-  offer.value=prepare(await post<Offer>('/customer-offer',{action:'confirm',caseId:props.caseId,revision:offer.value.revision},quietErrors))
-  savedBody.value=JSON.stringify(offer.value.body)
-  await router.push({path:'/contracts',query:{id:offer.value.contractId}})
- }catch(e){error.value=(e as Error).message||t('contractRepair.failed')}finally{busy.value=false}
+function clearConfirmationIssue() {
+  confirmationError.value = ''
+  flaggedRow.value = ''
+}
+
+async function showConfirmationIssue(message: string, row?: Candidate, focus?: 'checkbox' | 'text') {
+  confirmationError.value = message
+  flaggedRow.value = row ? customerRowKey(row) : ''
+  if (!row || !focus) return
+  await nextTick()
+  const target = Array.from(workspace.value?.querySelectorAll<HTMLElement>('[data-offer-row]') ?? [])
+    .find(element => element.dataset.offerRow === flaggedRow.value)
+  target?.scrollIntoView({ block: 'center', inline: 'nearest' })
+  target?.querySelector<HTMLInputElement>('input[type="' + focus + '"]')?.focus({ preventScroll: true })
+}
+
+function checkFinalSelection(current: Offer) {
+  if (!current.body.categoryWorkflow) {
+    for (const line of current.body.lines) {
+      const issue = dealPriceIssue(line.unitPrice)
+      if (issue) return { message: t('contractRepair.' + issue, { product: line.product }) }
+    }
+    return
+  }
+
+  const selected = new Map<string, Candidate>()
+  for (const row of customerRows.value.filter(customerPlanAccepted)) {
+    if (selected.has(row.product.id)) {
+      return { message: t('contractRepair.onePlan', { product: row.product.product }), row, focus: 'checkbox' as const }
+    }
+    selected.set(row.product.id, row)
+  }
+
+  const missing = customerRows.value.find(row => !selected.has(row.product.id))
+  if (missing) {
+    return { message: t('contractRepair.onePlan', { product: missing.product.product + ' · ' + specificationSentence(missing.product) }), row: missing, focus: 'checkbox' as const }
+  }
+
+  for (const row of selected.values()) {
+    const issue = dealPriceIssue(effectiveCustomerPrice(row))
+    if (issue) return { message: t('contractRepair.' + issue, { product: row.product.product + ' · ' + specificationSentence(row.product) }), row, focus: 'text' as const }
+  }
+}
+
+async function openConfirmedContract(id: string, announce = false) {
+  clearConfirmationIssue()
+  try {
+    const { contract } = await get<{ contract: { contractNo: string } }>('/contracts/' + id, undefined, quietErrors)
+    if (announce) ElMessage.success(t('contractRepair.created', { number: contract.contractNo }))
+    await router.push({ path: '/contracts', query: { id } })
+  } catch (e) {
+    const reason = (e as Error | null)?.message || t('contractRepair.checkContractAccess')
+    confirmationError.value = t('contractRepair.createdCannotOpen', { reason })
+  }
+}
+
+async function confirmCustomerContract() {
+  if (!offer.value || busy.value || confirming.value) return
+  clearConfirmationIssue()
+  const issue = checkFinalSelection(offer.value)
+  if (issue) {
+    await showConfirmationIssue(issue.message, issue.row, issue.focus)
+    return
+  }
+
+  const caseId = props.caseId
+  confirming.value = true
+  try {
+    await ElMessageBox.confirm(t('contractRepair.confirmHint'), t('contractRepair.confirmTitle'))
+  } catch {
+    return
+  } finally {
+    confirming.value = false
+  }
+  if (props.caseId !== caseId || !offer.value || busy.value) return
+
+  busy.value = true
+  error.value = ''
+  let saving = dirty.value
+  try {
+    if (saving) {
+      const saved = await post<Offer>('/customer-offer', { action: 'save', caseId, revision: offer.value.revision, body: offer.value.body }, quietErrors)
+      if (props.caseId !== caseId) return
+      offer.value = prepare(saved)
+      savedBody.value = JSON.stringify(offer.value.body)
+      saving = false
+    }
+    const confirmed = await post<Offer>('/customer-offer', { action: 'confirm', caseId, revision: offer.value.revision }, quietErrors)
+    if (props.caseId !== caseId) return
+    if (!/^[1-9]\d*$/.test(confirmed.contractId)) {
+      confirmationError.value = t('contractRepair.failed')
+      return
+    }
+    offer.value = prepare(confirmed)
+    savedBody.value = JSON.stringify(offer.value.body)
+    await openConfirmedContract(confirmed.contractId, true)
+  } catch (e) {
+    if (props.caseId !== caseId) return
+    confirmationError.value = t(saving ? 'contractRepair.saveFailed' : 'contractRepair.confirmFailed', {
+      reason: (e as Error | null)?.message || t('contractRepair.failed'),
+    })
+  } finally {
+    if (props.caseId === caseId) busy.value = false
+  }
 }
 function calculationIssueText(issue:string){
  const field=({quoteFx:'exchangeRate',portCharge:'portChargeUnitPrice',inlandFreight:'productInlandFreightUnitPrice',loss:'lossUnitPrice',interestRate:'annualInterestRate',interestDays:'interestDays'} as Record<string,string>)[issue]
@@ -429,7 +531,7 @@ async function generateDocument(){if(!offer.value||busy.value||!canGenerateDocum
 async function persist(stage:boolean){if(!offer.value||busy.value)return;if(hasMultipleSpecificationSuppliers(selections.value)){error.value=t('inquiryWorkspace.offer.reselectSingleSupplier');return;}if(stage&&customerRows.value.length){try{await ElMessageBox.confirm(t('inquiryWorkspace.offer.updateSelectionConfirm'),t('inquiryWorkspace.offer.updateSelectionTitle'),{confirmButtonText:t('inquiryWorkspace.offer.updateSelection'),cancelButtonText:t('inquiryWorkspace.offer.returnToReview'),type:'info'})}catch{return}}
  if(!await ensureAutomaticCalculation()||busy.value||!offer.value)return
  busy.value=true;error.value='';try{const body={...offer.value.body,categoryWorkflow:true,pricingSnapshot:'',lines:offer.value.body.lines.map(l=>({...l,calculatedPrice:'',unitPrice:'',amount:''}))};offer.value=prepare(await post<Offer>('/customer-offer',{action:stage?'stage_selections':'save',caseId:props.caseId,revision:offer.value.revision,body},quietErrors));savedBody.value=JSON.stringify(offer.value.body);ElMessage.success(t(stage?'inquiryWorkspace.offer.staged':'inquiryWorkspace.offer.saved'));if(stage)emit('navigate','offer')}catch(e){error.value=(e as Error).message||t('inquiryWorkspace.offer.saveFailed');ElMessage.error(error.value)}finally{busy.value=false}}
-watch(()=>props.caseId,()=>{sequence++;showEmptyCategories.value=false;automaticTask.cancel();automaticError.value='';productFreightChoices.value={};offer.value=null;savedBody.value='';busy.value=false;void refreshSources()},{immediate:true})
+watch(()=>props.caseId,()=>{clearConfirmationIssue();sequence++;showEmptyCategories.value=false;automaticTask.cancel();automaticError.value='';productFreightChoices.value={};offer.value=null;savedBody.value='';busy.value=false;void refreshSources()},{immediate:true})
 watch(()=>props.sourceVersion,()=>{void refreshSources()})
 </script>
 <style scoped>
@@ -632,4 +734,6 @@ watch(()=>props.sourceVersion,()=>{void refreshSources()})
 .customer-mode .customer-fields :deep(.el-form-item){margin-bottom:0;min-width:0}
 .customer-mode .customer-fields :deep(.el-date-editor){width:100%;max-width:100%}
 .customer-mode .workspace-footer{flex-wrap:wrap}
+.confirmation-error{flex-basis:100%;margin:0;color:var(--el-color-danger);overflow-wrap:anywhere}
+.confirmation-invalid-row td{background:var(--el-color-danger-light-9)}
 </style>

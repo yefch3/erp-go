@@ -7,6 +7,13 @@ import (
 	"github.com/shopspring/decimal"
 )
 
+func validateDealPricePrecision(unitPrice decimal.Decimal) error {
+	if !unitPrice.Equal(unitPrice.Truncate(2)) {
+		return apierr.Invalid("OFFER_ACCEPTED_PRICE_PRECISION", "成交单价最多保留两位小数")
+	}
+	return nil
+}
+
 // Confirm the staged customer snapshot, never all alternative supplier quotes.
 // One AGREED alternative is required for each staged inquiry product/specification.
 func categoryContractBody(b OfferBody) (OfferBody, error) {
@@ -46,11 +53,11 @@ func categoryContractBody(b OfferBody) (OfferBody, error) {
 		if pe != nil || unitPrice.IsNegative() || qe != nil || !qty.IsPositive() || strings.TrimSpace(s.Product.Unit) == "" || strings.TrimSpace(s.Product.Product) == "" {
 			return b, apierr.Invalid("OFFER_ACCEPTED_LINE", "请核对成交产品名称、单位、数量和最终对客单价")
 		}
-		if unitPrice.Exponent() < -4 {
-			return b, apierr.Invalid("OFFER_ACCEPTED_PRICE_PRECISION", "成交单价最多保留四位小数")
+		if err := validateDealPricePrecision(unitPrice); err != nil {
+			return b, err
 		}
 		amount := qty.Mul(unitPrice).Round(2)
-		lines = append(lines, OfferLine{OfferProduct: s.Product, FactoryQuoteID: s.QuoteID, UnitPrice: unitPrice.StringFixed(4), Amount: amount.StringFixed(2)})
+		lines = append(lines, OfferLine{OfferProduct: s.Product, FactoryQuoteID: s.QuoteID, UnitPrice: unitPrice.StringFixed(2), Amount: amount.StringFixed(2)})
 		total = total.Add(amount)
 		selected[n.ProductID] = true
 	}

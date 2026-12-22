@@ -8,11 +8,16 @@ func TestCategoryContractUsesOnlyAgreedSnapshot(t *testing.T) {
 	body := OfferBody{CustomerSelections: []OfferSelectionSnapshot{
 		{OfferCategorySelection: a, Product: OfferProduct{ID: "p1", Product: "HRC", Specification: "3mm", Quantity: "100", Unit: "MT"}},
 		{OfferCategorySelection: b, Product: OfferProduct{ID: "p1", Product: "HRC", Specification: "3mm", Quantity: "100", Unit: "MT"}},
-	}, Negotiations: []OfferNegotiation{{OfferCategorySelection: a, Status: "AGREED", ProposedPrice: "12.3456"}, {OfferCategorySelection: b, Status: "QUOTED", ProposedPrice: "15"}}}
+	}, Negotiations: []OfferNegotiation{{OfferCategorySelection: a, Status: "AGREED", ProposedPrice: "12.3400"}, {OfferCategorySelection: b, Status: "QUOTED", ProposedPrice: "15"}}}
 	got, err := categoryContractBody(body)
-	if err != nil || len(got.Lines) != 1 || got.Total != "1234.56" || got.Lines[0].FactoryQuoteID != "q1" || got.Currency != "USD" {
+	if err != nil || len(got.Lines) != 1 || got.Total != "1234.00" || got.Lines[0].UnitPrice != "12.34" || got.Lines[0].FactoryQuoteID != "q1" || got.Currency != "USD" {
 		t.Fatalf("%+v %v", got, err)
 	}
+	body.Negotiations[0].ProposedPrice = "12.341"
+	if _, err = categoryContractBody(body); err == nil {
+		t.Fatal("accepted a third significant decimal place")
+	}
+	body.Negotiations[0].ProposedPrice = "12.34"
 	body.Negotiations[1].Status = "AGREED"
 	if _, err = categoryContractBody(body); err == nil {
 		t.Fatal("accepted duplicate product quantities")
