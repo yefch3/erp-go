@@ -3,6 +3,7 @@ package app
 import (
 	"archive/zip"
 	"bytes"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -134,5 +135,61 @@ func TestSpreadsheetSourceRecognizesRequestedTonnage(t *testing.T) {
 	_, err = SpreadsheetSourceRows(makeBook(strings.Replace(sheet, "<v>8</v>", "<v>999</v>", 1)))
 	if err == nil || !strings.Contains(err.Error(), "invalid shared string index") {
 		t.Fatalf("invalid nonempty shared string index = %v", err)
+	}
+}
+
+// #797: preserve even identical specs with distinct quantities and exclude the total.
+func TestCompactTemplateSheetSpecifications(t *testing.T) {
+	rows := [][]string{
+		{"ITEM", "Width (MM)", "Length (MM)", "Invoicing Thickness (MM)(Real)", "Weight per Sheet(Avg)", "Sheets per MT (Actual weight)", "Tons(MT) Requirement"},
+		{"GALVANIZED", "800", "3600", "0.14", "2.94", "340", "250"},
+		{"GALVANIZED", "800", "3600", "0.18", "4.17", "240", "120"},
+		{"GALVANIZED", "800", "3600", "0.22", "5.26", "190", "500"},
+		{"GALVANIZED", "800", "3600", "0.25", "5.71", "175", "120"},
+		{"GALVANIZED", "800", "3600", "0.30", "6.45", "155", "150"},
+		{"GALVANIZED", "800", "3600", "0.14", "2.94", "340", "150"},
+		{"PREPAINTED", "800", "3600", "0.18", "4.17", "240", "150"},
+		{"PREPAINTED", "800", "3600", "0.20", "4.85", "206", "120"},
+		{"PREPAINTED", "800", "3600", "0.22", "5.26", "190", "500"},
+		{"PREPAINTED", "800", "3600", "0.30", "6.45", "155", "240"},
+		{"PREPAINTED", "800", "3600", "0.22", "5.26", "190", "120"},
+		{"PREPAINTED", "800", "3600", "0.22", "5.26", "190", "200"},
+		{"Total", "", "", "", "", "", "2620"},
+	}
+	data, err := xlsx.Build("Inquiry", rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	source, err := SpreadsheetSourceRows(data)
+	if err != nil || len(source) != 12 {
+		t.Fatalf("source rows %d: %v", len(source), err)
+	}
+	columns := []InquiryColumn{{FieldKey: "product", DisplayName: "产品"}, {FieldKey: "quantity_unit", DisplayName: "计量单位(MT)"}, {FieldKey: "quantity", DisplayName: "数量", DataType: "NUMBER"}}
+	svc := &Service{tables: &recordingSpreadsheetExtractor{}}
+	got, err := svc.extractSpreadsheetRows(t.Context(), TableExtractionInput{SourceRows: source, Columns: columns}, columns)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sheet := got.Workbook.Sheets[0]
+	if strings.Join(sheet.ColumnKeys, ",") != "product,quantity_unit,quantity,thickness,width,length_or_form,custom.weight_per_sheet,custom.sheets_per_mt" || len(sheet.Rows) != 12 {
+		t.Fatal(sheet.ColumnKeys, len(sheet.Rows))
+	}
+	sum := 0
+	for i, line := range sheet.Rows {
+		r := rows[i+1]
+		want := []string{r[0], "MT", r[6], r[3], r[1], r[2], r[4], r[5]}
+		for j, value := range want {
+			if line[j] != value && !(j == 3 && line[j] == strings.TrimSuffix(value, "0")) {
+				t.Errorf("row %d %s: got %q want %q", i+1, sheet.ColumnKeys[j], line[j], value)
+			}
+		}
+		qty, err := strconv.Atoi(line[2])
+		if err != nil {
+			t.Fatal(err)
+		}
+		sum += qty
+	}
+	if sum != 2620 {
+		t.Fatal(sum)
 	}
 }
