@@ -202,12 +202,56 @@ type ImageAuditSection struct {
 	SharedValues   map[string]string `json:"shared_values"`
 }
 
+// InquiryExtractionColumns lets a compact template collect per-row facts that
+// would otherwise be forbidden by the model's strict response schema.
+func InquiryExtractionColumns(columns []InquiryColumn) []InquiryColumn {
+	if len(columns) == 0 {
+		columns = SystemInquiryColumns()
+	}
+	out := append([]InquiryColumn(nil), columns...)
+	seen := make(map[string]bool, len(columns))
+	for _, c := range columns {
+		seen[c.FieldKey] = true
+	}
+	for _, c := range []InquiryColumn{
+		{FieldKey: "thickness", DisplayName: "厚度(mm)", DataType: "NUMBER"},
+		{FieldKey: "width", DisplayName: "宽度(mm)", DataType: "NUMBER"},
+		{FieldKey: "length_or_form", DisplayName: "长度(mm)", DataType: "NUMBER"},
+		{FieldKey: "custom.weight_per_sheet", DisplayName: "单张重量", DataType: "TEXT"},
+		{FieldKey: "custom.sheets_per_mt", DisplayName: "每吨张数", DataType: "NUMBER"},
+	} {
+		if seen[c.FieldKey] || len(out) >= maxExcelColumns {
+			continue
+		}
+		if c.FieldKey == "thickness" && (seen["custom.thickness_mm"] || seen["custom.wall_thickness_mm"]) {
+			continue
+		}
+		if c.FieldKey == "width" && (seen["custom.width_mm"] || seen["custom.diameter_mm"] || seen["custom.leg1_mm"]) {
+			continue
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
 // NewTemplateWorkbook 按模板列把抽取结果落成工作簿：列名与顺序来自模板，
 // 空值落模板默认值；当模板同时包含数量、单价、总价三列时，总价列生成
 // 「数量×单价」公式（列位置按模板顺序动态计算）。
 func NewTemplateWorkbook(in ExtractedInquiry, columns []InquiryColumn) Workbook {
 	if len(columns) == 0 {
 		columns = SystemInquiryColumns()
+	}
+	// Preserve every configured column, including empty ones. Append only
+	// supplemental fields populated somewhere in this workbook, across batches.
+	expanded := InquiryExtractionColumns(columns)
+	columns = expanded[:len(columns)]
+	for _, column := range expanded[len(columns):] {
+		for _, item := range in.Items {
+			if strings.TrimSpace(item[column.FieldKey]) != "" {
+				columns = append(columns, column)
+				break
+			}
+		}
 	}
 	qtyIdx, priceIdx, totalIdx := -1, -1, -1
 	for i, column := range columns {
@@ -552,6 +596,12 @@ func applySpreadsheetAnchors(source SpreadsheetSourceRow, item map[string]string
 	}
 	if value := cell("inqqty", "quantity", "qty", "cantidad"); value != "" {
 		item["quantity"] = value
+	}
+	if value := cell("weightpersheetavg", "weightpersheet"); value != "" {
+		item["custom.weight_per_sheet"] = value
+	}
+	if value := cell("sheetspermtactualweight", "sheetspermt"); value != "" {
+		item["custom.sheets_per_mt"] = value
 	}
 	if value := cell("coilweights", "coilweight"); value != "" {
 		item["coil_weight"] = value

@@ -304,6 +304,11 @@ func TestExtractorFollowsTemplateColumns(t *testing.T) {
 	}
 	schema := captured["text"].(map[string]any)["format"].(map[string]any)["schema"].(map[string]any)
 	items := schema["properties"].(map[string]any)["items"].(map[string]any)["items"].(map[string]any)
+	for _, key := range []string{"thickness", "width", "length_or_form", "custom.weight_per_sheet", "custom.sheets_per_mt"} {
+		if _, ok := items["properties"].(map[string]any)[key]; !ok {
+			t.Errorf("compact template cannot extract %s", key)
+		}
+	}
 	if _, ok := items["properties"].(map[string]any)["custom.customer_part_no"]; !ok {
 		t.Fatal("schema should carry the template's custom column")
 	}

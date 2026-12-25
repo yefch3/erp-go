@@ -28,3 +28,16 @@ describe('Excel inquiry transfer', () => {
     })
   })
 })
+
+it('keeps dimensions and sheet counts separate from requested tonnage on a compact template', () => {
+  const sheet: ExcelSheet = {
+    name: '询价明细', summary: '', totalRows: '2',
+    columns: ['产品', '计量单位(MT)', '数量', '厚度(mm)', '宽度(mm)', '长度(mm)', '单张重量', '每吨张数'],
+    columnKeys: ['product', 'quantity_unit', 'quantity', 'thickness', 'width', 'length_or_form', 'custom.weight_per_sheet', 'custom.sheets_per_mt'],
+    rows: ['250', '150'].map(qty => ({ cells: ['GALVANIZED', 'MT', qty, '0.14', '800', '3600', '2.94', '340'] })),
+  }
+  expect(sourcingLinesFromSheet(sheet)).toEqual(['250', '150'].map(quantity => ({
+    product: 'GALVANIZED', quantity_unit: 'MT', quantity, thickness: '0.14', width: '800', length_or_form: '3600',
+    customFields: { 'custom.weight_per_sheet': '2.94', 'custom.sheets_per_mt': '340' },
+  })))
+})

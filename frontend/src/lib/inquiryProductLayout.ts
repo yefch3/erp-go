@@ -9,6 +9,7 @@ const supplementalColumns: Array<[string, string, string?]> = [
   ['custom.height_mm', '高度(mm)', 'NUMBER'], ['custom.diameter_mm', '直径(mm)', 'NUMBER'],
   ['custom.leg1_mm', '边长1(mm)', 'NUMBER'], ['custom.leg2_mm', '边长2(mm)', 'NUMBER'],
   ['custom.height_or_leg2', '高度/边长2(mm)', 'NUMBER'], ['length_or_form', '长度(mm)'],
+  ['custom.weight_per_sheet', '单张重量'], ['custom.sheets_per_mt', '每吨张数', 'NUMBER'],
   ['surface_requirement', '表面要求'], ['coating', '涂层/镀层'],
   ['tolerance', '公差'], ['coil_weight', '卷重(MT)'], ['coil_id', '卷内径(mm)'],
   ['delivery', '交期'], ['packaging', '包装'], ['package_quantity', '包装数量', 'NUMBER'],
