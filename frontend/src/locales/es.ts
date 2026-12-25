@@ -291,6 +291,9 @@ export default {
   },
   purchaseOrderContext: { remark: 'Observaciones del pedido de compra', remarkHint: 'Observaciones actuales del pedido, introducidas por Compras. Solo lectura.', emptyRemark: 'Sin observaciones del pedido de compra', supplier: 'Fábrica / proveedor', shippingTitle: 'Fábricas y observaciones de este contrato', shippingHint: 'Solo fábricas y observaciones de compras confirmadas de este contrato. No se comparten precios ni detalles del pedido.', loadFailed: 'No se pudieron cargar las fábricas y observaciones. Reinténtelo.', noOrders: 'No hay compras confirmadas de este contrato' },
   quality: {
+    archiveHint: 'No se pueden previsualizar archivos comprimidos. Descargue y extraiga el archivo.',
+    wordHint: 'Vista previa simplificada de Word. Descargue el original para ver el formato completo.',
+    previewFailed: 'Vista previa no disponible. Descargue el documento.',
     lineSearch: 'Buscar producto o especificación',
     roundEntryHint: 'Se guardan las líneas válidas. Las líneas en blanco quedan pendientes.',
     readyRoundLines: 'Se guardarán {n} líneas',

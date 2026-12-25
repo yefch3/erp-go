@@ -1,3 +1,5 @@
+import { zipMembers, memberText, type ZipMember } from './officeZip'
+
 // Direct reader for attachments that already ARE spreadsheets. An .xlsx or
 // .csv from a customer needs no model call to be shown: the bytes come from
 // the same signed URL the download button uses, and this parser turns them
@@ -159,12 +161,6 @@ function sheetFromRows(name: string, rows: string[][], limits?: TableLimits): Di
 // strings, plain numbers, booleans. No DOMParser — the tests run under Node,
 // which has none — so the XML is read with scanners that understand exactly
 // these parts and nothing more.
-
-interface ZipMember {
-  method: number
-  offset: number
-  compressedSize: number
-}
 
 // Uint8Array<ArrayBuffer> 而不是光写 Uint8Array：TypeScript 5.7 起给这个
 // 类型加了「背后是哪种 buffer」的参数，而 Blob 只收普通 ArrayBuffer 撑着
@@ -364,57 +360,4 @@ function xmlUnescape(value: string): string {
       }
     }
   })
-}
-
-// ------------------------------------------------------------- zip reading
-
-function zipMembers(bytes: Uint8Array<ArrayBuffer>): Map<string, ZipMember> {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  // End of central directory: within the last 64 KiB plus its own 22 bytes.
-  let eocd = -1
-  for (let i = bytes.length - 22; i >= Math.max(0, bytes.length - 22 - 0xffff); i--) {
-    if (view.getUint32(i, true) === 0x06054b50) {
-      eocd = i
-      break
-    }
-  }
-  if (eocd < 0) throw new Error('not a zip file')
-  const count = view.getUint16(eocd + 10, true)
-  let offset = view.getUint32(eocd + 16, true)
-  const members = new Map<string, ZipMember>()
-  const decoder = new TextDecoder()
-  for (let i = 0; i < count; i++) {
-    if (view.getUint32(offset, true) !== 0x02014b50) throw new Error('corrupt zip directory')
-    const method = view.getUint16(offset + 10, true)
-    const compressedSize = view.getUint32(offset + 20, true)
-    const nameLength = view.getUint16(offset + 28, true)
-    const extraLength = view.getUint16(offset + 30, true)
-    const commentLength = view.getUint16(offset + 32, true)
-    const localOffset = view.getUint32(offset + 42, true)
-    const name = decoder.decode(bytes.subarray(offset + 46, offset + 46 + nameLength))
-    members.set(name, { method, offset: localOffset, compressedSize })
-    offset += 46 + nameLength + extraLength + commentLength
-  }
-  return members
-}
-
-async function memberText(bytes: Uint8Array<ArrayBuffer>, members: Map<string, ZipMember>, name: string): Promise<string | undefined> {
-  const member = members.get(name)
-  if (!member) return undefined
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength)
-  if (view.getUint32(member.offset, true) !== 0x04034b50) throw new Error('corrupt zip entry')
-  const nameLength = view.getUint16(member.offset + 26, true)
-  const extraLength = view.getUint16(member.offset + 28, true)
-  const start = member.offset + 30 + nameLength + extraLength
-  const slice = bytes.subarray(start, start + member.compressedSize)
-  let raw: Uint8Array<ArrayBuffer>
-  if (member.method === 0) {
-    raw = slice
-  } else if (member.method === 8) {
-    const stream = new Blob([slice]).stream().pipeThrough(new DecompressionStream('deflate-raw'))
-    raw = new Uint8Array(await new Response(stream).arrayBuffer())
-  } else {
-    throw new Error(`unsupported zip method ${member.method}`)
-  }
-  return new TextDecoder('utf-8').decode(raw)
 }

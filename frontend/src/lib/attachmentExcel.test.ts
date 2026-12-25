@@ -1,6 +1,7 @@
 import { deflateRawSync } from 'node:zlib'
 import { describe, expect, it } from 'vitest'
 import { excelSerialToText, isDirectTableFile, parseTableFile } from './attachmentExcel'
+import { memberBytes, memberText, zipMembers } from './officeZip'
 import './testsupport/deflateRaw'
 
 // ------------------------------------------------------------ zip builder
@@ -87,6 +88,16 @@ function concat(parts: Uint8Array[]): Uint8Array<ArrayBuffer> {
   }
   return out
 }
+
+it.each([true, false])('limits stored and compressed Word preview entries (deflate=%s)', async deflate => {
+  const name = 'word/document.xml'
+  const body = '质检'.repeat(500)
+  const bytes = buildZip([{ name, body, deflate }])
+  const entries = zipMembers(bytes)
+  expect(await memberText(bytes, entries, name, 3000)).toEqual(body)
+  await expect(memberBytes(bytes, entries, name, 2999)).rejects.toThrow('zip entry too large')
+  expect(await memberBytes(bytes, entries, 'word/media/missing.png', 1)).toBeUndefined()
+})
 
 function xlsx(parts: { shared?: string; sheet1: string; sheet2?: string; styles?: string }, deflate = false): ArrayBuffer {
   const entries: ZipInput[] = [

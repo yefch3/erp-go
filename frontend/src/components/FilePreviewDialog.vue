@@ -8,7 +8,8 @@
     destroy-on-close
     @update:model-value="emit('update:modelValue', $event)"
   >
-    <CustomerDocumentPdf v-if="objectUrl && source && previewKind === 'pdf'" :key="objectUrl" :source="source" />
+    <WordPreview v-if="source && extension === 'docx'" :key="objectUrl" :source="source" />
+    <CustomerDocumentPdf v-else-if="objectUrl && source && previewKind === 'pdf'" :key="objectUrl" :source="source" />
     <div v-else-if="objectUrl && previewKind === 'image'" class="file-preview file-preview--image">
       <img :src="objectUrl" :alt="title" />
     </div>
@@ -32,6 +33,7 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch, defineAsyncComponent } from 'vue'
+const WordPreview = defineAsyncComponent(() => import('./WordPreview.vue'))
 const CustomerDocumentPdf=defineAsyncComponent(()=>import('./CustomerDocumentPdf.vue'))
 
 const props = defineProps<{

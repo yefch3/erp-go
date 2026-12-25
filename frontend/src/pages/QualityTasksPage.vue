@@ -205,9 +205,15 @@
             <el-table-column prop="uploadedByName" :label="t('quality.uploader')" width="125" />
             <el-table-column :label="t('quality.uploadedAt')" width="180"><template #default="{ row }">{{ fmt(row.uploadedAt) }}</template></el-table-column>
             <el-table-column :label="t('common.actions')" min-width="172"><template #default="{ row }">
-              <el-button link type="primary" :disabled="!!fileAction" @click="readFile(row, false)">{{ t('quality.previewFile') }}</el-button>
-              <el-button link type="primary" :disabled="!!fileAction" @click="readFile(row, true)">{{ t('quality.downloadFile') }}</el-button>
-              <el-button v-if="canUpload && canWrite" link type="danger" :disabled="!!fileAction || uploading || saving" @click="deleteFile(row)">{{ t('common.delete') }}</el-button>
+              <template v-if="reads.has(row.id)">
+                <span role="status">{{ reads.get(row.id)?.download ? t('quality.downloadFile') : t('quality.previewFile') }} {{ reads.get(row.id)?.progress }}</span>
+                <el-button link type="primary" @click="reads.get(row.id)?.controller.abort()">{{ t('common.cancel') }}</el-button>
+              </template>
+              <template v-else>
+                <el-button link type="primary" :disabled="!!fileAction" @click="readFile(row, false)">{{ t('quality.previewFile') }}</el-button>
+                <el-button link type="primary" :disabled="!!fileAction" @click="readFile(row, true)">{{ t('quality.downloadFile') }}</el-button>
+              </template>
+              <el-button v-if="canUpload && canWrite && !reads.has(row.id)" link type="danger" :disabled="!!fileAction || uploading || saving" @click="deleteFile(row)">{{ t('common.delete') }}</el-button>
             </template></el-table-column>
           </el-table>
           <p v-else-if="!picked.length" class="files-empty">{{ t('quality.noAttachments') }}</p>
@@ -264,7 +270,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, onMounted, watch } from 'vue'
+import { computed, reactive, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { useRoute } from 'vue-router'
@@ -567,22 +573,46 @@ async function uploadFiles(){
   await refresh()
  }finally{uploading.value=false;if(!detailOpen.value)resetPicked()}
 }
-async function readFile(row:QAttachment, download:boolean){
- const id=task.value?.id
- if(!id||fileAction.value)return
- fileAction.value=row.id
- try{
-  const {data:blob}=await http.get<Blob>(qualityAttachmentPath(id,row.id),{...quietErrors,responseType:'blob',timeout:RELAY_DOWNLOAD_TIMEOUT_MS})
-  if(download)saveBlob(blob,row.fileName)
-  else if(detailOpen.value&&task.value?.id===id)preview.value={name:row.fileName,type:blob.type,blob}
- }catch(err){ElMessage.error(`${t('quality.openFailed')}：${relayFailureReason(err)||t('common.networkError')}`)}
- finally{fileAction.value=''}
+const reads = reactive(new Map<string, { controller: AbortController; download: boolean; progress: string }>())
+function cancelPreviews() {
+  for (const read of reads.values()) if (!read.download) read.controller.abort()
+}
+watch(() => detailOpen.value && task.value?.id, cancelPreviews)
+onBeforeUnmount(cancelPreviews)
+
+async function readFile(row: QAttachment, download: boolean) {
+  const id = task.value?.id
+  if (!id || fileAction.value || reads.has(row.id)) return
+  if (!download && /\.(rar|zip|7z|tar|gz)$/i.test(row.fileName)) {
+    ElMessage.info(t('quality.archiveHint'))
+    return
+  }
+  // A slow file must not disable the entire table. Only the latest preview should open.
+  if (!download) cancelPreviews()
+  const controller = new AbortController()
+  const read = reactive({ controller, download, progress: '…' })
+  reads.set(row.id, read)
+  try {
+    const { data: blob } = await http.get<Blob>(qualityAttachmentPath(id, row.id), {
+      ...quietErrors, responseType: 'blob', timeout: RELAY_DOWNLOAD_TIMEOUT_MS, signal: controller.signal,
+      onDownloadProgress: ({ loaded, total }) => {
+        read.progress = total ? Math.floor(loaded / total * 100) + '%' : formatFileSize(loaded)
+      },
+    })
+    if (controller.signal.aborted) return
+    if (download) saveBlob(blob, row.fileName)
+    else if (detailOpen.value && task.value?.id === id) preview.value = { name: row.fileName, type: blob.type, blob }
+  } catch (err) {
+    if (!controller.signal.aborted) ElMessage.error(t('quality.openFailed') + '：' + (relayFailureReason(err) || t('common.networkError')))
+  } finally {
+    if (reads.get(row.id) === read) reads.delete(row.id)
+  }
 }
 async function deleteFile(row:QAttachment){
  const id=task.value?.id
  if(!id||!canUpload||!canWrite||fileAction.value||uploading.value||saving.value)return
  try{await ElMessageBox.confirm(t('quality.deleteFileConfirm',{name:row.fileName}),t('common.delete'),{type:'warning',confirmButtonText:t('common.delete'),cancelButtonText:t('common.cancel')})}catch{return}
- if(task.value?.id!==id||fileAction.value||uploading.value||saving.value)return
+ if(task.value?.id!==id||fileAction.value||reads.has(row.id)||uploading.value||saving.value)return
  fileAction.value=row.id
  try{
   await del(`/quality/tasks/${id}/files/${row.id}`)

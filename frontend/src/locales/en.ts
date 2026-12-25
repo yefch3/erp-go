@@ -291,6 +291,9 @@ export default {
   },
   purchaseOrderContext: { remark: 'Purchase order remarks', remarkHint: 'Current purchase order remarks, entered by Procurement. Read-only.', emptyRemark: 'No purchase order remarks', supplier: 'Factory / supplier', shippingTitle: 'Contract factories and purchase remarks', shippingHint: 'Factories and remarks from placed purchases for this contract only. Purchase prices and order details are not shared.', loadFailed: 'Could not load factories and purchase remarks. Please retry.', noOrders: 'No placed purchases for this contract' },
   quality: {
+    archiveHint: 'Archives cannot be previewed. Download and extract the file.',
+    wordHint: 'Simplified Word preview. Download the original for full formatting.',
+    previewFailed: 'Preview unavailable. Download the document to view it.',
     lineSearch: 'Search product or specification',
     roundEntryHint: 'Valid entries are saved in this round. Blank lines remain pending.',
     readyRoundLines: '{n} lines will be saved',
