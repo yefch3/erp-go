@@ -291,6 +291,9 @@ export default {
   },
   purchaseOrderContext: { remark: '采购单备注', remarkHint: '来自当前采购单，由采购填写，仅供查看。', emptyRemark: '未填写采购单备注', supplier: '工厂 / 供应商', shippingTitle: '本合同采购工厂及备注', shippingHint: '仅展示本合同已下单的采购工厂与备注，不开放采购价格或采购单详情。', loadFailed: '采购工厂及备注加载失败，请重试', noOrders: '暂无本合同已下单的采购记录' },
   quality: {
+    archiveHint: '压缩包不支持在线预览，请下载后解压查看。',
+    wordHint: 'Word 简要预览，完整排版请下载原件查看。',
+    previewFailed: '无法预览此文档，请下载后查看。',
     lineSearch: '搜索产品或规格',
     roundEntryHint: '本轮只保存已填写且有效的规格，留空的规格继续待检。',
     readyRoundLines: '本轮将保存 {n} 项',
