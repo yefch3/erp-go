@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { generateNegotiationDrafts, isActiveNegotiation, cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText, quoteFieldErrors, quoteProgressKey } from './shippingInquiryView'
+import { groupFreightQuotes, generateNegotiationDrafts, isActiveNegotiation, cargoQuantityTotals, inquiryStatusKey, presaleReferenceCount, quoteNoteText, quoteFieldErrors, quoteProgressKey } from './shippingInquiryView'
 
 describe('shipping inquiry presentation', () => {
   it('distinguishes the first execution inquiry from returned work', () => {
@@ -79,4 +79,24 @@ it('generates each selected draft from its own quote and retries only failed tas
   expect(failed).toEqual(['b'])
   await generateNegotiationDrafts(tasks.filter(task => failed.includes(task.id)), async ({ option_id }) => requests.push(option_id))
   expect(requests.slice(3)).toEqual(['quote-b'])
+})
+
+describe('execution freight quote visibility', () => {
+  it('keeps every offer in order without assigning legacy or stale quotes to the only current spec', () => {
+    const a = { id: '1', contractItemId: '11' }
+    const b = { id: '2', contractItemId: '11' }
+    const batch = { id: '3', contractItemId: '0' }
+    const stale = { id: '4', contractItemId: '12' }
+    const quotes = [a, batch, b, stale]
+    const groups = groupFreightQuotes([{ contractItemId: '11' }], quotes)
+    expect(groups.byItem.get('11')).toEqual([a, b])
+    expect(groups.unmatched).toEqual([batch, stale])
+    expect(quotes).toEqual([a, batch, b, stale])
+  })
+
+  it('keeps quotes available for detail when there is no matching cargo', () => {
+    const quotes = [{ contractItemId: '11' }, { contractItemId: '0' }, {}]
+    expect(groupFreightQuotes([], quotes).unmatched).toEqual(quotes)
+    expect(groupFreightQuotes([{ contractItemId: '0' }], quotes).byItem.size).toBe(0)
+  })
 })
