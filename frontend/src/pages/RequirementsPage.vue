@@ -173,7 +173,9 @@
               </el-table-column>
               <el-table-column label="报价单价" min-width="180">
                 <template #default="{row}">
-                  <el-input :id="`execution-price-${row.id}`" v-model="batchQuotePrices[row.id]" size="small" inputmode="decimal" :aria-label="`报价单价 ${row.productName}`" placeholder="填写单价">
+                  <el-input :id="`execution-price-${row.id}`" v-model="batchQuotePrices[row.id]"
+                    @keydown.enter.exact="advanceQuotePrice($event, () => nextExecutionInput(row.id))"
+                    size="small" inputmode="decimal" :aria-label="`报价单价 ${row.productName}`" placeholder="填写单价">
                     <template #append>{{ batchQuoteCurrency }}<template v-if="row.uomCode"> / {{ row.uomCode }}</template></template>
                   </el-input>
                 </template>
@@ -873,6 +875,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { del, download, get, post, postDownload, quietErrors, saveBlob } from '../api'
 import { onLive } from '../live'
 import { useAuthStore } from '../stores/auth'
+import { advanceQuotePrice, nextPriceRow } from '../lib/quotePriceNavigation'
 import { purchaseBatchKey } from '../lib/requirements'
 import { executionRFQExportRows } from '../lib/executionRFQExport'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
@@ -1229,6 +1232,10 @@ interface FactoryQuoteRow {
   selectableCount: number
 }
 const chosenFactoryQuotes = ref<Record<string, string>>({})
+function nextExecutionInput(id: string) {
+  const next = nextPriceRow(quotableBatchLines.value, id)
+  return next && `execution-price-${next}`
+}
 const quotableBatchLines = computed(() => (activeBatch.value?.lines ?? []).filter(canQuoteRequirement))
 const factoryQuoteRows = computed(() => (activeBatch.value?.lines ?? []).map<FactoryQuoteRow>(line => {
   const quotes = quotesFor(line.id)
@@ -2521,6 +2528,7 @@ onMounted(load)
 .source-sales-remark { padding: 7px 10px; border-bottom: 1px solid #dce5ed; background: #f2f8fb; color: #17485d; font-size: 12px; }
 .source-sales-remark strong span { font-weight: 400; }
 .source-sales-remark p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; color: #334e5c; }
+.execution-quote-grid :deep(input[id^="execution-price-"]) { scroll-margin-block: 12px 76px; }
 .execution-quote-grid { width: 100%; --el-table-border-color: #dce5ed; --el-table-header-bg-color: #f4f7fb; }
 .execution-quote-grid :deep(th.el-table__cell) { padding: 7px 0; color: #294b60; font-size: 12px; }
 .execution-quote-grid :deep(td.el-table__cell) { padding: 5px 0; font-size: 13px; vertical-align: middle; }
