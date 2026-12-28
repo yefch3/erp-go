@@ -193,10 +193,16 @@
           </td>
           <td class="factory-quote-table__amount"><strong>{{groupedQuantity([product])}}</strong></td>
           <td v-if="editor.body.quoteCategory==='REPROCESSING_CNY'">
-           <el-input :model-value="priceFor(product.id)?.factoryPrice??''" size="small" inputmode="decimal" :placeholder="t('inquiryWorkspace.quotes.exFactoryUnitPrice')" :aria-label="t('inquiryWorkspace.quotes.exFactoryUnitPrice')" @update:model-value="updateProcurementPrice(product.id,'factoryPrice',$event)" @paste="paste($event,product.id)"/>
+           <el-input :id="`quote-factoryPrice-${product.id}`"
+            @focus="editingPriceId=product.id" @blur="editingPriceId=''"
+            @keydown.enter.exact="advanceQuotePrice($event, () => nextProductInput(product.id, 'factoryPrice'))"
+            :model-value="priceFor(product.id)?.factoryPrice??''" size="small" inputmode="decimal" :placeholder="t('inquiryWorkspace.quotes.exFactoryUnitPrice')" :aria-label="t('inquiryWorkspace.quotes.exFactoryUnitPrice')" @update:model-value="updateProcurementPrice(product.id,'factoryPrice',$event)" @paste="paste($event,product.id)"/>
           </td>
           <td>
-           <el-input :model-value="priceFor(product.id)?.price??''" size="small" inputmode="decimal" :placeholder="quotePriceLabel(editor.body.quoteCategory)" :aria-label="quotePriceLabel(editor.body.quoteCategory)" @update:model-value="updateProcurementPrice(product.id,'price',$event)" @paste="paste($event,product.id)"/>
+           <el-input :id="`quote-price-${product.id}`"
+            @focus="editingPriceId=product.id" @blur="editingPriceId=''"
+            @keydown.enter.exact="advanceQuotePrice($event, () => nextProductInput(product.id, 'price'))"
+            :model-value="priceFor(product.id)?.price??''" size="small" inputmode="decimal" :placeholder="quotePriceLabel(editor.body.quoteCategory)" :aria-label="quotePriceLabel(editor.body.quoteCategory)" @update:model-value="updateProcurementPrice(product.id,'price',$event)" @paste="paste($event,product.id)"/>
           </td>
           <td>
            <el-date-picker :model-value="priceFor(product.id)?.delivery??''" size="small" value-format="YYYY-MM-DD" :placeholder="editor.body.delivery||t('inquiryWorkspace.quotes.deliveryDate')" @update:model-value="updateProcurementPrice(product.id,'delivery',String($event??''))"/>
@@ -301,6 +307,7 @@ import {useLiveRefresh,type LiveRefresh} from '../lib/liveRefresh'
 import SupplierNameCheck from '../components/masterdata/SupplierNameCheck.vue'
 import {useAuthStore} from '../stores/auth'
 import {copyInquiryQuote,personalQuotePresentation} from '../lib/personalQuoteStatus'
+import { advanceQuotePrice, nextPriceRow } from '../lib/quotePriceNavigation'
 import {emptyProcurementPrice,procurementPricesForSave,quoteSelectionState} from '../lib/procurementQuoteSelection'
 import type {InquiryTemplate,TemplateField as ProductTemplateField} from '../lib/inquiryTemplates'
 import {parseTableFile} from '../lib/attachmentExcel'
@@ -406,7 +413,18 @@ function usdAmount(amount:string,currency:string):number|null{if(!amount.trim())
 function usdPreview(amount:string,currency:string){if(!amount.trim())return t('inquiryWorkspace.quotes.usdEquivalentEmpty');const converted=usdAmount(amount,currency);return converted===null?t('inquiryWorkspace.quotes.exchangeRatePending'):t('inquiryWorkspace.quotes.usdEquivalent',{amount:converted.toFixed(4)})}
 function chargeUsdPreview(row:{amount:string;quantity:string;currency:string}){const subtotal=chargeSubtotal(row.amount,row.quantity);return subtotal?usdPreview(subtotal,row.currency):t('inquiryWorkspace.quotes.usdEquivalentEmpty')}
 const currentUsdChargeTotal=computed(()=>{if(!editor.value)return'—';let total=0;for(const row of editor.value.body.charges){const subtotal=chargeSubtotal(row.amount,row.quantity),converted=usdAmount(subtotal,row.currency);if(converted===null)return t('inquiryWorkspace.quotes.exchangeRatePending');total+=converted}return total.toFixed(2)})
-const filteredProducts=computed(()=>(item.value?.body.products||[]).filter(p=>(`${p.product} ${p.specification}`.toLowerCase().includes(productSearch.value.toLowerCase()))&&(productFilter.value==='all'||(productFilter.value==='quoted')===hasProcurementPrice(p.id))))
+// Keep a row visible while its price changes under the quoted/unquoted filter.
+const editingPriceId = ref('')
+function nextProductInput(id: string, field: 'price' | 'factoryPrice') {
+ const next = nextPriceRow(filteredProducts.value, id)
+ if (!next) return
+ editingPriceId.value = ''
+ const index = filteredProducts.value.findIndex(row => row.id === next)
+ if (index < 0) return
+ productPage.value = Math.floor(index / productSize.value) + 1
+ return `quote-${field}-${next}`
+}
+const filteredProducts=computed(()=>(item.value?.body.products||[]).filter(p=>(`${p.product} ${p.specification}`.toLowerCase().includes(productSearch.value.toLowerCase()))&&(productFilter.value==='all'||p.id===editingPriceId.value||(productFilter.value==='quoted')===hasProcurementPrice(p.id))))
 const pagedQuoteProducts=computed(()=>filteredProducts.value.slice((productPage.value-1)*productSize.value,productPage.value*productSize.value))
 const selectedProcurementIds=ref(new Set<string>())
 const procurementTotals=computed(()=>{
@@ -422,6 +440,7 @@ const procurementTotals=computed(()=>{
 })
 const procurementSelectionState=computed(()=>quoteSelectionState((item.value?.body.products||[]).map(p=>p.id),selectedProcurementIds.value))
 watch(editor,quote=>{
+ editingPriceId.value = ''
  selectedProcurementIds.value=new Set(quote?.kind==='PROCUREMENT'?quote.body.prices.map(row=>row.productId):[])
  if(quote?.kind==='PROCUREMENT'&&quote.body.draftPrices?.length){
   quote.body.prices.push(...quote.body.draftPrices)
@@ -1075,6 +1094,7 @@ watch(view,()=>void initial())
 .factory-quote-table tbody tr:last-child td { border-bottom:0; }
 .factory-quote-table tbody tr:nth-child(even) { background:#fbfdfe; }
 .factory-quote-table tbody tr:hover { background:#f2f9fc; }
+.factory-quote-table :deep(input[inputmode="decimal"]) { scroll-margin-block: 12px 76px; }
 .factory-quote-table :deep(.el-input),.factory-quote-table :deep(.el-date-editor) { width:100%; }
 .factory-quote-table :deep(.el-date-editor.el-input) { height:auto; }
 .factory-quote-table :deep(.el-input__wrapper) { min-height:28px; }
