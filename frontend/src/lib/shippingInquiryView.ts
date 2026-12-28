@@ -87,3 +87,21 @@ export async function generateNegotiationDrafts(
   }
   return failures
 }
+
+// Batch quotes and obsolete specs are read-only, even for a single cargo line.
+export function groupFreightQuotes<T extends { contractItemId?: string }>(
+  cargo: readonly { contractItemId: string }[], quotes: readonly T[],
+) {
+  const byItem = new Map<string, T[]>()
+  const unmatched: T[] = []
+  for (const item of cargo) {
+    const id = String(item.contractItemId || '0')
+    if (id !== '0') byItem.set(id, [])
+  }
+  for (const quote of quotes) {
+    const offers = byItem.get(String(quote.contractItemId || '0'))
+    if (offers) offers.push(quote)
+    else unmatched.push(quote)
+  }
+  return { byItem, unmatched }
+}

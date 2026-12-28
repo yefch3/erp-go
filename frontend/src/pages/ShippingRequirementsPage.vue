@@ -128,7 +128,7 @@
               <el-tab-pane :label="t('shipping.negTasks')+' ('+tasks.filter(n=>n.status!=='CANCELLED').length+')'" name="negotiations"/>
             </el-tabs>
             <div v-if="batchTab==='quotes'" class="batch-actions">
-              <el-button v-if="unmatchedQuotes.length" @click="originalQuotesOpen = true">{{ t('shipping.viewOriginalQuotes') }}</el-button>
+              <el-button v-if="requoteOptions.length" type="primary" plain @click="quoteDetailsOpen = true">{{ t('shipping.viewQuoteDetails') }}</el-button>
               <el-button v-if="requoteOptions.length" @click="exportVisibleQuotes">{{t('inquiryProducts.exportExcel')}}</el-button>
               <el-button v-if="canManageCandidates && detail.negotiationStatus!=='CLOSED'" type="primary" @click="clearCandidateForm();quoteEditorOpen=true">{{t('shipping.addForwarderQuote')}}</el-button>
             </div>
@@ -159,8 +159,8 @@
               </el-table>
               <template #footer><el-button :disabled="saving" @click="assignOpen=false">{{t('shipping.backToChecks')}}</el-button><el-button type="primary" :loading="saving" :disabled="!checkedOffers.length" @click="dispatchQuotes">{{t('shipping.dispatchCount',{n:checkedOffers.length})}}</el-button></template>
             </el-dialog>
-            <el-dialog v-model="originalQuotesOpen" :title="t('shipping.viewOriginalQuotes')" width="min(1000px, 94vw)" append-to-body>
-              <el-table :data="unmatchedQuotes" row-key="id" size="small" border max-height="480" class="original-quotes-table">
+            <el-dialog v-model="quoteDetailsOpen" :title="t('shipping.viewQuoteDetails')" width="min(1000px, 94vw)" append-to-body>
+              <el-table :data="requoteOptions" row-key="id" size="small" border max-height="480" class="quote-details-table">
                 <el-table-column :label="t('shipping.specProduct')" min-width="150">
                   <template #default="{ row }">{{ quoteSpecLabel(row) }}</template>
                 </el-table-column>
@@ -188,6 +188,12 @@
                 <el-descriptions-item v-if="quoteNoteText(previewQuote.serviceOption,previewQuote.remark)" :label="t('shipping.offerNote')">{{quoteNoteText(previewQuote.serviceOption,previewQuote.remark)}}</el-descriptions-item>
               </el-descriptions>
             </el-dialog>
+            <div v-if="quoteGroups.unmatched.length" class="unmatched-notice">
+              {{ t('shipping.unmatchedQuoteHint', { count: quoteGroups.unmatched.length }) }}
+              <strong v-if="quoteGroups.unmatched.length === 1">
+                {{ quoteGroups.unmatched[0].forwarderName }} · {{ quoteAmount(quoteGroups.unmatched[0]) }}
+              </strong>
+            </div>
             <div class="batch-grid-scroll">
               <table class="batch-grid freight-compare-table">
                 <thead><tr>
@@ -199,7 +205,7 @@
                   <td><strong>{{line.item.productName}}</strong><div class="sub">{{line.item.specification}}</div><div v-if="line.item.remark || line.item.cargoSupplement" class="sub">{{t('shipping.cargoDescription')}} · {{[line.item.remark,line.item.cargoSupplement].filter(Boolean).join(' · ')}}</div></td>
                   <td class="batch-qty">{{number(line.item.quantity)}} {{line.item.uomCode}}</td>
                   <td class="batch-offers">
-                    <el-select v-if="line.offers.length" :placeholder="t('shipping.selectFreight')" :model-value="line.selected?.id" :aria-label="line.item.specification" popper-class="shipping-offer-menu" @update:model-value="chosenByItem[line.item.contractItemId]=$event">
+                    <el-select v-if="line.offers.length" :placeholder="t('shipping.availableOffers', { count: line.offers.length })" :model-value="line.selected?.id" :aria-label="line.item.specification" popper-class="shipping-offer-menu" @update:model-value="chosenByItem[line.item.contractItemId]=$event">
                       <template v-if="line.selected" #label><strong>{{ quoteAmount(line.selected) }}</strong>　{{line.selected.forwarderName}}
                         <div class="sub">{{t('shipping.laycan')}} · {{laycanText(line.selected)}} <span v-if="detail.compareQuotes"> · {{line.selected.createdByName}}</span></div>
                       </template>
@@ -437,7 +443,7 @@
 import {shippingHandoffStage} from '../lib/shippingTodoEntry'
 import ShippingNegotiationTable from '../components/ShippingNegotiationTable.vue'
 import {type ShippingNegotiation} from '../lib/shippingInquiryView'
-import {isActiveNegotiation,cargoQuantityTotals,inquiryStatusKey,quoteNoteText,quoteFieldErrors,quoteProgressKey} from '../lib/shippingInquiryView'
+import {groupFreightQuotes,isActiveNegotiation,cargoQuantityTotals,inquiryStatusKey,quoteNoteText,quoteFieldErrors,quoteProgressKey} from '../lib/shippingInquiryView'
 import {fulfillmentNumber as number} from '../lib/fulfillmentOverview'
 import ShippingPurchaseDeliverySummary from '../components/ShippingPurchaseDeliverySummary.vue'
 import ShippingPurchaseRemarks from '../components/ShippingPurchaseRemarks.vue'
@@ -518,7 +524,7 @@ const activeTask=computed(()=>tasks.value.find(n=>isActiveNegotiation(n.status))
 const assignOpen=ref(false), previewQuote=ref<RequoteOption|null>(null)
 const instructions=ref<Record<string,string>>({}),dispatchErrors=ref<Record<string,string>>({})
 const batchTab=ref('quotes')
-const originalQuotesOpen = ref(false)
+const quoteDetailsOpen = ref(false)
 async function reloadNegotiations(){
   const id=detail.value?.id
   if(!id)return
@@ -578,21 +584,11 @@ function specLabel(id:string){
  const row=detail.value?.cargoItems?.find(c=>String(c.contractItemId)===String(id))
  return row?[row.productName,row.specification].filter(Boolean).join(' · '):t('shipping.legacyFreight')
 }
-const currentCargoItemIds = computed(() => new Set(
-  (detail.value?.cargoItems || []).map(item => String(item.contractItemId)),
-))
-const unmatchedQuotes = computed(() =>
-  requoteOptions.value.filter(quote => !hasCurrentQuoteSpec(quote)),
-)
-
-function hasCurrentQuoteSpec(quote: RequoteOption) {
-  const id = String(quote.contractItemId || '0')
-  return id !== '0' && currentCargoItemIds.value.has(id)
-}
+const quoteGroups = computed(() => groupFreightQuotes(detail.value?.cargoItems ?? [], requoteOptions.value))
 
 function quoteSpecLabel(quote: RequoteOption) {
   if (!quote.contractItemId || String(quote.contractItemId) === '0') return t('shipping.legacyFreight')
-  if (!hasCurrentQuoteSpec(quote)) return t('shipping.quoteSpecNeedsReview')
+  if (!quoteGroups.value.byItem.has(String(quote.contractItemId))) return t('shipping.quoteSpecNeedsReview')
   return specLabel(quote.contractItemId)
 }
 
@@ -601,7 +597,7 @@ function quoteAmount(quote: RequoteOption) {
 }
 
 const compareLines=computed(()=>(detail.value?.cargoItems||[]).map(item=>{
- const offers=requoteOptions.value.filter(o=>String(o.contractItemId || '0') !== '0' && String(o.contractItemId)===String(item.contractItemId))
+ const offers = quoteGroups.value.byItem.get(String(item.contractItemId)) ?? []
  const task=tasks.value.find(n=>isActiveNegotiation(n.status) && n.original.contractItemId===item.contractItemId)
  const selected=offers.find(o=>o.id===(chosenByItem.value[item.contractItemId]||task?.original.id))||(offers.length===1?offers[0]:undefined)
  return {item,offers,selected,task}
@@ -642,7 +638,7 @@ function quoteError(field: keyof typeof quoteErrors.value) {
 watch(detailOpen, open => {
   if (!open) {
     quoteEditorOpen.value = false
-    originalQuotesOpen.value = false
+    quoteDetailsOpen.value = false
   }
 })
 const batchQuantity=computed(()=>cargoQuantityTotals(detail.value?.cargoItems||[]).map(row=>`${number(row.quantity)} ${row.unit}`).join(' / '))
@@ -677,7 +673,7 @@ async function loadParties(){if(!auth.can('masterdata:supplier:read'))return;con
 async function loadOptions(){if(!detail.value){requoteOptions.value=[];return}const id=detail.value.id;const d=await get<{options:RequoteOption[];canManageOthers:boolean}>(`/shipping/contract-handoffs/${id}/requote-options`);if(detail.value?.id!==id)return;canManageOthers.value=d.canManageOthers===true;requoteOptions.value=d.options??[]}
 let detailRequest=0,routeRequest=0
 async function openDetail(r:Handoff,loaded?:Handoff){
- instructions.value={};dispatchErrors.value={};originalQuotesOpen.value=false;previewQuote.value=null;checkedItemIds.value=[];chosenByItem.value={};batchTab.value='quotes';tasks.value=[];assignOpen.value=false
+ instructions.value={};dispatchErrors.value={};quoteDetailsOpen.value=false;previewQuote.value=null;checkedItemIds.value=[];chosenByItem.value={};batchTab.value='quotes';tasks.value=[];assignOpen.value=false
  previewSigned.value=false;actionError.value='';scheduleInfo.value=undefined
  const request=++detailRequest
  canManageOthers.value=false;detail.value=null;detailOpen.value=true;contractFile.value=null;requoteOptions.value=[]
@@ -1101,6 +1097,7 @@ onUnmounted(()=>{++routeRequest;++detailRequest})
 .batch-tools{justify-content:space-between;border-bottom:1px solid #dce7ee}
 .batch-tabs :deep(.el-tabs__header){margin:0}
 .batch-tabs :deep(.el-tabs__nav-wrap::after){display:none}
+.unmatched-notice{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 12px;background:var(--el-color-info-light-9);color:var(--el-text-color-regular);font-size:13px}
 .batch-grid-scroll{overflow:auto}
 .batch-grid{width:100%;border-collapse:collapse;font-size:14px}
 .batch-grid td,.batch-grid th{border:1px solid #dce7ee;padding:8px 10px}
