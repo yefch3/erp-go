@@ -29,7 +29,7 @@
       <el-option
         v-for="p in providers"
         :key="p.code"
-        :label="p.label"
+        :label="t(providerNameKey(p.code))"
         :value="p.code"
       />
       <el-option :label="t('mailGate.providerOther')" :value="PROVIDER_OTHER" />
@@ -78,6 +78,9 @@ import {
   PROVIDER_OTHER,
   providerByCode,
   providerForAddress,
+  providerHintKey,
+  providerNameKey,
+  secretForSubmit,
 } from '../lib/mailProviders'
 import type { VerifyResponse } from '../lib/mailUnlock'
 
@@ -122,9 +125,13 @@ const imapPort = ref(993)
 const busy = ref(false)
 const error = ref('')
 
+// 名字和提示都跟着界面语言走。从前它们是清单里写死的中文，英文和西语界面下
+// 照样显示中文（#801）。先过 providerByCode：只有清单里认得的代号才有词条，
+// 认不得的（包括还没选）就不显示，而不是把键名吐到界面上。
 const hint = computed(() => {
   if (provider.value === PROVIDER_OTHER) return t('mailGate.otherHint')
-  return providerByCode(provider.value)?.hint ?? ''
+  const known = providerByCode(provider.value)
+  return known ? t(providerHintKey(known.code)) : ''
 })
 
 // 端口决定加密方式，别写死。
@@ -152,6 +159,16 @@ function guessProvider() {
   provider.value = p?.code ?? ''
 }
 
+// 一建起来就先猜一次，因为地址可能是**预填好的**：首次登录时父组件直接把
+// ERP 登录邮箱传进来，人根本不用碰地址框。而上面那个 watch 只在地址后来
+// 变了的时候才跑，失焦又要人先点进去——于是预填着 gmail.com 的人看到的是
+// 一个空着的服务商、没有任何提示，而「Gmail 要填应用专用密码」正是他最
+// 需要的那句（#801）。
+//
+// 写成这里的一次调用，而不是给那个 watch 加 immediate：watch 写在 provider
+// 和 pickedByHand 声明之前，立即执行会读到还没初始化的变量，整个组件挂不上。
+guessProvider()
+
 function onProviderChange(code: string) {
   error.value = ''
   pickedByHand.value = true
@@ -163,7 +180,10 @@ async function submit() {
     error.value = t('mailGate.emailRequired')
     return
   }
-  if (!secret.value) {
+  // Gmail 的应用专用密码带着空格贴进来的，先把空格去掉——见 secretForSubmit。
+  // 放在「填了没有」之前：只贴进来一串空格，等于没填。
+  const code = secretForSubmit(provider.value, addr, secret.value)
+  if (!code) {
     error.value = t('mailGate.codeRequired')
     return
   }
@@ -179,7 +199,7 @@ async function submit() {
       props.submitTo ?? '/mailbox/verify',
       {
         email: addr,
-        secret: secret.value,
+        secret: code,
         provider: provider.value,
         ...(provider.value === PROVIDER_OTHER
           ? {

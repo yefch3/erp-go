@@ -2,6 +2,7 @@ import { managerReportEs } from './managerReport'
 import { purchaseFulfillmentEs } from './purchaseFulfillment'
 import { historicalShippingEs } from './historicalShipping'
 import { orderBuyerEs } from './orderBuyer'
+import { mailProvidersEs } from './mailProviders'
 import { reimbursementExpenseEs } from './reimbursementExpense'
 export default {
   customerArchive: {
@@ -168,6 +169,7 @@ export default {
   reimbursementExpense: reimbursementExpenseEs,
   historicalShipping: historicalShippingEs,
   orderBuyer: orderBuyerEs,
+  mailProviders: mailProvidersEs,
   purchaseFulfillment: purchaseFulfillmentEs,
  contractRepair: {"onePlan": "{product}: Seleccione una opción final aceptada por el cliente.", "invalidPrice": "{product}: Indique un precio de venta final válido.", "pricePrecision": "{product}: El precio de venta final admite hasta dos decimales.", "created": "Borrador de contrato {number} creado.", "createdCannotOpen": "El borrador se creó, pero no se pudo abrir: {reason}", "checkContractAccess": "Revise su acceso a los contratos de exportación o inténtelo de nuevo.", "saveFailed": "No se pudo guardar la cotización: {reason}", "confirmFailed": "No se pudo crear el borrador de contrato: {reason}", "accepted": "Selección final", "confirm": "Cliente confirmó - Crear contrato", "confirmTitle": "Confirmar aceptación del cliente", "confirmHint": "Confirme la opción final y el precio de venta de cada especificación. Se guardará la cotización definitiva y se creará un borrador de contrato. Aún requiere aprobación, firma y autorización financiera.", "failed": "No se pudo crear el contrato. Revise los datos e inténtelo de nuevo.", "staleSigned": "Firma anterior (contenido modificado)", "deliveryRequired": "Indique la fecha de entrega antes de enviar.", "deliveryLabel": "Fecha de entrega (obligatoria para aprobación)", "productPlaceholder": "Escriba un producto o busque en el catálogo", "unit": "Unidad", "signatureHint": "Al editar el borrador, las firmas anteriores se conservan como referencia. Adjunte una copia firmada que corresponda al contenido revisado."},
  masterDelete: {
@@ -2850,8 +2852,9 @@ basicsSaved: "Datos básicos guardados",
     forMailbox: 'Buzón: {email}',
     title: 'Iniciar sesión en su buzón',
     explain:
-      'El correo está protegido por el propio acceso del buzón. Use cualquiera de las dos vías; el sistema lo verifica de verdad contra el servidor de correo, y el primer acceso correcto es lo que vincula el buzón.',
+      'El correo está protegido por el propio acceso del buzón. Introduzca la dirección de su buzón y su contraseña o código de autorización; el sistema los verifica de verdad contra el servidor de correo, y el primer acceso correcto es lo que vincula el buzón.',
     signInGoogle: 'Iniciar sesión con Google',
+    googleRegisteredOnly: 'Solo para unas pocas cuentas de Google aprobadas de antemano para este botón, y el acceso debe renovarse cada 7 días. Para cualquier otro buzón de Gmail, use el formulario de arriba y elija Gmail como proveedor.',
     or: 'O',
     emailLabel: 'Dirección del buzón',
     emailPlaceholder: 'Dirección del buzón',

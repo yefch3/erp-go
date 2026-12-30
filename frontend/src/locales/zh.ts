@@ -2,6 +2,7 @@ import { managerReportZh } from './managerReport'
 import { purchaseFulfillmentZh } from './purchaseFulfillment'
 import { historicalShippingZh } from './historicalShipping'
 import { orderBuyerZh } from './orderBuyer'
+import { mailProvidersZh } from './mailProviders'
 import { reimbursementExpenseZh } from './reimbursementExpense'
 export default {
   customerArchive: {
@@ -168,6 +169,7 @@ export default {
   reimbursementExpense: reimbursementExpenseZh,
   historicalShipping: historicalShippingZh,
   orderBuyer: orderBuyerZh,
+  mailProviders: mailProvidersZh,
   purchaseFulfillment: purchaseFulfillmentZh,
  contractRepair: {"onePlan": "{product}：请选定一个客户最终接受的方案", "invalidPrice": "{product}：请填写有效的最终对客单价", "pricePrecision": "{product}：成交单价最多保留两位小数", "created": "合同草稿已生成（{number}）", "createdCannotOpen": "合同草稿已生成，暂时无法打开：{reason}", "checkContractAccess": "请检查外销合同的查看权限，或稍后重试", "saveFailed": "报价保存失败：{reason}", "confirmFailed": "生成合同草稿失败：{reason}", "accepted": "客户最终选择", "confirm": "客户已确认，生成合同", "confirmTitle": "客户确认成交", "confirmHint": "确认每个规格的最终方案和对客单价。确认后将冻结成交报价并生成合同草稿，仍须上级确认、签署及财务放行。", "failed": "生成合同失败，请核对后重试", "staleSigned": "旧签回件（内容已修改）", "deliveryRequired": "提交前请先填写交货日期", "deliveryLabel": "交货日期（提交确认前必填）", "productPlaceholder": "输入产品名称，或搜索已有产品", "unit": "单位", "signatureHint": "修改草稿内容后，原签回件仅作留档；须上传与新内容一致的签回件。"},
  masterDelete: {
@@ -2848,6 +2850,7 @@ basicsSaved: "基本资料已保存",
     explain:
       '邮件内容受邮箱本身的登录保护。填你自己的邮箱地址和授权码，系统会去邮件服务器实际验证一次，通过才进入；首次登录成功即完成绑定。可以绑公司邮箱，也可以绑 163、QQ、Gmail 等，登录后在左侧切换。',
     signInGoogle: '用 Google 登录',
+    googleRegisteredOnly: '只有少数事先登记进名单的 Google 账号能用，而且每 7 天要重新授权一次。其他 Gmail 请用上面的表单，服务商选 Gmail。',
     or: '或',
     emailLabel: '邮箱地址',
     emailPlaceholder: '邮箱地址',
