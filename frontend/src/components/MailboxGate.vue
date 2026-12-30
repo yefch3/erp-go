@@ -1,8 +1,14 @@
 <template>
   <!-- 登录邮箱，兼第一次绑定。
 
-       两扇门，因为邮件服务器有两种：Google 自己的登录页，和 263 那一类要
-       密码/授权码的。
+       两扇门，因为邮件服务器有两种：263 那一类要密码/授权码的，和 Google
+       自己的登录页。
+
+       **表单在前，Google 按钮在后。** 从前反过来，Google 按钮在最上面——而它
+       背后那个 Google 应用是「测试中」状态，只放行我们在 Google 后台登记过的
+       账号，其余的人点进去，在 Google 自己的页面上就被挡下，连跳都跳不回来
+       （#801）。人人走得通的是表单：263 填密码，Gmail 填应用专用密码。所以
+       走得通的放前面，只对少数账号开的那扇放后面，并且在门上写明。
 
        **地址现在是一个字段。** 从前不是——它取自登录令牌，这里连问都不问，
        组件注释写的是 "it comes from the session"。那条约束防的是「以公司
@@ -16,6 +22,13 @@
       <h3 class="gate-title">{{ t('mailGate.title') }}</h3>
       <p class="gate-text">{{ t('mailGate.explain') }}</p>
 
+      <!-- 第一扇门：地址 + 服务商 + 授权码。和「再加一个信箱」用的是同一
+           套字段，所以它是一个共享组件——两处各写一份表单，改了一处忘了
+           另一处是这类界面最常见的死法。 -->
+      <MailboxCredentialsForm :initial-email="account.email || auth.employeeEmail" @bound="onBound" />
+
+      <el-divider class="gate-or">{{ t('mailGate.or') }}</el-divider>
+
       <!-- One Google door, and it always goes to Google.
            
            It used to branch: a stored grant was verified silently, and getting
@@ -23,8 +36,19 @@
            what a person experiences as one act, and the silent path could
            reuse whichever account the browser was signed in to. Now every
            click is a fresh authorisation with the account chooser shown — so
-           you can always see which mailbox you are opening. -->
-      <button class="google-btn" type="button" :disabled="googleBusy" @click="startOAuth">
+           you can always see which mailbox you are opening.
+
+           按钮下面那行小字（googleRegisteredOnly）说的两件事——只认登记过的
+           账号、每 7 天要重新授权——都是 Google 对「测试中」的应用的规定。
+           哪天这个应用正式发布，这行字要一起拿掉，否则就成了一句把人劝走的
+           假话。 -->
+      <button
+        class="google-btn"
+        type="button"
+        aria-describedby="mail-gate-google-note"
+        :disabled="googleBusy"
+        @click="startOAuth"
+      >
         <svg class="g-logo" viewBox="0 0 48 48" width="18" height="18" aria-hidden="true">
           <path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>
           <path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>
@@ -33,16 +57,17 @@
         </svg>
         <span>{{ t('mailGate.signInGoogle') }}</span>
       </button>
+      <p id="mail-gate-google-note" class="gate-note">{{ t('mailGate.googleRegisteredOnly') }}</p>
 
-      <el-divider class="gate-or">{{ t('mailGate.or') }}</el-divider>
-
-      <!-- 另一扇门：地址 + 服务商 + 授权码。和「再加一个信箱」用的是同一
-           套字段，所以它是一个共享组件——两处各写一份表单，改了一处忘了
-           另一处是这类界面最常见的死法。 -->
-      <MailboxCredentialsForm :initial-email="account.email || auth.employeeEmail" @bound="onBound" />
-      <div v-if="error" class="gate-error">{{ error }}</div>
-
+      <!-- 这段通用说明（登录能保持多久、共用电脑怎么办）很长，放在最后。
+           放在表单和 Google 按钮之间试过：14 寸屏的英文界面下，按钮底下那行
+           「只对登记过的账号开放」被挤出屏幕，要滚动才看得见——而那正是点
+           按钮之前最该读到的一句。 -->
       <p class="gate-hint">{{ t('mailGate.hint') }}</p>
+
+      <!-- 这里只显示「暂不绑定」那一下的失败；表单自己的错误在表单里。
+           所以它挨着底下那排链接，而不是隔着 Google 按钮留在表单后面。 -->
+      <div v-if="error" class="gate-error">{{ error }}</div>
 
       <div class="gate-foot">
         <el-button v-if="!account.email" link class="foot-link" @click="skipUnbound">
@@ -190,7 +215,7 @@ async function verify(code: string) {
   padding: 16px 12px;
 }
 .gate-icon {
-  font-size: 34px;
+  font-size: 28px;
 }
 .gate-title {
   margin: 10px 0 6px;
@@ -237,14 +262,24 @@ async function verify(code: string) {
   font-size: 12px;
 }
 .gate-or {
-  margin: 20px 0;
+  /* 12 而不是 20：Google 按钮底下多了两行说明。这里、信封图标、底下那段
+     说明的上边距和 .gate 的上下留白各收一点，14 寸屏（1366×768）上默认
+     状态的卡片才和从前一样整张落在白色面板里，不用滚。 */
+  margin: 12px 0;
 }
 .gate-or :deep(.el-divider__text) {
   font-size: 12px;
   color: var(--el-text-color-secondary);
 }
+.gate-note {
+  margin: 8px 0 0;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--el-text-color-secondary);
+  text-align: left;
+}
 .gate-error {
-  margin: 2px 0 8px;
+  margin: 10px 0 0;
   font-size: 12px;
   color: var(--el-color-danger);
   word-break: break-all;
@@ -254,7 +289,7 @@ async function verify(code: string) {
   width: 100%;
 }
 .gate-hint {
-  margin: 14px 0 0;
+  margin: 10px 0 0;
   font-size: 12px;
   line-height: 1.6;
   color: var(--el-text-color-secondary);
@@ -271,12 +306,11 @@ async function verify(code: string) {
   color: var(--el-text-color-secondary);
 }
 
-.gate { padding: 32px 0; min-width: 0; }
+.gate { padding: 12px 0; min-width: 0; }
 .gate-card { width: 100%; max-width: 460px; min-width: 0; box-sizing: border-box; border-radius: 16px; padding: 12px; box-shadow: 0 8px 28px #0f172a08; }
 .gate-title { font-size: 22px; color: #172b4d; }
 .gate-text { line-height: 1.8; }
 @media (max-width: 760px) {
-  .gate { padding: 12px 0; }
   .gate-card { padding: 0; }
 }
 

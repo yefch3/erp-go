@@ -154,7 +154,7 @@
     <!-- 门。开在内容区里而不是整页，左栏那排信箱才留得住——见上面那段。
          单独一个 section 而不是塞进下面那个：pane 里已经有一条按文件夹分的
          v-if/v-else 链，插进去会把它拆散。 -->
-    <section v-if="locked" class="pane">
+    <section v-if="locked" class="pane pane-gate">
       <MailboxGate
         :account-id="currentAccount"
         @unlocked="onUnlocked"
@@ -4852,6 +4852,23 @@ async function doUnsuppress(row: Suppression) {
      列表列和阅读区，容器测的是两列之和（一千多），而真正的列表列只有
      280–400px。规则一条都没触发，行里的东西溢出来叠在一起，看着像渲染
      出错。**容器建在哪一层，量的就是哪一层**，而布局改动会悄悄换掉那一层。 */
+}
+/* 锁着的时候这一栏里只有登录卡片，而卡片可能比这一栏高：14 寸屏
+   （1366×768）上，选中服务商、那句「授权码去哪儿开」一出来就超了，英文和
+   西语界面默认就超。.pane 的高度是写死的（见 .mailbox 那段），超出去的那截
+   从前是从白底下面戳出去、落在灰底上，要靠整页滚才够得着。让它在这一栏
+   里面滚。
+
+   只给门这一栏加，不动 .pane：平时那一栏里是两个各自滚动的列，外面再套
+   一层滚动就成了两根滚动条。窄屏（900px 以下）.mailbox 退回 auto 高，这一栏
+   跟着内容长，里面没有东西可滚，仍然是整页滚。
+
+   顶上那 14px 留白一并去掉：门自己上下各留了 12px，两层叠起来，14 寸屏上
+   默认状态的卡片明明放得下，却因为多出来的 9px 留白冒出一根几乎滚不动的
+   滚动条。 */
+.pane-gate {
+  overflow-y: auto;
+  padding-top: 0;
 }
 /* 草稿箱, 已定时, 待处理 and 拒收名单 are tables rather than mail lists.
    Their variables keep them on the same white surface and reuse the mailbox

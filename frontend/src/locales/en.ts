@@ -2,6 +2,7 @@ import { managerReportEn } from './managerReport'
 import { purchaseFulfillmentEn } from './purchaseFulfillment'
 import { historicalShippingEn } from './historicalShipping'
 import { orderBuyerEn } from './orderBuyer'
+import { mailProvidersEn } from './mailProviders'
 import { reimbursementExpenseEn } from './reimbursementExpense'
 export default {
   customerArchive: {
@@ -168,6 +169,7 @@ export default {
   reimbursementExpense: reimbursementExpenseEn,
   historicalShipping: historicalShippingEn,
   orderBuyer: orderBuyerEn,
+  mailProviders: mailProvidersEn,
   purchaseFulfillment: purchaseFulfillmentEn,
  contractRepair: {"onePlan": "{product}: Select one final option accepted by the customer.", "invalidPrice": "{product}: Enter a valid final selling price.", "pricePrecision": "{product}: The final selling price can have at most two decimal places.", "created": "Contract draft {number} created.", "createdCannotOpen": "The contract draft was created but could not be opened: {reason}", "checkContractAccess": "Check your export contract access or try again shortly.", "saveFailed": "Could not save the quotation: {reason}", "confirmFailed": "Could not create the contract draft: {reason}", "accepted": "Final choice", "confirm": "Customer accepted - Create contract", "confirmTitle": "Confirm customer acceptance", "confirmHint": "Confirm the final option and selling price for each specification. Acceptance freezes the quotation and creates a contract draft. Approval, signing and finance release are still required.", "failed": "Could not create the contract. Review the information and retry.", "staleSigned": "Previous signed copy (content changed)", "deliveryRequired": "Enter the delivery date before submitting.", "deliveryLabel": "Delivery date (required for approval)", "productPlaceholder": "Enter a product name or search the catalog", "unit": "Unit", "signatureHint": "After editing the draft, previous signed copies are retained for reference. Upload a signed copy matching the revised content."},
  masterDelete: {
@@ -2844,8 +2846,9 @@ basicsSaved: "Basic information saved",
     forMailbox: 'Mailbox: {email}',
     title: 'Sign in to your mailbox',
     explain:
-      "Mail is protected by the mailbox's own sign-in. Use either door below — the system verifies it against the mail host for real, and the first successful sign-in is what binds the mailbox.",
+      "Mail is protected by the mailbox's own sign-in. Enter your mailbox address and its password or authorisation code — the system verifies them against the mail host for real, and the first successful sign-in is what binds the mailbox.",
     signInGoogle: 'Sign in with Google',
+    googleRegisteredOnly: 'Only for a few Google accounts that were approved for this button in advance, and access has to be renewed every 7 days. For any other Gmail mailbox, use the form above and choose Gmail as the provider.',
     or: 'OR',
     emailLabel: 'Mailbox address',
     emailPlaceholder: 'Mailbox address',
