@@ -87,7 +87,12 @@ WHERE c.tenant_id = sqlc.arg(tenant_id)
       OR (sqlc.arg(country_code)::text = '__UNCLASSIFIED__' AND btrim(c.country_code) = '')
       OR c.country_code = sqlc.arg(country_code)::text
   )
-  AND (sqlc.arg(customer_type)::text = '' OR c.customer_type = sqlc.arg(customer_type))
+  AND (
+    sqlc.arg(customer_type)::text = ''
+    OR upper(btrim(c.customer_type)) = sqlc.arg(customer_type)
+    OR upper(translate(c.customer_type, E' _-/()（）·\t\n\r', '')) = ANY(sqlc.arg(type_tokens)::text[])
+    OR (sqlc.arg(customer_type) = 'PROSPECT' AND btrim(c.customer_type) = '' AND c.business_status = 'PROSPECT')
+  )
   AND (sqlc.arg(business_status)::text = '' OR c.business_status = sqlc.arg(business_status))
   AND (sqlc.arg(tag)::text = '' OR sqlc.arg(tag) = ANY(c.tags))
   AND (sqlc.arg(owner_employee_id)::bigint = 0 OR EXISTS (

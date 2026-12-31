@@ -2375,23 +2375,28 @@ WHERE c.tenant_id = $1
       OR ($3::text = '__UNCLASSIFIED__' AND btrim(c.country_code) = '')
       OR c.country_code = $3::text
   )
-  AND ($4::text = '' OR c.customer_type = $4)
-  AND ($5::text = '' OR c.business_status = $5)
-  AND ($6::text = '' OR $6 = ANY(c.tags))
-  AND ($7::bigint = 0 OR EXISTS (
+  AND (
+    $4::text = ''
+    OR upper(btrim(c.customer_type)) = $4
+    OR upper(translate(c.customer_type, E' _-/()（）·\t\n\r', '')) = ANY($5::text[])
+    OR ($4 = 'PROSPECT' AND btrim(c.customer_type) = '' AND c.business_status = 'PROSPECT')
+  )
+  AND ($6::text = '' OR c.business_status = $6)
+  AND ($7::text = '' OR $7 = ANY(c.tags))
+  AND ($8::bigint = 0 OR EXISTS (
       SELECT 1 FROM customer_owners co WHERE co.tenant_id = c.tenant_id AND co.customer_id = c.id
-        AND co.employee_id = $7 AND co.status = 'ACTIVE'
+        AND co.employee_id = $8 AND co.status = 'ACTIVE'
   ))
-  AND ($8::text = '' OR c.name ILIKE '%' || $8 || '%' OR c.short_name ILIKE '%' || $8 || '%' OR c.code ILIKE '%' || $8 || '%')
-  AND ($9::bigint = 0 OR EXISTS (
+  AND ($9::text = '' OR c.name ILIKE '%' || $9 || '%' OR c.short_name ILIKE '%' || $9 || '%' OR c.code ILIKE '%' || $9 || '%')
+  AND ($10::bigint = 0 OR EXISTS (
       SELECT 1 FROM customer_owners access_owner
       WHERE access_owner.tenant_id=c.tenant_id AND access_owner.customer_id=c.id
-        AND access_owner.employee_id=$9 AND access_owner.status='ACTIVE'
+        AND access_owner.employee_id=$10 AND access_owner.status='ACTIVE'
         AND (access_owner.start_date IS NULL OR access_owner.start_date <= CURRENT_DATE)
         AND (access_owner.end_date IS NULL OR access_owner.end_date >= CURRENT_DATE)
   ))
 ORDER BY c.id DESC
-LIMIT $11 OFFSET $10
+LIMIT $12 OFFSET $11
 `
 
 type ListCustomersParams struct {
@@ -2399,6 +2404,7 @@ type ListCustomersParams struct {
 	Status           string
 	CountryCode      string
 	CustomerType     string
+	TypeTokens       []string
 	BusinessStatus   string
 	Tag              string
 	OwnerEmployeeID  int64
@@ -2461,6 +2467,7 @@ func (q *Queries) ListCustomers(ctx context.Context, arg ListCustomersParams) ([
 		arg.Status,
 		arg.CountryCode,
 		arg.CustomerType,
+		arg.TypeTokens,
 		arg.BusinessStatus,
 		arg.Tag,
 		arg.OwnerEmployeeID,

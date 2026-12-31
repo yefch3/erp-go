@@ -85,7 +85,7 @@ export default {
   },
   customerArchive: {
     selectColumn: "选择",
-    customerTypeOptions: {"IMPORTER": "进口商", "DISTRIBUTOR": "经销商", "END_CUSTOMER": "终端客户", "AGENT": "代理商", "OTHER": "其他"},
+    customerTypeOptions: {"PROSPECT": "潜在客户", "IMPORTER": "进口商", "DISTRIBUTOR": "经销商", "END_CUSTOMER": "终端客户", "AGENT": "代理商", "OTHER": "其他"},
     sourceOptions: {"REFERRAL": "客户转介绍", "EXHIBITION": "展会", "WEBSITE": "网站", "OUTREACH": "主动开发", "OTHER": "其他"},
     ownerRoles: {"SALES": "销售", "FOLLOW_UP": "跟单", "DOCUMENT": "单证", "FINANCE": "财务", "CUSTOMER_SERVICE": "客户服务"},
     title: "客户档案",

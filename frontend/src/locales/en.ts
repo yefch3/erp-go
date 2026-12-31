@@ -85,7 +85,7 @@ export default {
   },
   customerArchive: {
     selectColumn: "Select",
-    customerTypeOptions: {"IMPORTER": "Importer", "DISTRIBUTOR": "Distributor", "END_CUSTOMER": "End customer", "AGENT": "Agent", "OTHER": "Other"},
+    customerTypeOptions: {"PROSPECT": "Potential Customer", "IMPORTER": "Importer", "DISTRIBUTOR": "Distributor", "END_CUSTOMER": "End customer", "AGENT": "Agent", "OTHER": "Other"},
     sourceOptions: {"REFERRAL": "Referral", "EXHIBITION": "Trade show", "WEBSITE": "Website", "OUTREACH": "Outreach", "OTHER": "Other"},
     ownerRoles: {"SALES": "Sales", "FOLLOW_UP": "Order follow-up", "DOCUMENT": "Documentation", "FINANCE": "Finance", "CUSTOMER_SERVICE": "Customer service"},
     title: "Customer profile",

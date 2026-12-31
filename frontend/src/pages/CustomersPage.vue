@@ -72,7 +72,7 @@
             </button>
           </template>
 <template v-if="column.key === 'country'"><span>{{ customerCountryLabel(row) }}</span></template>
-<template v-if="column.key === 'type'">{{ customerTypeLabel(row.customerType) }}</template>
+<template v-if="column.key === 'type'">{{ customerTypeLabel(row.customerType, row.businessStatus) }}</template>
 <template v-if="column.key === 'contact'"><span :class="{ muted: !row.primaryContactName }">{{ row.primaryContactName || t('customers.contactUnset') }}</span></template>
 <template v-if="column.key === 'owners'"><span :class="{ muted: !row.owners?.length }">{{ customerOwnersLabel(row) }}</span></template>
 <template v-if="column.key === 'status'"><el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ row.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}</el-tag></template>
@@ -98,7 +98,7 @@
           </div>
           <div class="customer-card__summary">
             <span>{{ customerCountryLabel(row) }}</span>
-            <span>{{ customerTypeLabel(row.customerType) }}</span>
+            <span>{{ customerTypeLabel(row.customerType, row.businessStatus) }}</span>
           </div>
           <dl class="customer-card__facts">
             <div><dt>{{ t('customers.primaryContact') }}</dt><dd>{{ row.primaryContactName || t('customers.contactUnset') }}</dd></div>
@@ -285,9 +285,11 @@ function handleRowCommand(row: Customer, command: string) {
   else if (command === 'delete') void deleteCustomer(row)
   else if (command === 'activate') void activate(row)
 }
-function customerTypeLabel(code?: string) {
+function customerTypeLabel(code?: string, businessStatus?: string) {
+  // The list can classify an untyped prospect without changing the editable customer profile.
+  if (!code && businessStatus === 'PROSPECT') code = 'PROSPECT'
   const key = `customerArchive.customerTypeOptions.${code}`
-  if (code && locale.value !== 'zh' && te(key)) return t(key)
+  if (code && te(key)) return t(key)
   return typeOptions.value.find(option => option.code === code)?.label || code || '—'
 }
 
@@ -337,7 +339,8 @@ onMounted(async () => {
   const access = await get<{ canDelete: boolean; canManageOwners:boolean; tenantId: string }>('/customers/access')
   canDelete.value = access.canDelete; canManageOwners.value=Boolean(access.canManageOwners); layoutTenant.value = String(access.tenantId)
   await Promise.all([load(), loadCountryGroups()])
-  typeOptions.value = (await get<{ options: OptionItem[] }>('/options', { category: 'CUSTOMER_TYPE' })).options
+  const { options = [] } = await get<{ options: OptionItem[] }>('/options', { category: 'CUSTOMER_TYPE' })
+  typeOptions.value = [{ code: 'PROSPECT', label: '' }, ...options.filter(option => option.code !== 'PROSPECT')]
 })
 </script>
 
@@ -381,7 +384,7 @@ onMounted(async () => {
   background: #f8fafc;
   border-radius: 6px;
 }
-.filter-select { width: min(160px, 100%); }
+.filter-select { width: min(210px, 100%); }
 .bulk-owner-bar {
   padding: 7px 10px;
   margin-bottom: 10px;
