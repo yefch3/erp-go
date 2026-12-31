@@ -153,12 +153,12 @@
               @dragend="finishNavigationDrag"
               @click="goModule(warehouseItems)"
             >
-              <span class="module-short" aria-hidden="true"><el-icon><Box /></el-icon></span><span class="module-label">{{ t('menu.stockAndGoods') }}</span>
+              <span class="module-short" aria-hidden="true"><el-icon><Box /></el-icon></span><span class="module-label">{{ warehouseLabel }}</span>
               <span class="module-menu-arrow" aria-hidden="true">›</span>
             </button>
           </template>
-          <nav class="module-flyout" :aria-label="t('menu.stockAndGoods')">
-            <div class="module-flyout-title">{{ t('menu.stockAndGoods') }}</div>
+          <nav class="module-flyout" :aria-label="warehouseLabel">
+            <div class="module-flyout-title">{{ warehouseLabel }}</div>
             <button
               v-for="item in warehouseItems"
               :key="item.path"
@@ -545,30 +545,34 @@ const accountActive = computed(() => route.path === '/basic/employees/me' || rou
 // 两面，原来产品和出库各自散在顶层。
 const warehouseItems = computed(() => sortByOrder([
   ...(auth.can('product:product:read')
-    ? [{ key: '/products', path: '/products', label: t('menu.products') }]
+    ? [{ key: '/products', path: '/products', label: t('products.title') }]
     : []),
   ...(auth.can('inventory:stock:read')
     ? [
-        { key: '/warehouses', path: '/warehouses', label: t('warehouseNav.workbench') },
+        { key: '/warehouses', path: '/warehouses', label: t('warehouse.workbench.title') },
         { key: '/warehouses/profiles', path: '/warehouses/profiles', label: t('warehouseNav.profiles') },
       ]
     : []),
   ...(auth.can('inventory:stock:read') && auth.can('procurement:order:read')
     ? [
-        { key: '/warehouses/arrivals', path: '/warehouses/arrivals', label: t('warehouseNav.arrivals') },
-        { key: '/warehouses/receipts', path: '/warehouses/receipts', label: t('warehouseNav.receipts') },
+        { key: '/warehouses/arrivals', path: '/warehouses/arrivals', label: t('purchaseFulfillment.warehousePending') },
+        { key: '/warehouses/receipts', path: '/warehouses/receipts', label: t('warehouse.receipts.title') },
       ]
     : []),
   ...(auth.can('inventory:stock:read')
     ? [
-        { key: '/stocks', path: '/stocks', label: t('warehouseNav.stock') },
-        { key: '/outbounds', path: '/outbounds', label: t('menu.outbounds') },
+        { key: '/stocks', path: '/stocks', label: t('stocks.title') },
+        { key: '/outbounds', path: '/outbounds', label: t('outbounds.title') },
       ]
     : []),
   ...(auth.can('inventory:stock:import')
-    ? [{ key: '/warehouses/imports', path: '/warehouses/imports', label: t('warehouseNav.imports') }]
+    ? [{ key: '/warehouses/imports', path: '/warehouses/imports', label: t('warehouse.imports.title') }]
     : []),
 ], navigationPreferences.value.children.warehouse))
+// A product-only user lands directly on Products. Keep the group name when stock pages are available.
+const warehouseLabel = computed(() => warehouseItems.value.length === 1 && warehouseItems.value[0]?.path === '/products'
+  ? t('products.title')
+  : t('menu.stockAndGoods'))
 const hasWarehouse = computed(() => warehouseItems.value.length > 0)
 const warehouseActive = computed(() =>
   warehouseItems.value.some((item) => route.path === item.path) ||
@@ -580,14 +584,14 @@ const warehouseActive = computed(() =>
 const salesItems = computed(() => sortByOrder([
   ...(auth.can('sales:inquiry:read')
     ? [
-         { key: '/sales/inquiries', path: '/sales/inquiries', label: t('salesNav.inquiries') },
-         { key: '/sales/quotations', path: '/sales/quotations', label: t('salesNav.quotations') },
-         { key: '/sales/settings/inquiry-templates', path: '/sales/settings/inquiry-templates', label: t('salesNav.inquiryTemplates') },
+         { key: '/sales/inquiries', path: '/sales/inquiries', label: t('inquiryWorkspace.inquiryTitle') },
+         { key: '/sales/quotations', path: '/sales/quotations', label: t('inquiryWorkspace.quotationTitle') },
+         { key: '/sales/settings/inquiry-templates', path: '/sales/settings/inquiry-templates', label: t('inquiryTemplates.title') },
        ]
     : []),
   ...(auth.can('export:contract:read')
     ? [
-        { key: '/contracts', path: '/contracts', label: t('menu.contracts') },
+        { key: '/contracts', path: '/contracts', label: t('contracts.title') },
       ]
     : []),
 ], navigationPreferences.value.children.sales))
@@ -640,13 +644,13 @@ const basicDataItems = computed(() => sortByOrder([
     ? [{ key: '/basic/employees', path: '/basic/employees', activePrefix: '/basic/employees', label: t('menu.employees'), todo: false }]
     : []),
   ...(auth.can('masterdata:customer:read')
-    ? [{ key: '/basic/customers', path: '/basic/customers', activePrefix: '/basic/customers', label: t('menu.customers'), todo: false }]
+    ? [{ key: '/basic/customers', path: '/basic/customers', activePrefix: '/basic/customers', label: t('customers.listTitle'), todo: false }]
     : []),
   ...(auth.can('masterdata:port:read')
-    ? [{ key: '/basic/ports', path: '/basic/ports', activePrefix: '/basic/ports', label: t('menu.ports'), todo: false }]
+    ? [{ key: '/basic/ports', path: '/basic/ports', activePrefix: '/basic/ports', label: t('ports.portCategory'), todo: false }]
     : []),
   ...(auth.can('masterdata:supplier:read')
-    ? [{ key: '/basic/suppliers', path: '/basic/suppliers', activePrefix: '/basic/suppliers', label: t('menu.suppliers'), todo: false }]
+    ? [{ key: '/basic/suppliers', path: '/basic/suppliers', activePrefix: '/basic/suppliers', label: t('suppliers.suppliers'), todo: false }]
     : []),
   // 智能转换用量：这是账不是业务数据，跟员工管理同一道权限——它跨全公司
   // 的人，不该谁能用这个功能谁就能看全公司花了多少。
@@ -692,9 +696,9 @@ function isProcurementItemActive(path: string) {
 
 // 收付款记录分别归入入账和出账，不再显示独立银行流水入口。
 const financeItems = computed(() => sortByOrder([
-  { key: '/customer-recon', path: '/customer-recon', label: t('financeNav.customerRecon'), allowed: auth.can('export:receipt:read') },
-  { key: '/supplier-recon', path: '/supplier-recon', label: t('financeNav.supplierRecon'), allowed: true },
-  { key: '/fx', path: '/fx', label: t('financeNav.fx'), allowed: true },
+  { key: '/customer-recon', path: '/customer-recon', label: t('receivableDue.title'), allowed: auth.can('export:receipt:read') },
+  { key: '/supplier-recon', path: '/supplier-recon', label: auth.can('procurement:recon:read') ? t('supplierRecon.title') : t('supplierRecon.travelTitle'), allowed: true },
+  { key: '/fx', path: '/fx', label: t('fx.referenceTitle'), allowed: true },
 ].filter((item) => item.allowed), navigationPreferences.value.children.finance))
 const hasFinance = computed(() => financeItems.value.length > 0)
 const financeActive = computed(() => financeItems.value.some((item) => route.path === item.path))

@@ -6,7 +6,7 @@
     <div ref="scrollArea" class="create-scroll">
       <section id="new-customer-profile" class="create-section">
         <el-form label-position="left" size="small" :disabled="saving" @submit.prevent>
-          <div class="basic-fields">
+          <div class="basic-fields" :class="{ 'stacked-labels': locale !== 'zh' }">
             <el-form-item :label="$t('customerArchive.code')" style="grid-area: code"><el-input v-model="profile.code" :disabled="locked" maxlength="50" :placeholder="$t('orders.autoCode')" /></el-form-item>
             <el-form-item :label="$t('customerArchive.countryRegion')" style="grid-area: countryRegion"><el-select v-model="profile.countryCode" :disabled="locked" filterable clearable><el-option v-for="country in countries" :key="country.code" :label="country.name" :value="country.code" /></el-select></el-form-item>
             <el-form-item :label="$t('customerArchive.owner')" style="grid-area: owner"><el-popover trigger="click" width="min(460px, 90vw)">
@@ -27,7 +27,7 @@
                       </el-form-item>
                       <el-form-item :label="$t('workflowText.responsibilities')" required>
                         <el-select v-model="row.data.responsibilityCode" :disabled="row.saved">
-                          <el-option v-for="item in responsibilityOptions" :key="item.code" :value="item.code" :label="item.label" />
+                          <el-option v-for="item in responsibilityOptions" :key="item.code" :value="item.code" :label="customerOptionLabel('ownerRoles', item)" />
                         </el-select>
                       </el-form-item>
                       <el-form-item :label="$t('receivableDue.effectiveDate')">
@@ -59,7 +59,7 @@
             <el-form-item :label="$t('customerArchive.createdAt')" style="grid-area: created"><el-input :model-value="$t('workflowText.generatedOnSave')" readonly /></el-form-item>
             <el-form-item :label="$t('customerArchive.archiveCreator')" style="grid-area: archiveCreator"><el-input v-model="company.archiveCreator" :disabled="basicSaved" maxlength="100" /></el-form-item>
             <el-form-item :label="$t('customerArchive.industry')" style="grid-area: industry"><el-input v-model="profile.industry" :disabled="locked" /></el-form-item>
-            <el-form-item :label="$t('customerArchive.source')" style="grid-area: source"><el-select v-model="profile.source" :disabled="locked" filterable clearable><el-option v-for="item in options.sources" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
+            <el-form-item :label="$t('customerArchive.source')" style="grid-area: source"><el-select v-model="profile.source" :disabled="locked" filterable clearable><el-option v-for="item in options.sources" :key="item.code" :label="customerOptionLabel('sourceOptions', item)" :value="item.code" /></el-select></el-form-item>
             <el-form-item :label="$t('customerArchive.customerType')" style="grid-area: customerType"><el-select v-model="profile.customerType" :disabled="locked" filterable clearable><el-option v-for="item in options.customerTypes" :key="item.code" :label="te('customerArchive.customerTypeOptions.' + item.code) ? t('customerArchive.customerTypeOptions.' + item.code) : item.label" :value="item.code" /></el-select></el-form-item>
             <el-form-item :label="$t('customerArchive.creditGrade')" style="grid-area: creditGrade"><el-select v-model="company.creditGrade" :disabled="basicSaved" filterable clearable><el-option v-for="grade in ['A', 'B', 'C', 'D']" :key="grade" :value="grade" /></el-select></el-form-item>
             <el-form-item :label="$t('customerArchive.taxId')" style="grid-area: taxId"><el-input v-model="profile.taxId" :disabled="locked" /></el-form-item>
@@ -117,6 +117,7 @@
 </template>
 
 <script setup lang="ts">
+import { customerOptionLabel } from '../lib/presetLabels'
 import { uiText } from '../i18n'
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -442,6 +443,25 @@ async function confirmClose(done: () => void) {
 
 <style scoped src="./customerArchiveGrid.css"></style>
 <style scoped>
+.basic-fields:not(.stacked-labels) :deep(.el-form-item) {
+  grid-template-columns: min(84px, 42%) minmax(0, 1fr);
+}
+.basic-fields:not(.stacked-labels) :deep(.el-form-item__label) {
+  height: auto;
+  min-height: 24px;
+  line-height: 18px;
+  align-items: center;
+}
+.basic-fields.stacked-labels :deep(.el-form-item) {
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+}
+.basic-fields.stacked-labels :deep(.el-form-item__label) {
+  height: auto;
+  line-height: 18px;
+  padding: 0 0 3px;
+  overflow-wrap: anywhere;
+}
 .create-scroll {
   max-height: calc(92dvh - 118px);
   overflow: auto;
