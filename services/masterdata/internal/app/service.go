@@ -300,15 +300,19 @@ func (s *Service) ListCustomers(ctx context.Context, tenantID int64, keyword, st
 			return nil, 0, err
 		}
 	}
+	customerType = strings.ToUpper(canonicalCustomerType(customerType))
 	rows, err := s.q.ListCustomers(ctx, store.ListCustomersParams{AccessEmployeeID: customerAccessEmployee(ctx),
 		TenantID: tenantID, Status: status, CountryCode: countryCode, Keyword: keyword,
-		CustomerType:   strings.ToUpper(strings.TrimSpace(customerType)),
+		CustomerType: customerType, TypeTokens: customerTypeTokens(customerType),
 		BusinessStatus: strings.ToUpper(strings.TrimSpace(businessStatus)), Tag: strings.TrimSpace(tag),
 		OwnerEmployeeID: ownerEmployeeID,
 		LimitCount:      size, OffsetCount: (page - 1) * size,
 	})
 	if err != nil {
 		return nil, 0, err
+	}
+	for i := range rows {
+		rows[i].CustomerType = canonicalCustomerType(rows[i].CustomerType)
 	}
 	var total int64
 	if len(rows) > 0 {

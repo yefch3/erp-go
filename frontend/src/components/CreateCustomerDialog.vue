@@ -60,7 +60,7 @@
             <el-form-item :label="$t('customerArchive.archiveCreator')" style="grid-area: archiveCreator"><el-input v-model="company.archiveCreator" :disabled="basicSaved" maxlength="100" /></el-form-item>
             <el-form-item :label="$t('customerArchive.industry')" style="grid-area: industry"><el-input v-model="profile.industry" :disabled="locked" /></el-form-item>
             <el-form-item :label="$t('customerArchive.source')" style="grid-area: source"><el-select v-model="profile.source" :disabled="locked" filterable clearable><el-option v-for="item in options.sources" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
-            <el-form-item :label="$t('customerArchive.customerType')" style="grid-area: customerType"><el-select v-model="profile.customerType" :disabled="locked" filterable clearable><el-option v-for="item in options.customerTypes" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
+            <el-form-item :label="$t('customerArchive.customerType')" style="grid-area: customerType"><el-select v-model="profile.customerType" :disabled="locked" filterable clearable><el-option v-for="item in options.customerTypes" :key="item.code" :label="te('customerArchive.customerTypeOptions.' + item.code) ? t('customerArchive.customerTypeOptions.' + item.code) : item.label" :value="item.code" /></el-select></el-form-item>
             <el-form-item :label="$t('customerArchive.creditGrade')" style="grid-area: creditGrade"><el-select v-model="company.creditGrade" :disabled="basicSaved" filterable clearable><el-option v-for="grade in ['A', 'B', 'C', 'D']" :key="grade" :value="grade" /></el-select></el-form-item>
             <el-form-item :label="$t('customerArchive.taxId')" style="grid-area: taxId"><el-input v-model="profile.taxId" :disabled="locked" /></el-form-item>
             <el-form-item :label="$t('customerArchive.remark')" style="grid-area: remark"><el-input v-model="profile.remark" :disabled="locked" type="textarea" :rows="2" /></el-form-item>
@@ -134,7 +134,7 @@ import { useAuthStore } from '../stores/auth'
 
 const props = defineProps<{ open: boolean; canManageOwners: boolean; selecting?:boolean; initialName?:string }>()
 const emit = defineEmits<{ 'update:open': [open: boolean]; created: [id?: string] }>()
-const { t, locale } = useI18n()
+const { t, te, locale } = useI18n()
 const auth = useAuthStore()
 
 const emptyProfile = () => ({
