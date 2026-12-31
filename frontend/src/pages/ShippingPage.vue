@@ -2,6 +2,7 @@
   <div class="business-workspace business-list shipping-workspace">
     <WorkflowPageHeader :title="t('presalesShipping.scheduleTitle')" :description="t('presalesShipping.scheduleHint')">
       <template #actions>
+        <ShippingScheduleImport v-if="auth.can('shipping:schedule:write')" @imported="search" />
         <el-button v-if="auth.can('shipping:schedule:write')" type="primary" @click="dialogOpen = true">{{ t('shipping.create') }}</el-button>
       </template>
     </WorkflowPageHeader>
@@ -79,6 +80,7 @@ import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { get, post } from '../api'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import ShippingScheduleImport from '../components/ShippingScheduleImport.vue'
 import ShippingScheduleDialog, { type ContractShippingHandoff } from '../components/ShippingScheduleDialog.vue'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
 import ReorderableTableHeader from '../components/ReorderableTableHeader.vue'
