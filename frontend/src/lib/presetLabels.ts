@@ -62,6 +62,7 @@ export function templateName(template: TemplateIdentity) {
 }
 
 export function templateDescription(description: string) {
+  if (description === '系统内置标准列（毫米尺寸结构）') return uiText('presets.standardColumnsMM')
   if (description === '系统内置标准列') return uiText('presets.standardColumns')
   if (description === '厚度、壁厚、宽度、高度、直径和边长分别独立；不适用的尺寸留空') return uiText('presets.steelColumns')
   return description
