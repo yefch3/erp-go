@@ -401,7 +401,7 @@
       <el-header class="topbar">
         <div class="topbar-left">
           <button class="navigation-toggle" type="button" :aria-expanded="navigationOpen" :aria-label="t('menu.toggleNav')" @click="navigationOpen = !navigationOpen">☰ {{ t('menu.navigation') }}</button>
-          <button class="page-back" type="button" @click="goBack">← {{ t('common.back') }}</button>
+          <button v-if="backTarget" class="page-back" type="button" @click="goBack">← {{ t('common.back') }}</button>
         </div>
         <div class="topbar-right">
           <ShippingArrivalNotifications
@@ -466,6 +466,7 @@ import { computed, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { Box, CircleCheck, DataBoard, List, Message, Money, Sell, Setting, ShoppingCart, Van } from '@element-plus/icons-vue'
 import { useRoute, useRouter } from 'vue-router'
+import { hasPreviousPage } from '../lib/pageBack'
 import { useI18n } from 'vue-i18n'
 import { get, post, quietErrors } from '../api'
 import { useAuthStore } from '../stores/auth'
@@ -854,21 +855,22 @@ function moduleEntrance(path: string): string {
   return '/todos'
 }
 
+const backTarget = computed(() => {
+  // Query-based details need an explicit list remount via navigateFromMenu.
+  if (route.query.id !== undefined && route.path !== '/todos') return route.path
+  if (hasPreviousPage(route.fullPath, router.options.history.state)) return 'history'
+  const entrance = moduleEntrance(route.path)
+  return entrance === route.path ? null : entrance
+})
+
 function goBack() {
-  closeNavigationMenus()
-  // Query-based detail workspaces need to return to their list explicitly;
-  // browser back alone reuses the same component and can leave the detail
-  // painted on screen.
-  if (route.query.id !== undefined) {
-    void navigateFromMenu(route.path)
-    return
-  }
-  const previous = String(window.history.state?.back ?? '')
-  if (previous.startsWith('/')) {
+  const target = backTarget.value
+  if (target === 'history') {
+    closeNavigationMenus()
     router.back()
-    return
+  } else if (target) {
+    void navigateFromMenu(target)
   }
-  void navigateFromMenu(moduleEntrance(route.path))
 }
 
 // 即使用户已经位于船期页面，再次点击菜单也会主动拉取并展示未读提醒。
