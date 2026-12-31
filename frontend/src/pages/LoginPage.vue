@@ -128,7 +128,9 @@ async function submit() {
   loading.value = true
   try {
     await auth.login(form.account, form.password)
-    router.push(landing())
+    const { path, query, hash } = router.resolve(landing())
+    // Replacing the login entry can retain a back link from a previous session.
+    await router.replace({ path, query, hash, state: { loginEntry: true } })
   } catch (e) {
     const code = (e as { code?: string })?.code
     const messages: Record<string, string> = {
