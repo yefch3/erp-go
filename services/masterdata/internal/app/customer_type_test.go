@@ -42,7 +42,11 @@ func TestCustomerTypeFilter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer pool.Exec(ctx, "DELETE FROM customers WHERE tenant_id=$1", tenant)
+	defer func() {
+		if _, err := pool.Exec(ctx, "DELETE FROM customers WHERE tenant_id=$1", tenant); err != nil {
+			t.Errorf("clean up test customers: %v", err)
+		}
+	}()
 	svc := New(pool)
 	for _, tc := range []struct {
 		filter, status string
