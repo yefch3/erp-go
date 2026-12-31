@@ -137,7 +137,7 @@ function columnLabel(column: string) {
   if (beforePrimary.includes(column) || afterPrimary.includes(column)) return column;
   return t('customerArchive.' + column);
 }
-const widths = reactive<Record<string, number>>({ selectColumn: 76, contactName: 128, email: 210, phone: 120, mobile: 100 });
+const widths = reactive<Record<string, number>>({ selectColumn: 96, contactName: 128, email: 210, phone: 120, mobile: 100 });
 const columnWidth = (key: string) => widths[key] || 100;
 const tableWidth = computed(() => contactColumns.value.reduce((sum, key) => sum + columnWidth(key), 0));
 const resizing = ref<{key: string; x: number; width: number} | null>(null);

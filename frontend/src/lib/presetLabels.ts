@@ -21,6 +21,16 @@ export function categoryName(category: { code: string; name: string }) {
     ? uiText('presets.uncategorized') : category.name
 }
 
+const customerOptions: Record<'sourceOptions' | 'ownerRoles', Record<string, string>> = {
+  sourceOptions: { REFERRAL: '客户转介绍', EXHIBITION: '展会', WEBSITE: '网站', OUTREACH: '主动开发', OTHER: '其他' },
+  ownerRoles: { SALES: '销售', FOLLOW_UP: '跟单', DOCUMENT: '单证', FINANCE: '财务', CUSTOMER_SERVICE: '客户服务' },
+}
+
+export function customerOptionLabel(group: keyof typeof customerOptions, option: { code: string; label: string }) {
+  return customerOptions[group][option.code] === option.label
+    ? uiText(`customerArchive.${group}.${option.code}`) : option.label
+}
+
 const approvalSteps: Record<string, string> = {
   "销售主管审批": "salesReview",
   "总经理审批": "generalReview",
