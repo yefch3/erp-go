@@ -2,7 +2,7 @@
   <el-popover
     v-model:visible="open"
     placement="bottom-end"
-    :width="430"
+    width="min(480px, calc(100vw - 24px))"
     trigger="click"
     popper-class="shipping-reminder-popover"
     @show="load"
@@ -17,20 +17,20 @@
 
     <div class="heading">
       <strong>{{ t('shippingReminders.title') }}</strong>
-      <div class="heading-actions">
-        <el-button link type="danger" size="small" :loading="cleaning" @click="cleanupExpiredReminders">
-          {{ t('shippingReminders.cleanup') }}
-        </el-button>
-        <el-switch
-          v-model="popupEnabled"
-          :active-text="t('shippingReminders.popupOn')"
-          :inactive-text="t('shippingReminders.popupOff')"
-          active-color="#22c55e"
-          style="--el-switch-on-color: #22c55e"
-          @change="setPopupEnabled"
-        />
-        <span>{{ t('shippingReminders.unread', { count: unreadCount }) }}</span>
-      </div>
+      <span>{{ t('shippingReminders.unread', { count: unreadCount }) }}</span>
+    </div>
+    <div class="heading-actions">
+      <el-button link type="danger" size="small" :loading="cleaning" @click="cleanupExpiredReminders">
+        {{ t('shippingReminders.cleanup') }}
+      </el-button>
+      <el-switch
+        v-model="popupEnabled"
+        :active-text="t('shippingReminders.popupOn')"
+        :inactive-text="t('shippingReminders.popupOff')"
+        active-color="#22c55e"
+        style="--el-switch-on-color: #22c55e"
+        @change="setPopupEnabled"
+      />
     </div>
     <div v-if="loadFailed" class="load-error">
       <span>{{ t('shippingReminders.loadFailed') }}</span>
@@ -300,9 +300,9 @@ defineExpose({ refreshAndPopup: () => load(true) })
 
 <style scoped>
 .bell { color: #475569; }
-.heading { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 10px; border-bottom: 1px solid #e5e7eb; }
+.heading, .heading-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; padding: 4px 6px; }
 .heading span { color: #64748b; font-size: 12px; }
-.heading-actions { display: flex; align-items: center; gap: 12px; }
+.heading-actions { padding-bottom: 8px; border-bottom: 1px solid #e5e7eb; }
 .load-error { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 10px 6px 4px; padding: 8px 10px; border-radius: 6px; color: #92400e; background: #fffbeb; font-size: 12px; }
 .notice { position: relative; display: flex; align-items: center; width: 100%; border-bottom: 1px solid #f1f5f9; background: #fff; }
 .notice:hover { background: #f8fafc; }
@@ -311,8 +311,13 @@ defineExpose({ refreshAndPopup: () => load(true) })
 .notice-toggle { display: flex; flex: 0 0 auto; flex-direction: column; align-items: center; gap: 4px; padding: 10px; }
 .notice-toggle span { color: #64748b; font-size: 12px; }
 .dot { flex: 0 0 7px; width: 7px; height: 7px; margin: 7px 9px 0 0; border-radius: 50%; background: #409eff; }
-.notice-copy { display: flex; min-width: 0; flex-direction: column; gap: 5px; color: #475569; font-size: 13px; line-height: 1.45; }
+.notice-copy { display: flex; min-width: 0; overflow-wrap: anywhere; flex-direction: column; gap: 5px; color: #475569; font-size: 13px; line-height: 1.45; }
 .notice-copy strong { color: #0f172a; font-size: 14px; }
 .notice-copy small { color: #94a3b8; }
+@media (max-width: 480px) {
+  .heading-actions :deep(.el-switch__label:not(.is-active)) { display: none; }
+  .notice { align-items: stretch; flex-direction: column; }
+  .notice-toggle { flex-direction: row; justify-content: flex-end; padding-top: 0; }
+}
 :global(.shipping-reminder-popover) { z-index: 5000 !important; }
 </style>

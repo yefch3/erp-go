@@ -5,7 +5,7 @@ afterAll(() => vi.unstubAllGlobals())
 
 it('translates only original presets and leaves the saved fields intact', async () => {
   const { setLocale } = await import('../i18n')
-  const { categoryName, templateName, templateFieldLabel } = await import('./presetLabels')
+  const { categoryName, templateName, templateDescription, templateFieldLabel } = await import('./presetLabels')
   const category = { code: 'DEFAULT', name: '未分类' }
   const template = { templateCode: 'SYSTEM_DEFAULT', name: '系统标准询盘模板', createdByName: 'system' }
   const field = { fieldKey: 'product', displayName: '产品' }
@@ -13,6 +13,10 @@ it('translates only original presets and leaves the saved fields intact', async 
     await setLocale(locale)
     expect(categoryName(category)).toBe(label)
     expect(categoryName({ ...category, code: 'CUSTOM' })).toBe('未分类')
+    expect(templateDescription('系统内置标准列（毫米尺寸结构）')).toBe(locale === 'en'
+      ? 'Standard system columns (dimensions in mm)'
+      : 'Columnas estándar del sistema (dimensiones en mm)')
+    expect(templateDescription('自定义说明')).toBe('自定义说明')
     expect(templateName(template)).not.toBe(template.name)
     expect(templateName({ ...template, createdByName: 'user' })).toBe('系统标准询盘模板')
     expect(templateFieldLabel(field)).not.toBe('产品')

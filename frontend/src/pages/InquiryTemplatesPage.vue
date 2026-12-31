@@ -60,18 +60,17 @@
       <el-alert type="info" :closable="false" show-icon class="editor-notice">
         {{ t(editor.id ? 'inquiryTemplates.versionNotice' : 'inquiryTemplates.createNotice') }}
       </el-alert>
-      <el-form label-width="110px" class="editor-form" inline>
+      <el-form label-position="top" class="editor-form">
         <el-form-item :label="t('inquiryTemplates.fieldCode')" required>
           <el-input
             v-model="editor.templateCode"
             :disabled="!!editor.id"
             :placeholder="t('inquiryTemplates.codePlaceholder')"
-            style="width: 240px"
             @input="editor.templateCode = editor.templateCode.toUpperCase()"
           />
         </el-form-item>
         <el-form-item :label="t('inquiryTemplates.fieldName')" required>
-          <el-input :model-value="systemSource ? templateName(editor) : editor.name" @update:model-value="editor.name = $event" style="width: 280px" />
+          <el-input :model-value="systemSource ? templateName(editor) : editor.name" @update:model-value="editor.name = $event" />
         </el-form-item>
         <el-form-item :label="t('inquiryTemplates.fieldDefault')">
           <el-switch v-model="editor.isDefault" :disabled="editor.wasDefault" />
@@ -99,19 +98,19 @@
             <code v-else>{{ row.fieldKey }}</code>
           </template>
         </el-table-column>
-        <el-table-column :label="t('inquiryTemplates.colHeader')" min-width="150">
+        <el-table-column :label="t('inquiryTemplates.colHeader')" min-width="245">
           <template #default="{ row }"><el-input :model-value="systemSource ? templateFieldLabel(row) : row.displayName" @update:model-value="row.displayName = $event" size="small" /></template>
         </el-table-column>
         <el-table-column :label="t('inquiryTemplates.colType')" width="115">
           <template #default="{ row }">
             <el-select v-model="row.dataType" size="small">
-              <el-option value="TEXT" label="Text" />
-              <el-option value="NUMBER" label="Number" />
-              <el-option value="DATE" label="Date" />
+              <el-option value="TEXT" :label="t('inquiryTemplates.typeText')" />
+              <el-option value="NUMBER" :label="t('inquiryTemplates.typeNumber')" />
+              <el-option value="DATE" :label="t('inquiryTemplates.typeDate')" />
             </el-select>
           </template>
         </el-table-column>
-        <el-table-column :label="t('inquiryTemplates.colRequired')" width="70" align="center">
+        <el-table-column :label="t('inquiryTemplates.colRequired')" width="96" align="center">
           <template #default="{ row }"><el-checkbox v-model="row.isRequired" :disabled="row.isCore" /></template>
         </el-table-column>
         <el-table-column :label="t('inquiryTemplates.colDefaultValue')" width="130">
@@ -312,5 +311,16 @@ onMounted(load)
 </script>
 
 <style scoped>
-.page{min-height:100%;color:#141817}.head-actions{display:flex;gap:8px}.panel{overflow:hidden;background:#fff;border:1px solid #dceaf0;border-radius:12px;padding:0 16px 12px;box-shadow:0 10px 28px rgb(20 24 23 / 5%)}.panel :deep(.el-table){--el-table-header-bg-color:#eef9fe;--el-table-header-text-color:#24323a;--el-table-row-hover-bg-color:#f0fbf6}.panel :deep(th.el-table__cell){height:48px;border-bottom-color:#d9edf5;font-weight:650}.panel :deep(td.el-table__cell){padding:13px 0;border-bottom-color:#e7eff3;color:#141817}.row-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.editor-notice{margin-bottom:16px}.editor-form{display:flex;flex-wrap:wrap;gap:0 12px}.description-item{width:100%}.fields-head{display:flex;align-items:baseline;gap:12px;margin:6px 0 10px}.fields-title{font-weight:600;color:#24323a}.fields-hint{flex:1;color:#60717c;font-size:12px}@media(max-width:850px){.head-actions{flex-wrap:wrap}}
+.page{min-height:100%;color:#141817}.head-actions{display:flex;gap:8px}.panel{overflow:hidden;background:#fff;border:1px solid #dceaf0;border-radius:12px;padding:0 16px 12px;box-shadow:0 10px 28px rgb(20 24 23 / 5%)}.panel :deep(.el-table){--el-table-header-bg-color:#eef9fe;--el-table-header-text-color:#24323a;--el-table-row-hover-bg-color:#f0fbf6}.panel :deep(th.el-table__cell){height:48px;border-bottom-color:#d9edf5;font-weight:650}.panel :deep(td.el-table__cell){padding:13px 0;border-bottom-color:#e7eff3;color:#141817}.row-actions{display:flex;align-items:center;gap:4px;flex-wrap:wrap}.editor-notice{margin-bottom:16px}
+.editor-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) auto;
+  column-gap: 20px;
+}
+.editor-form .el-form-item { min-width: 0; }
+.description-item { grid-column: 1 / -1; }
+@media (max-width: 740px) {
+  .editor-form { grid-template-columns: minmax(0, 1fr); }
+}
+.fields-head{display:flex;align-items:baseline;gap:12px;margin:6px 0 10px}.fields-title{font-weight:600;color:#24323a}.fields-hint{flex:1;color:#60717c;font-size:12px}@media(max-width:850px){.head-actions{flex-wrap:wrap}}
 </style>
