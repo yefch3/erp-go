@@ -3,12 +3,12 @@
     <header class="hero">
       <div><h1>{{ t('procurementWorkbench.title') }}</h1><p>{{ t('procurementWorkbench.subtitle') }}</p></div>
       <div class="hero-actions">
-        <el-button type="primary" @click="router.push('/procurement/sourcing/pending')">待开始询价 {{ metrics.reviewing }}</el-button>
+        <el-button type="primary" @click="router.push('/procurement/sourcing/pending')">{{ $t('workflowText.awaitingInquiry') }} {{ metrics.reviewing }}</el-button>
       </div>
     </header>
     <section class="metrics">
-      <router-link to="/procurement/sourcing/pending" class="metric metric--teal"><span>待开始询价</span><strong>{{ metrics.reviewing }}</strong><small>销售已复核，等待开始供应商询价</small></router-link>
-      <router-link to="/procurement/sourcing" class="metric"><span>售前询价</span><strong>{{ metrics.sourcing }}</strong><small>客户询盘的供应商询价、比价与成本方案</small></router-link>
+      <router-link to="/procurement/sourcing/pending" class="metric metric--teal"><span>{{ $t('workflowText.awaitingInquiry') }}</span><strong>{{ metrics.reviewing }}</strong><small>{{ $t('workflowText.salesReviewCompleteAwaitingSupplierInquiry') }}</small></router-link>
+      <router-link to="/procurement/sourcing" class="metric"><span>{{ $t('menu.sourcingCases') }}</span><strong>{{ metrics.sourcing }}</strong><small>{{ $t('workflowText.supplierInquiriesComparisonsAndCostOptionsFor') }}</small></router-link>
       <router-link to="/requirements" class="metric"><span>{{ t('procurementWorkbench.requirementMetric') }}</span><strong>{{ metrics.requirements }}</strong><small>{{ t('procurementWorkbench.requirementMetricHint') }}</small></router-link>
       <!-- 数字要有行动含义（B4）：不是「一共多少单」，而是「几单等你批、
            几单等你发」——各自点进去就是筛好的列表。 -->
@@ -29,13 +29,14 @@
         <div v-else class="empty-focus">
           <strong>{{ t('procurementWorkbench.emptyTitle') }}</strong>
           <small>{{ t('procurementWorkbench.emptyHint') }}</small>
-          <div><el-button v-if="canSourcingWrite" @click="router.push('/procurement/sourcing/pending')">查看待开始询价</el-button></div>
+          <div><el-button v-if="canSourcingWrite" @click="router.push('/procurement/sourcing/pending')">{{ $t('workflowText.viewPendingInquiries') }}</el-button></div>
         </div>
       </div>
     </section>
   </div>
 </template>
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { onMounted, reactive, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
@@ -74,7 +75,7 @@ async function loadFocusRows() {
       const costing = await get<{ sourcingCases?: { id: string; caseNo: string; title: string; customerName: string }[] }>('/sourcing-cases', { status: 'COSTING', page_size: 3 })
       for (const item of costing.sourcingCases ?? []) rows.push({ key: `cost-${item.id}`, title: `${item.caseNo} · ${item.customerName || item.title}`, meta: t('procurementWorkbench.costScenarioItem'), color: 'blue', path: `/procurement/sourcing/${item.id}`, urgency: 2, due: '9999-12-31' })
       const pending = await get<{ sourcingCases?: { id: string; caseNo: string; title: string; customerName: string }[] }>('/sourcing-cases', { status: 'REVIEWING', page_size: 3 })
-      for (const item of pending.sourcingCases ?? []) rows.push({ key: `pending-${item.id}`, title: `${item.caseNo} · ${item.customerName || item.title}`, meta: '销售已复核，等待采购开始寻源', color: 'orange', path: `/procurement/sourcing/${item.id}`, urgency: 3, due: '9999-12-31' })
+      for (const item of pending.sourcingCases ?? []) rows.push({ key: `pending-${item.id}`, title: `${item.caseNo} · ${item.customerName || item.title}`, meta: uiText('workflowText.reviewedBySalesAwaitingProcurement'), color: 'orange', path: `/procurement/sourcing/${item.id}`, urgency: 3, due: '9999-12-31' })
     } catch { /* 同上。 */ }
   }
   if (auth.can('procurement:requirement:read')) {

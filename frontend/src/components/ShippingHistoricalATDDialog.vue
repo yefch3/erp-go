@@ -1,14 +1,14 @@
 <template>
-  <el-dialog v-model="open" title="补录实际离港时间" width="min(520px, 94vw)" :close-on-click-modal="false">
+  <el-dialog v-model="open" :title="$t('workflowText.recordActualDeparture')" width="min(520px, 94vw)" :close-on-click-modal="false">
     <el-alert
-      :title="'仅用于已经离港的历史订单，时间按 ' + node.portName + ' 当地时区（' + timezone + '）填写。'"
+      :title="$t('workflowText.forHistoricalDeparturesOnlyUseLocalTime') + node.portName + $t('workflowText.separator') + timezone + $t('workflowText.separatorLabel')"
       type="info"
       :closable="false"
       show-icon
       class="historical-hint"
     />
     <el-form label-position="top" @submit.prevent="save">
-      <el-form-item label="实际离港时间（ATD）" required>
+      <el-form-item :label="$t('workflowText.actualDepartureATD')" required>
         <el-date-picker
           v-model="actualTime"
           type="datetime"
@@ -17,18 +17,19 @@
           style="width: 100%"
         />
       </el-form-item>
-      <el-form-item label="补录原因" required>
+      <el-form-item :label="$t('workflowText.reasonForLateEntry')" required>
         <el-input v-model="reason" type="textarea" :rows="3" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button :disabled="saving" @click="open = false">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="save">保存补录</el-button>
+      <el-button :disabled="saving" @click="open = false">{{ $t('masterDelete.close') }}</el-button>
+      <el-button type="primary" :loading="saving" @click="save">{{ $t('workflowText.saveEntry') }}</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { post } from '../api'
@@ -62,11 +63,11 @@ async function save() {
     ? recorded
     : zonedToInstant(actualTime.value ?? '', timezone.value)
   if (!instant || wallClockIn(instant, timezone.value) !== actualTime.value || instant.getTime() > Date.now()) {
-    ElMessage.warning('请填写已发生的实际离港时间')
+    ElMessage.warning(uiText('workflowText.enterTheActualDepartureTimeInThe'))
     return
   }
   if (!reason.value.trim()) {
-    ElMessage.warning('请填写补录原因')
+    ElMessage.warning(uiText('workflowText.enterReasonForLateEntry'))
     return
   }
   saving.value = true
@@ -78,7 +79,7 @@ async function save() {
       actualTime: instant.toISOString(),
       reason: reason.value.trim(),
     })
-    ElMessage.success('历史实际离港时间已保存')
+    ElMessage.success(uiText('workflowText.actualDepartureSaved'))
     open.value = false
     emit('saved')
   } catch {

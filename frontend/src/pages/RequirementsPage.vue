@@ -1,6 +1,6 @@
 <template>
   <div class="business-workspace business-list requirements-page">
-    <WorkflowPageHeader v-if="!detailBatchKey" title="实单询价" description="财务放行后的采购任务，需要重新取得工厂报价并选定最终方案。" />
+    <WorkflowPageHeader v-if="!detailBatchKey" :title="$t('procurementNav.requirements')" :description="$t('workflowText.obtainFreshFactoryQuotesAndSelectA')" />
 
     <template v-if="!detailBatchKey">
     <el-card class="business-list-panel" shadow="never">
@@ -68,7 +68,7 @@
               <small>{{ t('requirements.batchDemand', { products: row.productGroups.length, specs: row.lines.length, quantity: row.requiredQuantity }) }}</small>
             </button>
             <template v-else-if="column.key==='progress'">
-              <div v-if="row.progress">{{ progressLabel(row.progress) }}<small>剩余 {{ row.lines.length }}/{{ row.progress.totalSpecs }} 个规格</small></div>
+              <div v-if="row.progress">{{ progressLabel(row.progress) }}<small>{{ $t('contracts.remaining') }} {{ row.lines.length }}/{{ row.progress.totalSpecs }} {{ $t('workflowText.specifications') }}</small></div>
               <span v-else>—</span>
             </template>
             <span v-else-if="column.key==='receivedDate'">{{ row.receivedDate || '—' }}</span>
@@ -110,18 +110,18 @@
       <section class="inquiry-detail-hero">
         <div class="inquiry-detail-title">
           <h2>{{ activeBatch.label }}</h2>
-          <el-button size="small" @click="backToBatchList">← 返回实单询价</el-button>
+          <el-button size="small" @click="backToBatchList">{{ $t('workflowText.backToOrderInquiries') }}</el-button>
         </div>
         <p v-if="activeBatch.additionalContractNos" class="inquiry-detail-source">
           {{ t('requirements.fromContract') }} {{ activeBatch.additionalContractNos }}
         </p>
         <dl class="inquiry-detail-summary">
-          <div><dt>客户</dt><dd>{{ activeBatch.customerName || '—' }}</dd></div>
-          <div><dt>采购内容</dt><dd>{{ activeBatch.productGroups.length }} 种产品 · {{ activeBatch.lines.length }} 种规格</dd></div>
-          <div><dt>采购需求量</dt><dd>{{ activeBatch.requiredQuantity }}</dd></div>
-          <div><dt>最早要求到货</dt><dd>{{ activeBatch.requiredDate || '—' }}</dd></div>
-          <div><dt>报价进度</dt><dd title="按当前账号可见的工厂报价统计">{{ loading ? '—' : `${quotedLineCount} / ${activeBatch.lines.length} 个规格` }}</dd></div>
-          <div><dt>待处理任务</dt><dd>{{ loading ? '—' : `${pendingTaskCount} 项` }}</dd></div>
+          <div><dt>{{ $t('inquiryWorkspace.customer') }}</dt><dd>{{ activeBatch.customerName || '—' }}</dd></div>
+          <div><dt>{{ $t('requirements.batchProducts') }}</dt><dd>{{ activeBatch.productGroups.length }} {{ $t('workflowText.products') }} {{ activeBatch.lines.length }} {{ $t('workflowText.specificationsLabel') }}</dd></div>
+          <div><dt>{{ $t('workflowText.requiredQuantity') }}</dt><dd>{{ activeBatch.requiredQuantity }}</dd></div>
+          <div><dt>{{ $t('requirements.earliestArrival') }}</dt><dd>{{ activeBatch.requiredDate || '—' }}</dd></div>
+          <div><dt>{{ $t('shipping.quoteProgress') }}</dt><dd :title="$t('workflowText.basedOnFactoryQuotesVisibleToYou')">{{ loading ? '—' : $t('workflowText.specificationsLabelLabel', { p0: quotedLineCount, p1: activeBatch.lines.length }) }}</dd></div>
+          <div><dt>{{ $t('workflowText.pendingTasks') }}</dt><dd>{{ loading ? '—' : $t('workflowText.itemsLabelLabelLabel', { p0: pendingTaskCount }) }}</dd></div>
         </dl>
       </section>
 
@@ -131,72 +131,72 @@
             <strong>{{ t('inquiryWorkspace.detail.salesRemark') }}<span v-if="note.contractNo && note.contractNo !== activeBatch.label"> · {{ note.contractNo }}</span></strong>
             <p>{{ note.text }}</p>
           </section>
-          <h3 class="batch-entry-heading">添加工厂报价</h3>
+          <h3 class="batch-entry-heading">{{ $t('inquiryWorkspace.detail.addFactoryQuote') }}</h3>
           <el-form label-position="top" size="small" class="batch-quote-form" @submit.prevent>
             <div class="batch-common-grid">
-              <el-form-item label="工厂" required>
-                <el-select v-model="batchQuoteForm.supplierId" filterable allow-create default-first-option clearable placeholder="选择工厂或输入名称">
+              <el-form-item :label="$t('inquiryWorkspace.quotes.factory')" required>
+                <el-select v-model="batchQuoteForm.supplierId" filterable allow-create default-first-option clearable :placeholder="$t('workflowText.selectOrEnterFactory')">
                   <el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" />
                 </el-select><SupplierNameCheck v-if="typeof batchQuoteForm.supplierId==='string' && auth.can('masterdata:supplier:read')" :name="batchQuoteForm.supplierId" selecting @choose="item => { batchQuoteForm.supplierId=Number(item.id); rememberSupplier(item) }"/>
               </el-form-item>
-              <el-form-item label="工厂合同号（选填）"><el-input v-model="batchQuoteForm.factoryContractNo" clearable /></el-form-item>
-              <el-form-item label="报价格式" required>
-                <el-select v-model="batchQuoteForm.quoteCategory" placeholder="请选择报价格式">
+              <el-form-item :label="$t('workflowText.factoryContractNoOptional')"><el-input v-model="batchQuoteForm.factoryContractNo" clearable /></el-form-item>
+              <el-form-item :label="$t('workflowText.quoteFormat')" required>
+                <el-select v-model="batchQuoteForm.quoteCategory" :placeholder="$t('workflowText.selectQuoteFormat')">
                   <el-option v-for="format in procurementQuoteCategories" :key="format.value" :value="format.value" :label="t(format.labelKey)" />
                 </el-select>
               </el-form-item>
-              <el-form-item label="币种">
-                <el-input :model-value="batchQuoteCurrency" readonly placeholder="按报价格式带出" />
+              <el-form-item :label="$t('bankTransactions.currency')">
+                <el-input :model-value="batchQuoteCurrency" readonly :placeholder="$t('workflowText.basedOnQuoteFormat')" />
               </el-form-item>
-              <el-form-item label="预计交货日期">
+              <el-form-item :label="$t('workflowText.expectedDeliveryDate')">
                 <el-date-picker v-model="batchQuoteForm.expectedDate" value-format="YYYY-MM-DD" clearable />
               </el-form-item>
-              <el-form-item label="报价有效期">
+              <el-form-item :label="$t('inquiryWorkspace.quotes.validUntil')">
                 <el-date-picker v-model="batchQuoteForm.validUntil" value-format="YYYY-MM-DD" clearable />
               </el-form-item>
-              <el-form-item label="付款条件" required class="batch-payment-field">
-                <el-autocomplete v-model="batchQuoteForm.paymentTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" clearable placeholder="选择常用条款或手填" />
+              <el-form-item :label="$t('inquiryWorkspace.offer.paymentTerms')" required class="batch-payment-field">
+                <el-autocomplete v-model="batchQuoteForm.paymentTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" clearable :placeholder="$t('workflowText.selectOrEnterTerms')" />
               </el-form-item>
-              <el-form-item label="整份报价备注" class="batch-remark-field">
-                <el-input v-model="batchQuoteForm.remark" type="textarea" :autosize="{ minRows: 1 }" placeholder="填写适用于本次工厂报价所有规格的条件" />
+              <el-form-item :label="$t('workflowText.quotationNotesLabel')" class="batch-remark-field">
+                <el-input v-model="batchQuoteForm.remark" type="textarea" :autosize="{ minRows: 1 }" :placeholder="$t('workflowText.enterTermsForAllLinesOfThis')" />
               </el-form-item>
             </div>
-            <div class="batch-entry-caption"><strong>产品报价</strong><span>不供应的规格可留空</span></div>
+            <div class="batch-entry-caption"><strong>{{ $t('workflowText.productQuotes') }}</strong><span>{{ $t('workflowText.leaveUnavailableSpecificationsBlank') }}</span></div>
             <el-table :data="quotableBatchLines" row-key="id" border stripe size="small" class="execution-quote-grid">
               <el-table-column :label="t('inquiryWorkspace.list.productDetails')" min-width="270">
                 <template #default="{row}">
                   <ComparisonSpecification :product-name="row.productName" :text="requirementProductDescription(row)" hide-name />
                 </template>
               </el-table-column>
-              <el-table-column label="采购需求量" width="125" align="right">
+              <el-table-column :label="$t('workflowText.requiredQuantity')" width="125" align="right">
                 <template #default="{row}">{{ formatQtyTwo(row.requiredQty) }} {{ row.uomCode }}</template>
               </el-table-column>
-              <el-table-column label="报价单价" min-width="180">
+              <el-table-column :label="$t('inquiryWorkspace.quotes.quotedUnitPrice')" min-width="180">
                 <template #default="{row}">
                   <el-input :id="`execution-price-${row.id}`" v-model="batchQuotePrices[row.id]"
                     @keydown.enter.exact="advanceQuotePrice($event, () => nextExecutionInput(row.id))"
-                    size="small" inputmode="decimal" :aria-label="`报价单价 ${row.productName}`" placeholder="填写单价">
+                    size="small" inputmode="decimal" :aria-label="$t('workflowText.quotePrice', { p0: row.productName })" :placeholder="$t('workflowText.enterUnitPrice')">
                     <template #append>{{ batchQuoteCurrency }}<template v-if="row.uomCode"> / {{ row.uomCode }}</template></template>
                   </el-input>
                 </template>
               </el-table-column>
-              <el-table-column label="工厂规格备注（选填）" min-width="210">
+              <el-table-column :label="$t('workflowText.factoryLineNotesOptional')" min-width="210">
                 <template #default="{row}">
-                  <el-input v-model="batchQuoteRemarks[row.id]" type="textarea" :autosize="{minRows:1}" placeholder="填写本规格的工厂报价条件" :aria-label="`工厂规格备注 ${row.productName} ${row.spec}`" />
+                  <el-input v-model="batchQuoteRemarks[row.id]" type="textarea" :autosize="{minRows:1}" :placeholder="$t('workflowText.enterFactoryTermsForThisSpecification')" :aria-label="$t('workflowText.factoryNotes', { p0: row.productName, p1: row.spec })" />
                 </template>
               </el-table-column>
             </el-table>
             <footer class="batch-entry-actions">
-              <el-button :disabled="savingBatchQuote" @click="batchQuoteOpen=false">返回工厂报价</el-button>
-              <el-button type="primary" :loading="savingBatchQuote" @click="saveBatchQuote">保存报价</el-button>
+              <el-button :disabled="savingBatchQuote" @click="batchQuoteOpen=false">{{ $t('workflowText.backToFactoryQuotes') }}</el-button>
+              <el-button type="primary" :loading="savingBatchQuote" @click="saveBatchQuote">{{ $t('shipping.saveQuote') }}</el-button>
             </footer>
           </el-form>
         </template>
 
         <div v-else class="inquiry-detail-tabs">
           <div v-if="activeInquiryTab === 'quotes'" class="execution-quote-actions">
-            <el-button :disabled="loading || !activeBatch.lines.some(line => Number(line.requiredQty) > 0)" @click="openExecutionRFQExport">导出 Excel</el-button>
-            <el-button v-if="canOrder" :disabled="loading || !quotableBatchLines.length" type="primary" @click="openBatchQuoteEditor">添加工厂报价</el-button>
+            <el-button :disabled="loading || !activeBatch.lines.some(line => Number(line.requiredQty) > 0)" @click="openExecutionRFQExport">{{ $t('inquiryProducts.exportExcel') }}</el-button>
+            <el-button v-if="canOrder" :disabled="loading || !quotableBatchLines.length" type="primary" @click="openBatchQuoteEditor">{{ $t('inquiryWorkspace.detail.addFactoryQuote') }}</el-button>
           </div>
           <el-tabs v-model="activeInquiryTab" class="inquiry-tabs" :class="{ 'has-quote-action': activeInquiryTab === 'quotes' }" @tab-change="onInquiryTabChange">
             <el-tab-pane v-for="tab in inquirySteps" :key="tab" :name="tab" :label="inquiryTabLabels[tab]">
@@ -206,14 +206,14 @@
                   <p>{{ note.text }}</p>
                 </section>
                 <div v-if="tab === 'quotes' && canAssign" class="quote-selection-toolbar">
-                  <span aria-live="polite">已勾选 <strong>{{ pendingSelections.length }}</strong> 项</span>
+                  <span aria-live="polite">{{ $t('workflowText.selectedLabel') }} <strong>{{ pendingSelections.length }}</strong> {{ $t('todos.items') }}</span>
                   <el-button
                     size="small" type="primary"
                     :disabled="!pendingSelections.length || dispatchingSelections"
                     @click="selectionReviewOpen = true"
-                  >确认选定</el-button>
+                  >{{ $t('shipping.confirmAssign') }}</el-button>
                   <small v-if="factoryQuoteRows.some(row => row.selectableCount > 1 && !row.selectable)">
-                    多家报价的规格请先在下拉框里选择工厂
+                    {{ $t('workflowText.selectAFactoryForLinesWithMultiple') }}
                   </small>
                 </div>
                 <el-table
@@ -225,25 +225,25 @@
                   size="small"
                   border
                 >
-                  <el-table-column v-if="canAssign" label="选厂" width="80" fixed align="center">
+                  <el-table-column v-if="canAssign" :label="$t('workflowText.selectFactory')" width="80" fixed align="center">
                     <template #header>
                       <span class="execution-select-all">
                         <el-checkbox
                           :model-value="bulkQuoteRows.length > 0 && selectedBulkQuoteCount === bulkQuoteRows.length"
                           :indeterminate="selectedBulkQuoteCount > 0 && selectedBulkQuoteCount < bulkQuoteRows.length"
                           :disabled="loading || !bulkQuoteRows.length"
-                          aria-label="全选可选工厂报价"
+                          :aria-label="$t('workflowText.selectAllAvailableQuotes')"
                           @change="toggleAllFactoryQuotes($event === true)"
                         />
-                        <span>选厂</span>
+                        <span>{{ $t('workflowText.selectFactory') }}</span>
                       </span>
                     </template>
                     <template #default="{row}">
-                      <span v-if="row.quotes.length" :title="!row.quote ? '请先选择工厂报价' : !hasSelectableQuantity(row.line) ? '该规格没有可派发的剩余数量' : undefined">
+                      <span v-if="row.quotes.length" :title="!row.quote ? $t('workflowText.selectAFactoryQuoteFirst') : !hasSelectableQuantity(row.line) ? $t('workflowText.noRemainingQuantityToAssign') : undefined">
                         <el-checkbox
                           :model-value="row.quote ? (!row.selectable && isDispatched(row.quote.id)) || quoteSelections[row.line.id]?.quote.id === row.quote.id : false"
                           :disabled="loading || !row.selectable"
-                          :aria-label="`选厂 ${row.line.productName} ${row.line.spec}`"
+                          :aria-label="$t('workflowText.chooseFactory', { p0: row.line.productName, p1: row.line.spec })"
                           @change="row.quote && toggleQuoteSelection(row.line, row.quote, $event === true)"
                         />
                       </span>
@@ -252,33 +252,33 @@
                   <el-table-column prop="line.productName" :label="t('inquiryWorkspace.list.productDetails')" min-width="250">
                     <template #default="{row}">
                       <ComparisonSpecification :product-name="row.line.productName" :text="requirementProductDescription(row.line)" hide-name />
-                      <el-button v-if="row.line.presaleReferenceJson || row.line.supplierName || Number(row.line.sourceUnitPrice) > 0" link size="small" class="presale-reference-link" @click="presalePreview=row.line">查看售前参考</el-button>
+                      <el-button v-if="row.line.presaleReferenceJson || row.line.supplierName || Number(row.line.sourceUnitPrice) > 0" link size="small" class="presale-reference-link" @click="presalePreview=row.line">{{ $t('workflowText.viewPresalesReference') }}</el-button>
                     </template>
                   </el-table-column>
-                  <el-table-column prop="line.requiredQty" label="采购需求量" width="142" align="right">
+                  <el-table-column prop="line.requiredQty" :label="$t('workflowText.requiredQuantity')" width="142" align="right">
                     <template #default="{row}">
                       {{ formatQtyTwo(row.line.requiredQty) }} {{ row.line.uomCode }}
                       <div v-if="Number(row.line.blockingDraftQty) > 0" class="execution-order-note">
-                        <small>已生成草稿单不可继续选厂</small>
+                        <small>{{ $t('workflowText.draftCreatedFactorySelectionLocked') }}</small>
                         <router-link v-for="draft in blockingDraftOrders[row.line.id]" :key="draft.poId"
                           :to="{path:'/purchase-orders', query:{order:draft.poId, status:'DRAFT'}}">
-                          查看原草稿<span v-if="blockingDraftOrders[row.line.id]?.length > 1"> {{ draft.poNo }}</span>
+                          {{ $t('workflowText.viewOriginalDraft') }}<span v-if="blockingDraftOrders[row.line.id]?.length > 1"> {{ draft.poNo }}</span>
                         </router-link>
                       </div>
                       <div v-else-if="!hasSelectableQuantity(row.line)" class="execution-order-note">
-                        <small v-if="row.line.status === 'RECEIVED'">已收货不可继续选厂</small>
-                        <small v-else-if="Number(row.line.reservedQty) > 0">审批中的采购单已占用需求</small>
-                        <small v-else>已下单不可继续选厂</small>
+                        <small v-if="row.line.status === 'RECEIVED'">{{ $t('workflowText.receivedFactorySelectionLocked') }}</small>
+                        <small v-else-if="Number(row.line.reservedQty) > 0">{{ $t('workflowText.quantityReservedByAnOrderPendingApproval') }}</small>
+                        <small v-else>{{ $t('workflowText.orderedFactorySelectionLocked') }}</small>
                       </div>
                       <div v-else-if="hasOpenAssignment(row.line.id)" class="execution-order-note">
-                        <small>已有议价任务</small>
+                        <small>{{ $t('workflowText.negotiationAlreadyAssigned') }}</small>
                       </div>
                       <div v-else-if="Number(row.line.availableQty) < Number(row.line.requiredQty)" class="execution-order-note">
-                        <small>还可采购 {{ formatQtyTwo(row.line.availableQty) }} {{ row.line.uomCode }}</small>
+                        <small>{{ $t('workflowText.availableToOrder') }} {{ formatQtyTwo(row.line.availableQty) }} {{ row.line.uomCode }}</small>
                       </div>
                     </template>
                   </el-table-column>
-                  <el-table-column label="工厂报价" min-width="360">
+                  <el-table-column :label="$t('inquiryWorkspace.quotes.factoryQuote')" min-width="360">
                     <template #default="{row}">
                       <template v-if="row.quotes.length">
                         <el-select
@@ -286,8 +286,8 @@
                           popper-class="execution-factory-popper"
                           fit-input-width
                           :model-value="row.quote?.id"
-                          :placeholder="`请选择工厂报价（${row.quotes.length} 条）`"
-                          :aria-label="`工厂报价 ${row.line.productName} ${row.line.spec}`"
+                          :placeholder="$t('workflowText.selectAFactoryQuote', { p0: row.quotes.length })"
+                          :aria-label="$t('workflowText.factoryQuote', { p0: row.line.productName, p1: row.line.spec })"
                           :disabled="loading || dispatchingSelections"
                           @change="chooseFactoryQuote(row, $event)"
                         >
@@ -295,79 +295,79 @@
                             <span v-if="row.quote" :title="label" class="execution-factory-option">
                               <strong>{{ factoryQuotePrice(row.line, row.quote) }}</strong>
                               <span>{{ row.quote.supplierName }}</span>
-                              <small v-if="row.quote.factoryContractNo">工厂合同号：{{ row.quote.factoryContractNo }}</small>
-                              <small>报价格式：{{ quoteFormatLabel(row.quote) }}</small>
-                              <time>{{ row.quote.expectedDate || '交期未填' }}</time>
-                              <small v-if="row.quote.createdByName" class="execution-factory-author">录入人：{{ row.quote.createdByName }}</small>
+                              <small v-if="row.quote.factoryContractNo">{{ $t('workflowText.factoryContractNo') }}{{ row.quote.factoryContractNo }}</small>
+                              <small>{{ $t('workflowText.quoteFormatLabel') }}{{ quoteFormatLabel(row.quote) }}</small>
+                              <time>{{ row.quote.expectedDate || $t('workflowText.deliveryDateMissing') }}</time>
+                              <small v-if="row.quote.createdByName" class="execution-factory-author">{{ $t('workflowText.enteredBy') }}{{ row.quote.createdByName }}</small>
                             </span>
                           </template>
                           <el-option
                             v-for="quote in row.quotes" :key="quote.id" :value="quote.id"
-                            :label="`${factoryQuotePrice(row.line, quote)} · ${quote.supplierName} · ${quote.expectedDate || '交期未填'}${quote.createdByName ? ` · 录入人：${quote.createdByName}` : ''}`"
+                            :label="`${factoryQuotePrice(row.line, quote)} · ${quote.supplierName} · ${quote.expectedDate || $t('workflowText.deliveryDateMissing')}${quote.createdByName ? $t('workflowText.enteredByLabel', { p0: quote.createdByName }) : ''}`"
                           >
                             <span class="execution-factory-option">
                               <strong>{{ factoryQuotePrice(row.line, quote) }}</strong>
                               <span :title="quote.supplierName">{{ quote.supplierName }}</span>
-                              <el-button link type="primary" size="small" @mousedown.prevent @click.stop="quotePreview = { line: row.line, quote }">查看</el-button>
+                              <el-button link type="primary" size="small" @mousedown.prevent @click.stop="quotePreview = { line: row.line, quote }">{{ $t('managerReport.view') }}</el-button>
                             </span>
                             <div class="factory-option-details">
-                              <div v-if="quote.factoryContractNo">工厂合同号：{{ quote.factoryContractNo }}</div>
-                              <div>报价格式：{{ quoteFormatLabel(quote) }}</div>
-                              <div v-if="quote.specificationRemark">工厂规格备注：{{ quote.specificationRemark }}</div>
-                              <div v-if="quote.remark">整份报价备注：{{ quote.remark }}</div>
-                              <div>交货日期：{{ quote.expectedDate || '未填写' }}</div>
-                              <div>付款条件：{{ quote.paymentTerms || '未填写' }}</div>
+                              <div v-if="quote.factoryContractNo">{{ $t('workflowText.factoryContractNo') }}{{ quote.factoryContractNo }}</div>
+                              <div>{{ $t('workflowText.quoteFormatLabel') }}{{ quoteFormatLabel(quote) }}</div>
+                              <div v-if="quote.specificationRemark">{{ $t('workflowText.factoryLineNotes') }}{{ quote.specificationRemark }}</div>
+                              <div v-if="quote.remark">{{ $t('workflowText.quotationNotes') }}{{ quote.remark }}</div>
+                              <div>{{ $t('workflowText.deliveryDate') }}{{ quote.expectedDate || $t('shipping.unfilledTerm') }}</div>
+                              <div>{{ $t('workflowText.paymentTerms') }}{{ quote.paymentTerms || $t('shipping.unfilledTerm') }}</div>
                             </div>
                           </el-option>
                         </el-select>
                       </template>
-                      <el-tag v-else-if="canQuoteRequirement(row.line)" size="small" type="info" effect="plain">{{ canAssign ? '待报价' : '我未报价' }}</el-tag>
+                      <el-tag v-else-if="canQuoteRequirement(row.line)" size="small" type="info" effect="plain">{{ canAssign ? $t('inquiryWorkspace.statuses.waiting') : $t('workflowText.noQuoteFromMe') }}</el-tag>
                       <span v-else>—</span>
                     </template>
                   </el-table-column>
-                  <el-table-column label="操作" width="104" align="center">
+                  <el-table-column :label="$t('dailyPrice.actions')" width="104" align="center">
                     <template #default="{row}">
                       <el-dropdown v-if="row.quote" trigger="click" @command="handleFactoryQuoteAction($event,row)">
-                        <el-button link type="primary" size="small">更多操作 <span aria-hidden="true" class="execution-menu-arrow">▾</span></el-button>
+                        <el-button link type="primary" size="small">{{ $t('partyDocuments.more') }} <span aria-hidden="true" class="execution-menu-arrow">▾</span></el-button>
                         <template #dropdown>
                           <el-dropdown-menu>
-                            <el-dropdown-item command="view">查看</el-dropdown-item>
-                            <el-dropdown-item v-if="canOrder && canQuoteRequirement(row.line) && (canManageQuotes || auth.owns(row.quote.createdById))" command="edit">编辑</el-dropdown-item>
-                            <el-dropdown-item v-if="canOrder && (canManageQuotes || auth.owns(row.quote.createdById))" command="delete">删除</el-dropdown-item>
+                            <el-dropdown-item command="view">{{ $t('managerReport.view') }}</el-dropdown-item>
+                            <el-dropdown-item v-if="canOrder && canQuoteRequirement(row.line) && (canManageQuotes || auth.owns(row.quote.createdById))" command="edit">{{ $t('common.edit') }}</el-dropdown-item>
+                            <el-dropdown-item v-if="canOrder && (canManageQuotes || auth.owns(row.quote.createdById))" command="delete">{{ $t('dailyPrice.delete') }}</el-dropdown-item>
                           </el-dropdown-menu>
                         </template>
                       </el-dropdown>
                       <span v-else>—</span>
                     </template>
                   </el-table-column>
-                  <template #empty>暂无可选定的工厂报价</template>
+                  <template #empty>{{ $t('workflowText.noAvailableFactoryQuotes') }}</template>
                 </el-table>
                 <section v-else class="assignment-workspace" v-loading="loading">
                   <section v-if="detailRows.length" class="negotiation-terms">
                     <header>
-                      <strong>议价资料</strong>
+                      <strong>{{ $t('shipping.negDetails') }}</strong>
                       <span v-if="activeNegotiationTask" class="negotiation-current-spec" aria-live="polite">
                         {{ activeNegotiationTask.productName }}<template v-if="activeNegotiationTask.specification"> · {{ activeNegotiationTask.specification }}</template>
                       </span>
                       <span v-else-if="!negotiationRows.length && draftOnlyRows.length" class="negotiation-current-spec">{{ draftOnlyRows[0].line.productName }} · {{ draftOnlyRows[0].line.spec }}</span>
-                      <span v-else class="negotiation-start-hint">点击下方产品规格编辑议价资料</span>
+                      <span v-else class="negotiation-start-hint">{{ $t('shipping.pickNegotiationSpec') }}</span>
                     </header>
                     <el-form v-if="negotiation && negotiationForm" class="assignment-fields" label-position="top" size="small" @submit.prevent>
-                      <el-form-item label="交货日期" required>
+                      <el-form-item :label="$t('inquiryWorkspace.quotes.deliveryDate')" required>
                         <el-date-picker v-model="negotiationForm.date" :disabled="assignmentBusy" value-format="YYYY-MM-DD" />
                       </el-form-item>
-                      <el-form-item label="付款条件" required>
+                      <el-form-item :label="$t('inquiryWorkspace.offer.paymentTerms')" required>
                         <el-autocomplete v-model="negotiationForm.terms" :disabled="assignmentBusy" :fetch-suggestions="suggestPaymentTerms" :debounce="0" />
                       </el-form-item>
-                      <el-form-item label="议价备注">
-                        <el-input v-model="negotiationForm.remark" placeholder="填写本规格议价时谈定的事项" :disabled="assignmentBusy" type="textarea" :autosize="{minRows:1,maxRows:4}" />
+                      <el-form-item :label="$t('shipping.negRemark')">
+                        <el-input v-model="negotiationForm.remark" :placeholder="$t('workflowText.enterAgreedTermsForThisSpecification')" :disabled="assignmentBusy" type="textarea" :autosize="{minRows:1,maxRows:4}" />
                       </el-form-item>
                       <div class="negotiation-attachments">
                         <template v-if="negotiation.files?.length">
-                          <span class="negotiation-files-label">议价附件</span>
-                          <ul class="negotiation-file-list" aria-label="当前规格的议价附件">
+                          <span class="negotiation-files-label">{{ $t('workflowText.negotiationAttachments') }}</span>
+                          <ul class="negotiation-file-list" :aria-label="$t('workflowText.attachmentsForThisSpecification')">
                             <li v-for="file in negotiation.files" :key="file.id">
-                              <el-button link size="small" :aria-label="`下载 ${file.fileName}`" @click="downloadNegotiationFile(file.id)">
+                              <el-button link size="small" :aria-label="$t('workflowText.download', { p0: file.fileName })" @click="downloadNegotiationFile(file.id)">
                                 {{ file.fileName }}
                               </el-button>
                             </li>
@@ -375,16 +375,16 @@
                         </template>
                         <label class="negotiation-upload" :class="{ 'negotiation-upload-disabled': assignmentBusy }">
                           <Paperclip class="negotiation-upload-icon" aria-hidden="true" />
-                          <span>上传议价附件</span>
+                          <span>{{ $t('workflowText.uploadNegotiationFiles') }}</span>
                           <input type="file" multiple :disabled="assignmentBusy" @change="uploadNegotiationFiles" />
                         </label>
                       </div>
                     </el-form>
                   </section>
-                  <h3 v-if="negotiationRows.length || draftOnlyRows.length" class="negotiation-detail-heading">议价明细</h3>
+                  <h3 v-if="negotiationRows.length || draftOnlyRows.length" class="negotiation-detail-heading">{{ $t('shipping.negotiationLines') }}</h3>
                   <div v-if="canAssign && cancellableNegotiationRows.length" class="quote-selection-toolbar">
                     <el-button size="small" type="danger" plain :disabled="loading || assignmentBusy || !selectedCancellations.length"
-                      @click="cancelAssignments(selectedCancellations)">取消所选指派（{{ selectedCancellations.length }}）</el-button>
+                      @click="cancelAssignments(selectedCancellations)">{{ $t('workflowText.cancelSelectedAssignments') }}{{ selectedCancellations.length }}）</el-button>
                   </div>
                   <el-table
                     v-if="detailRows.length" :data="detailRows" row-key="key"
@@ -392,48 +392,48 @@
                     @row-click="selectNegotiationRow"
                     size="small" class="execution-quote-grid negotiation-table"
                   >
-                    <el-table-column v-if="canAssign && cancellableNegotiationRows.length" label="选择" width="58" align="center">
+                    <el-table-column v-if="canAssign && cancellableNegotiationRows.length" :label="$t('customerArchive.selectColumn')" width="58" align="center">
                       <template #header>
                         <el-checkbox
                           :model-value="cancellableNegotiationRows.length > 0 && selectedCancellations.length === cancellableNegotiationRows.length"
                           :indeterminate="selectedCancellations.length > 0 && selectedCancellations.length < cancellableNegotiationRows.length"
                           :disabled="loading || assignmentBusy || !cancellableNegotiationRows.length"
-                          aria-label="全选可取消的议价任务"
+                          :aria-label="$t('workflowText.selectAllCancellableNegotiations')"
                           @change="checkedCancellationIds = $event === true ? cancellableNegotiationRows.map(task => task.id) : []"
                         />
                       </template>
                       <template #default="{row}">
-                        <el-checkbox v-if="row.draft" disabled aria-label="已有采购草稿" />
-                        <span v-else @click.stop :title="hasOrder(row.task) ? '已生成采购草稿或采购单' : undefined">
+                        <el-checkbox v-if="row.draft" disabled :aria-label="$t('workflowText.purchaseDraftExists')" />
+                        <span v-else @click.stop :title="hasOrder(row.task) ? $t('workflowText.draftOrOrderAlreadyCreated') : undefined">
                           <el-checkbox
                             :model-value="!hasOrder(row.task) && checkedCancellationIds.includes(row.task.id)"
                             :disabled="loading || assignmentBusy || hasOrder(row.task)"
-                            :aria-label="`选择取消指派 ${row.task.productName} ${row.task.specification}`"
+                            :aria-label="$t('workflowText.selectAssignmentToCancel', { p0: row.task.productName, p1: row.task.specification })"
                             @change="toggleCancellation(row.task.id, $event === true)"
                           />
                         </span>
                       </template>
                     </el-table-column>
-                    <el-table-column label="产品规格" min-width="185">
+                    <el-table-column :label="$t('workflowText.productSpecifications')" min-width="185">
                       <template #default="{row}">
                         <button v-if="row.draft" type="button" class="negotiation-product" @click.stop="openBatchDraft(row.draft)">{{ row.line.productName }}</button>
                         <button v-else type="button" class="negotiation-product" :disabled="assignmentBusy" :aria-pressed="row.task.id === activeNegotiationId" @click.stop="openNegotiation(row.task)">
                           {{ row.task.productName }}
                         </button>
                         <div v-if="row.draft ? row.line.spec : row.task.specification" class="sub">{{ row.draft ? row.line.spec : row.task.specification }}</div>
-                        <div v-if="row.task?.factoryContractNo" class="quote-spec-note">工厂合同号：{{ row.task.factoryContractNo }}</div>
-                        <div v-if="row.draft?.specificationRemark || row.task?.specificationRemark" class="quote-spec-note">工厂规格备注：{{ row.draft?.specificationRemark || row.task?.specificationRemark }}</div>
+                        <div v-if="row.task?.factoryContractNo" class="quote-spec-note">{{ $t('workflowText.factoryContractNo') }}{{ row.task.factoryContractNo }}</div>
+                        <div v-if="row.draft?.specificationRemark || row.task?.specificationRemark" class="quote-spec-note">{{ $t('workflowText.factoryLineNotes') }}{{ row.draft?.specificationRemark || row.task?.specificationRemark }}</div>
                       </template>
                     </el-table-column>
-                    <el-table-column label="数量 / 单位" width="98" align="right">
+                    <el-table-column :label="$t('inquiryWorkspace.list.quantityUnit')" width="98" align="right">
                       <template #default="{row}">{{ formatQtyTwo(row.draft ? row.draft.qty : row.task.quantity) }} {{ row.draft ? row.line.uomCode : row.task.uomCode }}</template>
                     </el-table-column>
-                    <el-table-column label="工厂 / 负责人" min-width="116">
+                    <el-table-column :label="$t('workflowText.factoryOwner')" min-width="116">
                       <template #default="{row}">
                         {{ row.draft ? row.draft.supplierName : row.task.supplierName }}<small class="assignment-author">{{ row.draft ? row.draft.buyerName : row.task.buyerName }}</small>
                         <div v-if="!row.draft && row.tasks.length > 1" @click.stop>
                           <el-dropdown trigger="click" @command="(id: string) => selectNegotiationTask(row.requirementId, id)">
-                            <el-button link type="info" size="small" :disabled="assignmentBusy">切换任务（{{ row.tasks.length }}） <span aria-hidden="true">▾</span></el-button>
+                            <el-button link type="info" size="small" :disabled="assignmentBusy">{{ $t('workflowText.switchTask') }}{{ row.tasks.length }}） <span aria-hidden="true">▾</span></el-button>
                             <template #dropdown>
                               <el-dropdown-menu>
                                 <el-dropdown-item v-for="task in row.tasks" :key="task.id" :command="task.id">
@@ -445,22 +445,22 @@
                         </div>
                       </template>
                     </el-table-column>
-                    <el-table-column label="领导议价要求" min-width="136">
+                    <el-table-column :label="$t('shipping.negInstruction')" min-width="136">
                       <template #default="{row}"><div class="negotiation-instructions">{{ row.task?.instructions || '—' }}</div></template>
                     </el-table-column>
-                    <el-table-column label="工厂原报价" width="108" align="right">
+                    <el-table-column :label="$t('workflowText.originalFactoryQuote')" width="108" align="right">
                       <template #default="{row}">
-                        <template v-if="row.referenceQuote">{{ row.referenceQuote.currency }} {{ formatMoney(row.referenceQuote.unitPrice) }}<small class="assignment-author">选厂页报价</small></template>
+                        <template v-if="row.referenceQuote">{{ row.referenceQuote.currency }} {{ formatMoney(row.referenceQuote.unitPrice) }}<small class="assignment-author">{{ $t('workflowText.factorySelectionQuote') }}</small></template>
                         <template v-else>{{ row.task?.initialPrice ? `${row.task.currency} ${formatMoney(row.task.initialPrice)}` : '—' }}</template>
                       </template>
                     </el-table-column>
-                    <el-table-column label="议价单价" width="140">
+                    <el-table-column :label="$t('workflowText.negotiatedPrice')" width="140">
                       <template #default="{row}">
-                        <span v-if="row.draft">{{ row.draft.unitPrice ? row.draft.currency + ' ' + formatMoney(row.draft.unitPrice) : '—' }}<small v-if="row.draft.unitPrice" class="assignment-author">草稿单价</small></span>
+                        <span v-if="row.draft">{{ row.draft.unitPrice ? row.draft.currency + ' ' + formatMoney(row.draft.unitPrice) : '—' }}<small v-if="row.draft.unitPrice" class="assignment-author">{{ $t('workflowText.draftUnitPrice') }}</small></span>
                         <el-input
                           v-else-if="negotiationEdits[row.task.id]" v-model="negotiationEdits[row.task.id].price"
                           :disabled="assignmentBusy" size="small" inputmode="decimal"
-                          :aria-label="`议价单价 ${row.task.productName} ${row.task.specification}`"
+                          :aria-label="$t('workflowText.negotiatedPriceLabel', { p0: row.task.productName, p1: row.task.specification })"
                           @focus="openNegotiation(row.task)"
                           @blur="normalizeNegotiationPrice(row.task.id)"
                         ><template #prepend>{{ row.task.currency }}</template></el-input>
@@ -469,28 +469,28 @@
                     </el-table-column>
                   </el-table>
                   <div v-if="batchDrafts.length > 1" class="assignment-empty">
-                    <strong>已有采购草稿</strong>
+                    <strong>{{ $t('workflowText.purchaseDraftExists') }}</strong>
                     <router-link v-for="draft in batchDrafts" :key="draft.poId"
                       :to="{path:'/purchase-orders', query:{order:draft.poId, status:draft.status}}">
-                      {{ draft.poNo || '查看原草稿' }} →
+                      {{ draft.poNo || $t('workflowText.viewOriginalDraft') }} →
                     </router-link>
                   </div>
                   <div v-if="!negotiationRows.length && !loading && (batchCanSelect || !batchDrafts.length)" class="assignment-empty">
-                    <span>{{ batchCanSelect ? '领导选定工厂并派发后，议价任务会显示在这里。' : '暂无议价任务，当前没有可选厂的剩余数量。' }}</span>
-                    <el-button v-if="canAssign && batchCanSelect" link type="primary" @click="replaceInquiryStep('quotes')">前往选厂</el-button>
+                    <span>{{ batchCanSelect ? $t('workflowText.tasksAppearAfterManagementSelectsFactoriesAnd') : $t('workflowText.noNegotiationsOrUnallocatedQuantity') }}</span>
+                    <el-button v-if="canAssign && batchCanSelect" link type="primary" @click="replaceInquiryStep('quotes')">{{ $t('workflowText.goToFactorySelection') }}</el-button>
                   </div>
                   <footer v-if="draftBatchRows.length || negotiation || activeOrderAction || batchDrafts.length" class="negotiation-editor-actions">
                     <div class="negotiation-footer-buttons">
                       <el-button v-if="activeNegotiationTask && activeOrderAction" size="small" type="primary" @click="openAssignmentOrder(activeNegotiationTask)">{{ activeOrderAction }}</el-button>
-                      <el-button v-if="batchDrafts.length === 1 && (!activeOrderAction || activeNegotiationTask?.poId !== batchDrafts[0].poId)" size="small" type="primary" @click="openBatchDraft(batchDrafts[0])">打开草稿</el-button>
+                      <el-button v-if="batchDrafts.length === 1 && (!activeOrderAction || activeNegotiationTask?.poId !== batchDrafts[0].poId)" size="small" type="primary" @click="openBatchDraft(batchDrafts[0])">{{ $t('workflowText.openDraft') }}</el-button>
                       <el-dropdown v-if="batchDrafts.length > 1 && !activeOrderAction" trigger="click" @command="openBatchDraft">
-                        <el-button size="small" type="primary">打开草稿 ▾</el-button>
+                        <el-button size="small" type="primary">{{ $t('workflowText.openDraftLabel') }}</el-button>
                         <template #dropdown><el-dropdown-menu>
                           <el-dropdown-item v-for="draft in batchDrafts" :key="draft.poId" :command="draft">{{ draft.poNo }}</el-dropdown-item>
                         </el-dropdown-menu></template>
                       </el-dropdown>
-                      <el-button v-if="negotiation" size="small" :disabled="assignmentBusy" @click="saveNegotiation">保存议价</el-button>
-                      <el-button v-if="draftBatchRows.length" size="small" type="primary" :disabled="loading || assignmentBusy" @click="openExecutionDraftBatch">生成采购草稿（{{ draftBatchRows.length }} 条）</el-button>
+                      <el-button v-if="negotiation" size="small" :disabled="assignmentBusy" @click="saveNegotiation">{{ $t('workflowText.saveNegotiation') }}</el-button>
+                      <el-button v-if="draftBatchRows.length" size="small" type="primary" :disabled="loading || assignmentBusy" @click="openExecutionDraftBatch">{{ $t('workflowText.generatePurchaseDrafts') }}{{ draftBatchRows.length }} {{ $t('workflowText.itemsLabel') }}</el-button>
                     </div>
                   </footer>
                 </section>
@@ -500,103 +500,103 @@
         </div>
       </el-card>
     </template>
-    <el-card v-else shadow="never" v-loading="loading"><el-empty description="未找到这条实单询价"><el-button @click="backToBatchList">返回列表</el-button></el-empty></el-card>
+    <el-card v-else shadow="never" v-loading="loading"><el-empty :description="$t('workflowText.orderInquiryNotFound')"><el-button @click="backToBatchList">{{ $t('inquiryWorkspace.detail.back') }}</el-button></el-empty></el-card>
 
     <el-dialog
-      v-model="selectionReviewOpen" title="确认选厂并派发议价任务" width="min(980px, 94vw)"
+      v-model="selectionReviewOpen" :title="$t('workflowText.confirmFactorySelectionAndAssignNegotiations')" width="min(980px, 94vw)"
       @open="checkAssignmentRecipients"
       :close-on-click-modal="false" :close-on-press-escape="!dispatchingSelections" :show-close="!dispatchingSelections"
     >
-      <p class="selection-review-hint">确认后，由各报价的原录入人负责议价和生成草稿。</p>
+      <p class="selection-review-hint">{{ $t('workflowText.eachOriginalQuoteAuthorWillNegotiateAnd') }}</p>
       <el-alert v-if="recipientCheckFailed" :title="t('todoReception.recipientCheckFailed')" type="warning" :closable="false" />
       <el-table :data="pendingSelections" row-key="line.id" size="small" border max-height="440" class="execution-quote-grid">
-        <el-table-column label="产品规格" min-width="190">
+        <el-table-column :label="$t('workflowText.productSpecifications')" min-width="190">
           <template #default="{row}">
             <ComparisonSpecification :product-name="row.line.productName" :text="requirementProductDescription(row.line)" hide-name />
             <small v-if="row.error" class="selection-error" role="alert">{{ row.error }}</small>
           </template>
         </el-table-column>
-        <el-table-column prop="quote.supplierName" label="工厂" min-width="105" />
-        <el-table-column label="负责采购员" min-width="135">
+        <el-table-column prop="quote.supplierName" :label="$t('inquiryWorkspace.quotes.factory')" min-width="105" />
+        <el-table-column :label="$t('workflowText.assignedBuyer')" min-width="135">
           <template #default="{ row }">
             {{ row.quote.createdByName }}
             <small v-if="approvalOnlyRecipients[row.quote.createdById]" class="selection-error">{{ t('todoReception.recipientApprovalsOnly') }}</small>
           </template>
         </el-table-column>
-        <el-table-column label="单独要求（选填）" min-width="220">
+        <el-table-column :label="$t('shipping.dispatchRequirement')" min-width="220">
           <template #default="{row}">
             <el-input
               v-model="row.instructions" size="small"
-              :disabled="dispatchingSelections" :aria-label="`单独要求 ${row.line.productName} ${row.line.spec}`"
-              placeholder="如目标价或交期要求"
+              :disabled="dispatchingSelections" :aria-label="$t('workflowText.specialRequirement', { p0: row.line.productName, p1: row.line.spec })"
+              :placeholder="$t('workflowText.eGTargetPriceOrLeadTime')"
             />
           </template>
         </el-table-column>
       </el-table>
       <template #footer>
-        <el-button :disabled="dispatchingSelections" @click="selectionReviewOpen = false">返回勾选</el-button>
+        <el-button :disabled="dispatchingSelections" @click="selectionReviewOpen = false">{{ $t('shipping.backToChecks') }}</el-button>
         <el-button type="primary" :loading="dispatchingSelections" :disabled="!pendingSelections.length || checkingRecipients" @click="dispatchSelections">
-          确认派发 {{ pendingSelections.length }} 项
+          {{ $t('workflowText.confirmAssignment') }} {{ pendingSelections.length }} {{ $t('todos.items') }}
         </el-button>
       </template>
     </el-dialog>
 
-    <el-dialog v-model="draftBatchOpen" title="批量生成采购草稿" width="min(1360px, 96vw)" top="5vh" destroy-on-close
+    <el-dialog v-model="draftBatchOpen" :title="$t('workflowText.generatePurchaseDraftsInBulk')" width="min(1360px, 96vw)" top="5vh" destroy-on-close
       :close-on-click-modal="!assignmentBusy" :close-on-press-escape="!assignmentBusy" :show-close="!assignmentBusy">
       <template v-if="!draftBatchPreview">
         <el-form class="draft-batch-common" label-position="top" size="small">
-          <el-form-item label="统一交货日期（补齐空白）">
-            <el-date-picker v-model="draftBatchDate" value-format="YYYY-MM-DD" aria-label="统一交货日期" :disabled="assignmentBusy"/>
+          <el-form-item :label="$t('workflowText.deliveryDateForBlankFields')">
+            <el-date-picker v-model="draftBatchDate" value-format="YYYY-MM-DD" :aria-label="$t('workflowText.commonDeliveryDate')" :disabled="assignmentBusy"/>
           </el-form-item>
-          <el-form-item label="统一付款条件（补齐空白）">
-            <el-autocomplete v-model="draftBatchTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" :disabled="assignmentBusy" aria-label="统一付款条件"/>
+          <el-form-item :label="$t('workflowText.paymentTermsForBlankFields')">
+            <el-autocomplete v-model="draftBatchTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" :disabled="assignmentBusy" :aria-label="$t('workflowText.commonPaymentTerms')"/>
           </el-form-item>
         </el-form>
-        <p class="draft-batch-summary">将处理当前实单的 {{ draftBatchRows.length }} 条可生成规格。</p>
+        <p class="draft-batch-summary">{{ $t('workflowText.processing') }} {{ draftBatchRows.length }} {{ $t('workflowText.eligibleSpecifications') }}</p>
         <el-table :data="draftBatchRows" max-height="55vh" row-key="task.id" size="small" class="draft-batch-table">
-          <el-table-column label="产品规格" min-width="230">
+          <el-table-column :label="$t('workflowText.productSpecifications')" min-width="230">
             <template #default="{row}">
               <ComparisonSpecification :product-name="row.task.productName" :text="row.task.specification || row.task.productName"/>
-              <div v-if="row.task.specificationRemark" class="quote-spec-note">工厂规格备注：{{ row.task.specificationRemark }}</div>
+              <div v-if="row.task.specificationRemark" class="quote-spec-note">{{ $t('workflowText.factoryLineNotes') }}{{ row.task.specificationRemark }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="task.buyerName" label="负责采购员" width="108"/>
-          <el-table-column prop="task.supplierName" label="工厂" min-width="105"/>
-          <el-table-column label="议价单价" width="135">
-            <template #default="{row}"><el-input v-model="row.form.price" size="small" inputmode="decimal" aria-label="议价单价" :disabled="assignmentBusy"><template #prepend>{{row.task.currency}}</template></el-input></template>
+          <el-table-column prop="task.buyerName" :label="$t('workflowText.assignedBuyer')" width="108"/>
+          <el-table-column prop="task.supplierName" :label="$t('inquiryWorkspace.quotes.factory')" min-width="105"/>
+          <el-table-column :label="$t('workflowText.negotiatedPrice')" width="135">
+            <template #default="{row}"><el-input v-model="row.form.price" size="small" inputmode="decimal" :aria-label="$t('workflowText.negotiatedPrice')" :disabled="assignmentBusy"><template #prepend>{{row.task.currency}}</template></el-input></template>
           </el-table-column>
-          <el-table-column label="交货日期" width="148">
-            <template #default="{row}"><el-date-picker v-model="row.form.date" size="small" value-format="YYYY-MM-DD" :placeholder="draftBatchDate || '选择日期'" :disabled="assignmentBusy" aria-label="该规格交货日期"/></template>
+          <el-table-column :label="$t('inquiryWorkspace.quotes.deliveryDate')" width="148">
+            <template #default="{row}"><el-date-picker v-model="row.form.date" size="small" value-format="YYYY-MM-DD" :placeholder="draftBatchDate || $t('workflowText.selectDate')" :disabled="assignmentBusy" :aria-label="$t('workflowText.lineDeliveryDate')"/></template>
           </el-table-column>
-          <el-table-column label="付款条件" min-width="135">
-            <template #default="{row}"><el-input v-model="row.form.terms" size="small" :placeholder="draftBatchTerms || '填写付款条件'" :disabled="assignmentBusy" aria-label="该规格付款条件"/></template>
+          <el-table-column :label="$t('inquiryWorkspace.offer.paymentTerms')" min-width="135">
+            <template #default="{row}"><el-input v-model="row.form.terms" size="small" :placeholder="draftBatchTerms || $t('workflowText.enterPaymentTerms')" :disabled="assignmentBusy" :aria-label="$t('workflowText.linePaymentTerms')"/></template>
           </el-table-column>
-          <el-table-column label="议价备注（选填）" min-width="200">
+          <el-table-column :label="$t('workflowText.negotiationNotesOptional')" min-width="200">
             <template #default="{row}">
               <el-input v-model="row.form.remark" type="textarea" :autosize="{minRows:1,maxRows:3}"
-                resize="none" placeholder="填写本规格议价时谈定的事项" :disabled="assignmentBusy"
-                :aria-label="`议价备注 ${row.task.productName} ${row.task.specification}`" />
+                resize="none" :placeholder="$t('workflowText.enterAgreedTermsForThisSpecification')" :disabled="assignmentBusy"
+                :aria-label="$t('workflowText.negotiationNotesLabel', { p0: row.task.productName, p1: row.task.specification })" />
             </template>
           </el-table-column>
         </el-table>
       </template>
       <template v-else>
-        <p class="draft-batch-summary">{{draftBatchCreated ? '已生成' : '将生成'}} {{draftBatchPreview.draftGroups.length}} 张采购草稿</p>
+        <p class="draft-batch-summary">{{draftBatchCreated ? $t('workflowText.created') : $t('workflowText.toCreate')}} {{draftBatchPreview.draftGroups.length}} {{ $t('workflowText.purchaseDrafts') }}</p>
         <div class="draft-batch-groups">
           <section v-for="(group,index) in draftBatchPreview.draftGroups" :key="index" class="draft-batch-group">
             <header>
               <strong>{{group.buyerName}} · {{group.supplierName}}</strong>
               <span>{{group.currency}} · {{group.expectedDate}} · {{group.paymentTerms}}</span>
-              <el-button v-if="canReadOrder && auth.owns(group.buyerId) && Number(group.orderId)>0" link type="primary" @click="router.push({path:'/purchase-orders',query:{status:'DRAFT',order:group.orderId}})">打开草稿</el-button>
+              <el-button v-if="canReadOrder && auth.owns(group.buyerId) && Number(group.orderId)>0" link type="primary" @click="router.push({path:'/purchase-orders',query:{status:'DRAFT',order:group.orderId}})">{{ $t('workflowText.openDraft') }}</el-button>
             </header>
             <el-table :data="group.lines" row-key="assignmentId" size="small">
-              <el-table-column label="产品规格" min-width="280">
+              <el-table-column :label="$t('workflowText.productSpecifications')" min-width="280">
                 <template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="row.specification || row.productName"/></template>
               </el-table-column>
-              <el-table-column label="数量 / 单位" width="140" align="right">
+              <el-table-column :label="$t('inquiryWorkspace.list.quantityUnit')" width="140" align="right">
                 <template #default="{row}">{{formatCompactDecimal(row.quantity)}} {{row.uomCode}}</template>
               </el-table-column>
-              <el-table-column label="议价单价" width="140" align="right">
+              <el-table-column :label="$t('workflowText.negotiatedPrice')" width="140" align="right">
                 <template #default="{row}">{{group.currency}} {{formatCompactDecimal(row.negotiatedPrice)}}</template>
               </el-table-column>
             </el-table>
@@ -604,22 +604,22 @@
         </div>
       </template>
       <template #footer>
-        <el-button :disabled="assignmentBusy" @click="draftBatchOpen=false">{{draftBatchCreated ? '关闭' : '取消'}}</el-button>
-        <el-button v-if="draftBatchPreview && !draftBatchCreated" :disabled="assignmentBusy" @click="draftBatchPreview=null">返回修改</el-button>
+        <el-button :disabled="assignmentBusy" @click="draftBatchOpen=false">{{draftBatchCreated ? $t('inquiryWorkspace.offer.closeSpecification') : $t('masterDelete.close')}}</el-button>
+        <el-button v-if="draftBatchPreview && !draftBatchCreated" :disabled="assignmentBusy" @click="draftBatchPreview=null">{{ $t('common.backToEdit') }}</el-button>
         <span v-if="!draftBatchPreview" class="draft-batch-preview-action"
-          :title="draftBatchIncomplete ? '请填写有效的议价单价、交货日期和付款条件' : undefined">
-          <el-button type="primary" :loading="assignmentBusy" :disabled="!draftBatchRows.length || draftBatchIncomplete" @click="previewExecutionDraftBatch">预览草稿</el-button>
+          :title="draftBatchIncomplete ? $t('workflowText.enterAValidNegotiatedPriceDeliveryDate') : undefined">
+          <el-button type="primary" :loading="assignmentBusy" :disabled="!draftBatchRows.length || draftBatchIncomplete" @click="previewExecutionDraftBatch">{{ $t('workflowText.previewDrafts') }}</el-button>
         </span>
-        <el-button v-else-if="!draftBatchCreated" type="primary" :loading="assignmentBusy" @click="confirmExecutionDraftBatch">确认生成</el-button>
+        <el-button v-else-if="!draftBatchCreated" type="primary" :loading="assignmentBusy" @click="confirmExecutionDraftBatch">{{ $t('shipping.confirmNegotiatedDrafts') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog :model-value="!!executionRFQExport" title="导出工厂询价 Excel" width="min(1120px,94vw)" destroy-on-close @close="executionRFQExport=null">
+    <el-dialog :model-value="!!executionRFQExport" :title="$t('workflowText.exportFactoryInquiryToExcel')" width="min(1120px,94vw)" destroy-on-close @close="executionRFQExport=null">
       <template v-if="executionRFQExport">
         <div class="rfq-export-toolbar">
           <p class="rfq-export-hint">
-            <strong>本次导出 {{ executionRFQExport.rows.length }} 条采购规格</strong>
-            <span v-if="executionRFQExport.omittedCount"> · 另有 {{ executionRFQExport.omittedCount }} 条采购需求量为 0</span>
+            <strong>{{ $t('workflowText.exporting') }} {{ executionRFQExport.rows.length }} {{ $t('workflowText.purchaseSpecifications') }}</strong>
+            <span v-if="executionRFQExport.omittedCount"> {{ $t('workflowText.plusLabel') }} {{ executionRFQExport.omittedCount }} {{ $t('workflowText.linesWithZeroDemand') }}</span>
           </p>
           <div v-if="executionRFQOptionalColumns.some(column => !executionRFQExport?.columns[column.key])" class="rfq-export-add-fields">
             <template v-for="column in executionRFQOptionalColumns" :key="column.key">
@@ -628,26 +628,26 @@
           </div>
         </div>
         <el-table :data="executionRFQExport.rows" row-key="line.requirement_id" max-height="55vh" size="small" class="rfq-export-table">
-          <el-table-column label="产品名称" width="180">
-            <template #default="{row}"><el-input v-model="row.line.product_name" aria-label="产品名称" placeholder="填写产品名称" type="textarea" resize="none" :autosize="{minRows:1,maxRows:4}"/></template>
+          <el-table-column :label="$t('workflowText.productName')" width="180">
+            <template #default="{row}"><el-input v-model="row.line.product_name" :aria-label="$t('workflowText.productName')" :placeholder="$t('workflowText.enterProductNameLabel')" type="textarea" resize="none" :autosize="{minRows:1,maxRows:4}"/></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.columns.material_standard" label="材质/标准" width="150">
-            <template #default="{row}"><el-input v-model="row.line.material_standard" aria-label="材质/标准" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:4}"/></template>
+          <el-table-column v-if="executionRFQExport.columns.material_standard" :label="$t('procurementIntakes.material')" width="150">
+            <template #default="{row}"><el-input v-model="row.line.material_standard" :aria-label="$t('procurementIntakes.material')" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:4}"/></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.columns.specification" label="规格" min-width="235">
-            <template #default="{row}"><el-input v-model="row.line.specification" aria-label="规格" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:6}"/></template>
+          <el-table-column v-if="executionRFQExport.columns.specification" :label="$t('quality.sourceSpec')" min-width="235">
+            <template #default="{row}"><el-input v-model="row.line.specification" :aria-label="$t('quality.sourceSpec')" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:6}"/></template>
           </el-table-column>
-          <el-table-column label="采购需求量" width="108" align="right">
+          <el-table-column :label="$t('workflowText.requiredQuantity')" width="108" align="right">
             <template #default="{row}"><span class="rfq-export-qty">{{formatCompactDecimal(row.line.required_qty)}}</span></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.hasUnit" label="单位" width="66">
+          <el-table-column v-if="executionRFQExport.hasUnit" :label="$t('contractRepair.unit')" width="66">
             <template #default="{row}"><span class="rfq-export-unit">{{row.unit}}</span></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.columns.technical_requirements" label="备注" min-width="235">
+          <el-table-column v-if="executionRFQExport.columns.technical_requirements" :label="$t('customerArchive.remark')" min-width="235">
             <template #default="{row}">
-              <el-input v-model="row.line.technical_requirements" aria-label="备注" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:6}"/>
+              <el-input v-model="row.line.technical_requirements" :aria-label="$t('customerArchive.remark')" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:6}"/>
               <details v-if="row.sourceRemark" class="rfq-export-source-note">
-                <summary>查看合同明细备注</summary>
+                <summary>{{ $t('workflowText.viewContractLineNotes') }}</summary>
                 <p>{{row.sourceRemark}}</p>
               </details>
             </template>
@@ -655,68 +655,68 @@
         </el-table>
       </template>
       <template #footer>
-        <el-button @click="executionRFQExport=null">取消</el-button>
-        <el-button type="primary" :loading="exportingExecutionRFQ" @click="downloadExecutionRFQ">下载 Excel</el-button>
+        <el-button @click="executionRFQExport=null">{{ $t('masterDelete.close') }}</el-button>
+        <el-button type="primary" :loading="exportingExecutionRFQ" @click="downloadExecutionRFQ">{{ $t('orders.downloadExcel') }}</el-button>
       </template>
     </el-dialog>
 
-    <el-dialog :model-value="!!presalePreview" title="售前参考" width="min(850px,94vw)" destroy-on-close @close="presalePreview=null">
+    <el-dialog :model-value="!!presalePreview" :title="$t('shipping.inquiryReference')" width="min(850px,94vw)" destroy-on-close @close="presalePreview=null">
       <template v-if="presalePreview">
         <ComparisonSpecification :product-name="presalePreview.productName" :text="requirementProductDescription(presalePreview)" hide-name />
         <PresaleReference v-if="presalePreview.presaleReferenceJson" :json="presalePreview.presaleReferenceJson" show-specification-remarks />
         <div v-else class="presale-reference">
-          <span>售前供应商</span><strong>{{ presalePreview.supplierName || '无售前供应商' }}</strong>
-          <span>{{ displaySourcePrice(presalePreview) }}</span><span>{{ presalePreview.sourcePaymentTerms || '未填写付款条件' }}</span>
+          <span>{{ $t('workflowText.presalesSupplier') }}</span><strong>{{ presalePreview.supplierName || $t('workflowText.noPresalesSupplier') }}</strong>
+          <span>{{ displaySourcePrice(presalePreview) }}</span><span>{{ presalePreview.sourcePaymentTerms || $t('workflowText.paymentTermsMissing') }}</span>
         </div>
       </template>
-      <template #footer><el-button @click="presalePreview=null">关闭</el-button></template>
+      <template #footer><el-button @click="presalePreview=null">{{ $t('inquiryWorkspace.offer.closeSpecification') }}</el-button></template>
     </el-dialog>
 
-    <el-dialog :model-value="!!quotePreview" title="工厂报价详情" width="min(760px,94vw)" @close="quotePreview=null">
+    <el-dialog :model-value="!!quotePreview" :title="$t('workflowText.factoryQuoteDetails')" width="min(760px,94vw)" @close="quotePreview=null">
       <template v-if="quotePreview">
         <el-descriptions :column="2" border class="quote-preview-details">
           <el-descriptions-item :label="t('inquiryWorkspace.list.productDetails')" :span="2"><ComparisonSpecification :product-name="quotePreview.line.productName" :text="requirementProductDescription(quotePreview.line)" hide-name/></el-descriptions-item>
-          <el-descriptions-item label="采购需求量">{{ formatQtyTwo(quotePreview.line.requiredQty) }} {{ quotePreview.line.uomCode }}</el-descriptions-item>
-          <el-descriptions-item label="报价工厂">{{ quotePreview.quote?.supplierName || '待录入报价' }}</el-descriptions-item>
-          <el-descriptions-item label="报价单价" :span="2">{{ quotePreview.quote ? `${quotePreview.quote.currency} ${formatMoney(quotePreview.quote.unitPrice)} / ${quotePreview.line.uomCode}` : '—' }}</el-descriptions-item>
-          <el-descriptions-item label="交期">{{ quotePreview.quote?.expectedDate || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="有效期">{{ quotePreview.quote?.validUntil || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="付款条件" :span="2">{{ quotePreview.quote?.paymentTerms || '—' }}</el-descriptions-item>
-          <el-descriptions-item v-if="quotePreview.quote?.factoryContractNo" label="工厂合同号">{{ quotePreview.quote.factoryContractNo }}</el-descriptions-item>
-          <el-descriptions-item label="工厂规格备注" :span="2"><span class="quote-spec-note">{{ quotePreview.quote?.specificationRemark || '—' }}</span></el-descriptions-item>
-          <el-descriptions-item label="整份报价备注" :span="2">{{ quotePreview.quote?.remark || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="选定人">{{ quotePreview.quote?.selectedByName || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="售前供应商">{{ quotePreview.line.supplierName || '—' }}</el-descriptions-item>
-          <el-descriptions-item label="售前参考价">{{ displaySourcePrice(quotePreview.line) }}</el-descriptions-item>
-          <el-descriptions-item label="售前付款条件" :span="2">{{ quotePreview.line.sourcePaymentTerms || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.requiredQuantity')">{{ formatQtyTwo(quotePreview.line.requiredQty) }} {{ quotePreview.line.uomCode }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.quotingFactory')">{{ quotePreview.quote?.supplierName || $t('workflowText.awaitingQuote') }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('inquiryWorkspace.quotes.quotedUnitPrice')" :span="2">{{ quotePreview.quote ? `${quotePreview.quote.currency} ${formatMoney(quotePreview.quote.unitPrice)} / ${quotePreview.line.uomCode}` : '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('inquiryWorkspace.offer.delivery')">{{ quotePreview.quote?.expectedDate || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('inquiryWorkspace.offer.validUntil')">{{ quotePreview.quote?.validUntil || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('inquiryWorkspace.offer.paymentTerms')" :span="2">{{ quotePreview.quote?.paymentTerms || '—' }}</el-descriptions-item>
+          <el-descriptions-item v-if="quotePreview.quote?.factoryContractNo" :label="$t('workflowText.factoryContractNoLabel')">{{ quotePreview.quote.factoryContractNo }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.factoryLineNotesLabel')" :span="2"><span class="quote-spec-note">{{ quotePreview.quote?.specificationRemark || '—' }}</span></el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.quotationNotesLabel')" :span="2">{{ quotePreview.quote?.remark || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.selectedBy')">{{ quotePreview.quote?.selectedByName || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.presalesSupplier')">{{ quotePreview.line.supplierName || '—' }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.presalesPrice')">{{ displaySourcePrice(quotePreview.line) }}</el-descriptions-item>
+          <el-descriptions-item :label="$t('workflowText.presalesPaymentTerms')" :span="2">{{ quotePreview.line.sourcePaymentTerms || '—' }}</el-descriptions-item>
         </el-descriptions>
       </template>
-      <template #footer><el-button v-if="canOrder && quotePreview?.quote" type="danger" plain @click="deletePreviewQuote">删除报价</el-button><el-button @click="quotePreview=null">关闭</el-button></template>
+      <template #footer><el-button v-if="canOrder && quotePreview?.quote" type="danger" plain @click="deletePreviewQuote">{{ $t('workflowText.deleteQuote') }}</el-button><el-button @click="quotePreview=null">{{ $t('inquiryWorkspace.offer.closeSpecification') }}</el-button></template>
     </el-dialog>
 
-    <el-dialog v-model="quoteOpen" :title="`编辑工厂报价 · ${quoteLine?.productName || ''}`" width="620px" destroy-on-close>
+    <el-dialog v-model="quoteOpen" :title="$t('workflowText.editFactoryQuote', { p0: quoteLine?.productName || '' })" width="620px" destroy-on-close>
       <el-form label-width="110px">
-        <el-form-item label="工厂" required><el-select v-model="quoteForm.supplierId" filterable allow-create default-first-option clearable placeholder="输入新工厂名称或选择已有工厂" style="width:100%"><el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" /></el-select><SupplierNameCheck v-if="typeof quoteForm.supplierId==='string' && auth.can('masterdata:supplier:read')" :name="quoteForm.supplierId" selecting @choose="item => { quoteForm.supplierId=Number(item.id); rememberSupplier(item) }"/></el-form-item>
-        <el-form-item label="工厂合同号（选填）"><el-input v-model="quoteForm.factoryContractNo" clearable /></el-form-item>
-        <el-form-item v-if="quoteEditing" label="报价格式">{{ quoteFormatLabel(quoteEditing) }}</el-form-item>
-        <el-form-item label="报价" required><div class="price-row"><el-select :disabled="!!quoteEditing?.quoteCategory" v-model="quoteForm.currency" filterable allow-create default-first-option @change="quoteForm.currency=String(quoteForm.currency).trim().toUpperCase()"><el-option v-for="currency in currencyOptions" :key="currency" :value="currency" /></el-select><el-input v-model="quoteForm.unitPrice" placeholder="单价" /></div></el-form-item>
-        <el-form-item label="预计交货日期"><el-date-picker v-model="quoteForm.expectedDate" value-format="YYYY-MM-DD" clearable /></el-form-item>
-        <el-form-item label="付款条件" required><el-autocomplete v-model="quoteForm.paymentTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" clearable placeholder="输入自定义条款或选择常用付款条件" style="width:100%"/></el-form-item>
-        <el-form-item label="报价有效期"><el-date-picker v-model="quoteForm.validUntil" value-format="YYYY-MM-DD" clearable /></el-form-item>
-        <el-form-item label="工厂规格备注（选填）"><el-input v-model="quoteForm.specificationRemark" type="textarea" :autosize="{minRows:1}" /></el-form-item>
-        <el-form-item label="整份报价备注">
+        <el-form-item :label="$t('inquiryWorkspace.quotes.factory')" required><el-select v-model="quoteForm.supplierId" filterable allow-create default-first-option clearable :placeholder="$t('workflowText.enterANewFactoryOrSelectAn')" style="width:100%"><el-option v-for="supplier in suppliers" :key="supplier.id" :value="Number(supplier.id)" :label="`${supplier.code} · ${supplier.name}`" /></el-select><SupplierNameCheck v-if="typeof quoteForm.supplierId==='string' && auth.can('masterdata:supplier:read')" :name="quoteForm.supplierId" selecting @choose="item => { quoteForm.supplierId=Number(item.id); rememberSupplier(item) }"/></el-form-item>
+        <el-form-item :label="$t('workflowText.factoryContractNoOptional')"><el-input v-model="quoteForm.factoryContractNo" clearable /></el-form-item>
+        <el-form-item v-if="quoteEditing" :label="$t('workflowText.quoteFormat')">{{ quoteFormatLabel(quoteEditing) }}</el-form-item>
+        <el-form-item :label="$t('sourcingDetail.quotation')" required><div class="price-row"><el-select :disabled="!!quoteEditing?.quoteCategory" v-model="quoteForm.currency" filterable allow-create default-first-option @change="quoteForm.currency=String(quoteForm.currency).trim().toUpperCase()"><el-option v-for="currency in currencyOptions" :key="currency" :value="currency" /></el-select><el-input v-model="quoteForm.unitPrice" :placeholder="$t('inquiryWorkspace.quotes.bulkFillRate')" /></div></el-form-item>
+        <el-form-item :label="$t('workflowText.expectedDeliveryDate')"><el-date-picker v-model="quoteForm.expectedDate" value-format="YYYY-MM-DD" clearable /></el-form-item>
+        <el-form-item :label="$t('inquiryWorkspace.offer.paymentTerms')" required><el-autocomplete v-model="quoteForm.paymentTerms" :fetch-suggestions="suggestPaymentTerms" :debounce="0" clearable :placeholder="$t('workflowText.enterCustomTermsOrSelectStandardPayment')" style="width:100%"/></el-form-item>
+        <el-form-item :label="$t('inquiryWorkspace.quotes.validUntil')"><el-date-picker v-model="quoteForm.validUntil" value-format="YYYY-MM-DD" clearable /></el-form-item>
+        <el-form-item :label="$t('workflowText.factoryLineNotesOptional')"><el-input v-model="quoteForm.specificationRemark" type="textarea" :autosize="{minRows:1}" /></el-form-item>
+        <el-form-item :label="$t('workflowText.quotationNotesLabel')">
           <div class="quote-supplement">
             <el-button link type="primary" :aria-expanded="quoteSupplementOpen" @click="quoteSupplementOpen = !quoteSupplementOpen">
-              {{ quoteSupplementOpen ? '收起说明' : quoteForm.remark.trim() ? '查看或编辑已填说明' : '添加说明（选填）' }}
+              {{ quoteSupplementOpen ? $t('workflowText.hideNotes') : quoteForm.remark.trim() ? $t('workflowText.viewOrEditNotes') : $t('workflowText.addNotesOptional') }}
             </el-button>
             <el-input
               v-if="quoteSupplementOpen" v-model="quoteForm.remark" type="textarea" :rows="2"
-              aria-label="整份报价备注" placeholder="填写适用于本次工厂报价所有规格的条件"
+              :aria-label="$t('workflowText.quotationNotesLabel')" :placeholder="$t('workflowText.enterTermsForAllLinesOfThis')"
             />
           </div>
         </el-form-item>
       </el-form>
-      <template #footer><el-button @click="quoteOpen=false">取消</el-button><el-button type="primary" :loading="savingQuote" @click="saveQuote">保存报价</el-button></template>
+      <template #footer><el-button @click="quoteOpen=false">{{ $t('masterDelete.close') }}</el-button><el-button type="primary" :loading="savingQuote" @click="saveQuote">{{ $t('shipping.saveQuote') }}</el-button></template>
     </el-dialog>
 
     <el-drawer v-model="detailOpen" :title="detail?.productName" size="620px">
@@ -860,6 +860,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import SupplierNameCheck from '../components/masterdata/SupplierNameCheck.vue'
 import ComparisonSpecification from '../components/ComparisonSpecification.vue'
 import {formatProductDescription} from '../lib/productDescription'
@@ -884,9 +885,9 @@ import { useTableColumnOrder, type TableColumnDefinition } from '../composables/
 
 function requirementProductDescription(line:Requirement){
  return formatProductDescription(line.productName,[
-  {key:'productCode',label:'产品编码',value:line.productCode},
+  {key:'productCode',label:uiText('workflowText.productCode'),value:line.productCode},
   {key:'specification',label:t('inquiryProducts.fields.specification'),value:line.spec},
-  {key:'contractItemRemark',label:'合同明细备注',value:line.contractItemRemark},
+  {key:'contractItemRemark',label:uiText('shipping.draftContractRemark'),value:line.contractItemRemark},
  ])
 }
 interface Requirement {
@@ -992,7 +993,7 @@ const requirementColumnDefaults=computed<TableColumnDefinition[]>(()=>[
  {key:'batch',label:t('requirements.purchaseBatch'),minWidth:170},
  {key:'customer',label:t('requirements.customer'),minWidth:145,showOverflowTooltip:true},
  {key:'products',label:t('requirements.batchProducts'),minWidth:240},
- {key:'progress',label:'询价进度',minWidth:156},
+ {key:'progress',label:uiText('workflowText.inquiryProgress'),minWidth:156},
  {key:'receivedDate',label:t('requirements.executionReceivedDate'),width:116,align:'center'},
  {key:'requiredDate',label:t('requirements.earliestArrival'),width:138},
 ])
@@ -1022,7 +1023,7 @@ interface ExecutionBatchProgress {
   waitingDraft?: number
 }
 function progressLabel(p: ExecutionBatchProgress) {
-  return [['待报价', p.waitingQuote], ['待选厂', p.waitingSelection], ['议价中', p.negotiating], ['待生成草稿', p.waitingDraft]]
+  return [[uiText('inquiryWorkspace.statuses.waiting'), p.waitingQuote], [uiText('workflowText.awaitingFactorySelection'), p.waitingSelection], [uiText('workflowText.negotiating'), p.negotiating], [uiText('workflowText.awaitingDraft'), p.waitingDraft]]
     .filter(([, count]) => Number(count) > 0).map(([label, count]) => `${label} ${count}`).join(' · ')
 }
 const executionProgress = ref<Record<string, ExecutionBatchProgress>>({})
@@ -1123,9 +1124,9 @@ const closeReason = ref('')
 const selected = ref<Requirement[]>([])
 const activeBatch = ref<PurchaseBatch | null>(null)
 const executionRFQOptionalColumns = [
-  { key: 'material_standard', addLabel: '添加材质/标准' },
-  { key: 'specification', addLabel: '添加规格' },
-  { key: 'technical_requirements', addLabel: '添加备注' },
+  { key: 'material_standard', get addLabel() { return uiText('workflowText.addMaterialStandard') } },
+  { key: 'specification', get addLabel() { return uiText('workflowText.addSpecification') } },
+  { key: 'technical_requirements', get addLabel() { return uiText('workflowText.addNotes') } },
 ] as const
 type ExecutionRFQOptionalColumn = typeof executionRFQOptionalColumns[number]['key']
 const executionRFQExport = ref<{
@@ -1167,7 +1168,7 @@ async function downloadExecutionRFQ() {
   const draft = executionRFQExport.value
   if (!draft || exportingExecutionRFQ.value) return
   if (draft.rows.some(row => !row.line.product_name.trim())) {
-    ElMessage.warning('请填写每条规格的产品名称')
+    ElMessage.warning(uiText('workflowText.enterAProductNameForEachSpecification'))
     return
   }
   exportingExecutionRFQ.value = true
@@ -1177,7 +1178,7 @@ async function downloadExecutionRFQ() {
       lines: draft.rows.map(row => row.line),
     })
     if (executionRFQExport.value !== draft) return
-    saveBlob(file.blob, file.fileName || '工厂询价明细.xlsx')
+    saveBlob(file.blob, file.fileName || uiText('workflowText.factoryInquiryXlsx'))
     executionRFQExport.value = null
   } catch {
     // The API displays the error. Keep the reviewed content available for retry.
@@ -1253,7 +1254,7 @@ const selectedBulkQuoteCount = computed(() => bulkQuoteRows.value.filter(row =>
 
 function quoteFormatLabel(quote: ExecutionQuote) {
   const format = procurementQuoteCategory(quote.quoteCategory)
-  return format ? t(format.labelKey) : '未填写'
+  return format ? t(format.labelKey) : uiText('shipping.unfilledTerm')
 }
 function factoryQuotePrice(line: Requirement, quote: ExecutionQuote) {
   return `${quote.currency} ${formatMoney(quote.unitPrice)}${line.uomCode ? ` / ${line.uomCode}` : ''}`
@@ -1442,7 +1443,7 @@ async function confirmExecutionDraftBatch() {
     if (activeBatch.value?.key !== batch.key || !draftBatchOpen.value) return
     draftBatchPreview.value = result
     draftBatchCreated.value = true
-    ElMessage.success(`已生成 ${result.draftGroups.length} 张采购草稿`)
+    ElMessage.success(uiText('workflowText.createdPurchaseDrafts', { p0: result.draftGroups.length }))
     await load()
     if (!activeBatch.value) { draftBatchOpen.value = false; backToBatchList() }
   } catch {
@@ -1454,8 +1455,8 @@ function negotiationRowClass({row}: {row: {task: ExecutionAssignment}}) {
   return row.task && row.task.id === activeNegotiationId.value ? 'negotiation-current-row' : ''
 }
 const inquiryTabLabels = computed(() => ({
-  quotes: `工厂报价与选定 ${quotedLineCount.value}/${activeBatch.value?.lines.length ?? 0}`,
-  negotiation: `议价任务 (${assignments.value.length})${draftOnlyRows.value.length ? ` · 已有草稿 ${batchDrafts.value.length}` : ''}`,
+  quotes: uiText('workflowText.factoryQuotesAndSelection', { p0: quotedLineCount.value, p1: activeBatch.value?.lines.length ?? 0 }),
+  negotiation: uiText('workflowText.negotiations', { p0: assignments.value.length, p1: draftOnlyRows.value.length ? uiText('workflowText.drafts', { p0: batchDrafts.value.length }) : '' }),
 }))
 const detailOpen = ref(false)
 const detail = ref<Requirement | null>(null)
@@ -1597,7 +1598,7 @@ function backToBatchList() { router.push('/requirements') }
 function quotesFor(requirementId: string) { return executionQuotes[requirementId] ?? [] }
 function formatMoney(value: string) { const amount = Number(value); return Number.isFinite(amount) ? amount.toFixed(2) : value || '—' }
 function displaySourcePrice(line: Requirement) {
-  return Number(line.sourceUnitPrice) > 0 ? `${line.sourceCurrency || ''} ${trimQty(line.sourceUnitPrice)}/${line.uomCode}` : '未带入售前价格'
+  return Number(line.sourceUnitPrice) > 0 ? `${line.sourceCurrency || ''} ${trimQty(line.sourceUnitPrice)}/${line.uomCode}` : uiText('workflowText.presalesPriceNotCopied')
 }
 function openBatchQuoteEditor() {
   if (!canOrder || savingBatchQuote.value || !quotableBatchLines.value.length) return
@@ -1611,7 +1612,7 @@ function rememberSupplier(item:Supplier){suppliers.value=[item,...suppliers.valu
 async function resolveSupplier(value: number|string|null, currency: string, paymentTerms: string): Promise<number> {
   if (typeof value === 'number' && value > 0) return value
   const name = String(value ?? '').trim()
-  if (!name) throw new Error('请输入工厂名称')
+  if (!name) throw new Error(uiText('workflowText.enterFactoryName'))
   const matched = suppliers.value.find((supplier) => [supplier.code, supplier.name].some((candidate) => candidate.trim().toLocaleLowerCase() === name.toLocaleLowerCase()))
   if (matched) return Number(matched.id)
   const result = await post<{supplier:Supplier}>('/requirements/execution-suppliers/resolve', { name, currency, payment_terms:paymentTerms })
@@ -1622,23 +1623,23 @@ async function saveBatchQuote() {
   if (!canOrder || savingBatchQuote.value) return
   const missingPrice = quotableBatchLines.value.find(line => batchQuoteRemarks.value[line.id]?.trim() && !batchQuotePrices[line.id]?.trim())
   if (missingPrice) {
-    ElMessage.warning(`${missingPrice.productName} ${missingPrice.spec} 已填工厂规格备注，请填写报价单价`)
+    ElMessage.warning(uiText('workflowText.hasFactoryNotesEnterAUnitPrice', { p0: missingPrice.productName, p1: missingPrice.spec }))
     document.getElementById(`execution-price-${missingPrice.id}`)?.focus()
     return
   }
   const pricedLines = quotableBatchLines.value.filter((line) => String(batchQuotePrices[line.id] ?? '').trim() !== '')
   if (!batchQuoteForm.supplierId || !batchQuoteForm.paymentTerms.trim() || !pricedLines.length) {
-    ElMessage.warning('请选择工厂，填写付款条件，并至少填写一个产品单价')
+    ElMessage.warning(uiText('workflowText.selectAFactoryEnterPaymentTermsAnd'))
     return
   }
   const currency = batchQuoteCurrency.value
   const quoteCategory = batchQuoteForm.quoteCategory
   if (!currency) {
-    ElMessage.warning('请选择报价格式')
+    ElMessage.warning(uiText('workflowText.selectQuoteFormat'))
     return
   }
   if (pricedLines.some((line) => !(Number(batchQuotePrices[line.id]) > 0))) {
-    ElMessage.warning('已填写的产品单价必须大于 0')
+    ElMessage.warning(uiText('workflowText.unitPricesMustBePositive'))
     return
   }
   savingBatchQuote.value = true
@@ -1654,7 +1655,7 @@ async function saveBatchQuote() {
       executionQuotes[line.id] = [result.quote, ...quotesFor(line.id).filter((item) => item.id !== result.quote.id)]
     })
     batchQuoteOpen.value = false
-    ElMessage.success(`已保存这家工厂的 ${results.length} 项产品报价`)
+    ElMessage.success(uiText('workflowText.savedProductQuotesForThisFactory', { p0: results.length }))
   } finally { savingBatchQuote.value = false }
 }
 async function handleFactoryQuoteAction(command: string, { line, quote }: FactoryQuoteRow) {
@@ -1679,12 +1680,12 @@ function openQuoteEditor(line: Requirement, quote: ExecutionQuote) {
 }
 async function saveQuote() {
   if (!quoteLine.value || !quoteForm.supplierId || !(Number(quoteForm.unitPrice)>0) || !quoteForm.paymentTerms.trim()) {
-    ElMessage.warning('请填写工厂、有效单价和付款条件')
+    ElMessage.warning(uiText('workflowText.enterFactoryValidPriceAndPaymentTerms'))
     return
   }
   quoteForm.currency = quoteForm.currency.trim().toUpperCase()
   if (!/^[A-Z]{3}$/.test(quoteForm.currency)) {
-    ElMessage.warning('币种请输入 3 位代码，例如 CNY 或 USD')
+    ElMessage.warning(uiText('workflowText.useAThreeLetterCurrencyCodeSuch'))
     return
   }
   savingQuote.value = true
@@ -1700,7 +1701,7 @@ async function saveQuote() {
     const selection = quoteSelections.value[quoteLine.value.id]
     if (selection?.quote.id === result.quote.id) selection.quote = result.quote
     quoteOpen.value = false
-    ElMessage.success('实单工厂报价已保存')
+    ElMessage.success(uiText('workflowText.factoryQuoteSaved'))
   } finally { savingQuote.value = false }
 }
 
@@ -1722,8 +1723,8 @@ function normalizeNegotiationPrice(taskId: string) {
   if (form) form.price = formatNegotiationPrice(form.price)
 }
 function assignmentOrderAction(task: ExecutionAssignment) {
-  if (task.orderStatus === 'REJECTED') return '打开原草稿'
-  return task.orderStatus === 'DRAFT' ? '打开草稿' : '查看采购单'
+  if (task.orderStatus === 'REJECTED') return uiText('workflowText.openOriginalDraft')
+  return task.orderStatus === 'DRAFT' ? uiText('workflowText.openDraft') : uiText('workflowText.viewPurchaseOrder')
 }
 function isDispatched(quoteId: string) {
   return assignments.value.some(task => task.quoteId === quoteId && task.orderStatus !== 'CANCELLED')
@@ -1795,7 +1796,7 @@ async function dispatchSelections() {
       } catch (error) {
         selection.error = typeof error === 'object' && error && 'message' in error && typeof error.message === 'string'
           ? error.message
-          : '派发未确认，请重试'
+          : uiText('workflowText.assignmentUnconfirmedRetry')
       }
     }
     if (activeBatch.value !== batch) return
@@ -1806,16 +1807,16 @@ async function dispatchSelections() {
         if (assignments.value.some(task => task.quoteId === selection.quote.id && !hasOrder(task))) sent.add(selection.line.id)
       }
     } catch {
-      ElMessage.warning('议价任务未能刷新，可重新打开详情查看派发结果')
+      ElMessage.warning(uiText('workflowText.couldNotRefreshNegotiationsReopenDetailsTo'))
     }
     if (activeBatch.value !== batch) return
     for (const lineId of sent) delete quoteSelections.value[lineId]
     if (sent.size === selections.length) {
       selectionReviewOpen.value = false
-      ElMessage.success(`已派发 ${sent.size} 项议价任务`)
+      ElMessage.success(uiText('workflowText.assignedNegotiations', { p0: sent.size }))
       await replaceInquiryStep('negotiation')
     } else {
-      ElMessage.warning(`已派发 ${sent.size} 项，另有 ${selections.length - sent.size} 项未确认，请查看行内提示`)
+      ElMessage.warning(uiText('workflowText.assignedUnconfirmedCheckLineMessages', { p0: sent.size, p1: selections.length - sent.size }))
     }
   } finally {
     dispatchingSelections.value = false
@@ -1834,9 +1835,9 @@ async function cancelAssignments(tasks: ExecutionAssignment[]) {
   try {
     try {
       await ElMessageBox.confirm(
-        `确定取消 ${tasks.length} 项指派？取消后可以为这些规格重新选厂。`,
-        '取消议价任务',
-        {type:'warning', confirmButtonText:'确认取消', cancelButtonText:'返回'},
+        uiText('workflowText.cancelAssignmentsAndAllowFactoryReselection', { p0: tasks.length }),
+        uiText('workflowText.cancelNegotiation'),
+        {type:'warning', confirmButtonText:uiText('workflowText.confirmCancellation'), cancelButtonText:uiText('common.back')},
       )
     } catch { return }
     if (batch.key !== detailBatchKey.value) return
@@ -1855,8 +1856,8 @@ async function cancelAssignments(tasks: ExecutionAssignment[]) {
       if (cancelled.has(activeNegotiationId.value)) activeNegotiationId.value = ''
     }
     const failed = tasks.length - cancelled.size
-    if (failed) ElMessage.warning(`已取消 ${cancelled.size} 项指派，${failed} 项未取消，请刷新后重试。`)
-    else ElMessage.success(`已取消 ${cancelled.size} 项指派`)
+    if (failed) ElMessage.warning(uiText('workflowText.canceledRemainingRefreshAndRetry', { p0: cancelled.size, p1: failed }))
+    else ElMessage.success(uiText('workflowText.canceledAssignments', { p0: cancelled.size }))
     if (batch.key === detailBatchKey.value) await loadAssignments(batch)
   } finally {
     assignmentBusy.value = false
@@ -1901,7 +1902,7 @@ async function saveNegotiation() {
     form.storedPrice = unitPrice
     form.price = formatNegotiationPrice(unitPrice)
     if (activeBatch.value) await loadAssignments(activeBatch.value)
-    ElMessage.success('已保存议价结果')
+    ElMessage.success(uiText('workflowText.negotiationSaved'))
   } finally { assignmentBusy.value = false }
 }
 
@@ -1917,7 +1918,7 @@ async function uploadNegotiationFiles(event: Event) {
   try {
     for (const file of files) {
       if (!file.size || file.size > 10 * 1024 * 1024) {
-        ElMessage.warning(`请选择非空且不超过 10 MB 的附件：${file.name}`)
+        ElMessage.warning(uiText('workflowText.chooseANonemptyFileUpTo10', { p0: file.name }))
         continue
       }
       try {
@@ -1927,12 +1928,12 @@ async function uploadNegotiationFiles(event: Event) {
         }, quietErrors)
         uploaded++
       } catch {
-        ElMessage.error(`附件上传失败：${file.name}`)
+        ElMessage.error(uiText('workflowText.uploadFailedLabel', { p0: file.name }))
       }
     }
     if (uploaded && detailBatchKey.value === batch.key) {
       await loadAssignments(batch)
-      ElMessage.success(`已上传 ${uploaded} 个议价附件`)
+      ElMessage.success(uiText('workflowText.uploadedNegotiationFiles', { p0: uploaded }))
     }
   } finally { assignmentBusy.value = false }
 }
@@ -1954,12 +1955,12 @@ async function deletePreviewQuote() {
   if (!quotesFor(preview.line.id).some(quote => quote.id === preview.quote?.id)) quotePreview.value = null
 }
 async function removeQuote(line: Requirement, quote: ExecutionQuote) {
-  await ElMessageBox.confirm(`删除「${quote.supplierName}」的这条报价？`, '删除报价', { type:'warning' })
+  await ElMessageBox.confirm(uiText('workflowText.deleteThisQuoteFrom', { p0: quote.supplierName }), uiText('workflowText.deleteQuote'), { type:'warning' })
   await del(`/requirements/${line.id}/execution-quotes/${quote.id}`)
   executionQuotes[line.id] = quotesFor(line.id).filter((item) => item.id !== quote.id)
   if (quoteSelections.value[line.id]?.quote.id === quote.id) delete quoteSelections.value[line.id]
   if (chosenFactoryQuotes.value[line.id] === quote.id) delete chosenFactoryQuotes.value[line.id]
-  ElMessage.success('报价已删除')
+  ElMessage.success(uiText('workflowText.quoteDeleted'))
 }
 
 // This is an exceptional requirement raised independently of a contract.

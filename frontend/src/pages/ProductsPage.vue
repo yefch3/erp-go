@@ -19,7 +19,7 @@
           @clear="reload"
         />
         <el-select v-model="categoryId" :placeholder="t('products.allCategories')" clearable style="width: 180px" @change="reload">
-          <el-option v-for="c in categories" :key="c.id" :value="c.id" :label="c.name" />
+          <el-option v-for="c in categories" :key="c.id" :value="c.id" :label="categoryName(c)" />
         </el-select>
         <el-button @click="reload">{{ t('common.query') }}</el-button>
         <el-checkbox v-model="showInactive" @change="reload">{{ t('products.showInactive') }}</el-checkbox>
@@ -29,11 +29,11 @@
         <el-table-column prop="code" :label="t('products.code')" width="110" />
         <el-table-column :label="t('products.name')" min-width="200">
           <template #default="{ row }">
-            <div>{{ row.name }}</div>
-            <div v-if="row.nameEn" class="sub">{{ row.nameEn }}</div>
+            <div>{{ productName(row) }}</div>
+            <div v-if="locale === 'zh' && row.nameEn" class="sub">{{ row.nameEn }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="categoryName" :label="t('products.category')" width="110" />
+        <el-table-column prop="categoryName" :formatter="productCategory" :label="t('products.category')" min-width="135" show-overflow-tooltip />
         <el-table-column :label="t('products.price')" width="120" align="right">
           <template #default="{ row }">
             <span v-if="row.referencePrice">{{ row.referencePrice }} {{ row.referenceCurrency }}</span>
@@ -92,16 +92,16 @@
             <el-input v-model="form.name" />
           </el-form-item>
           <el-form-item :label="t('products.nameEn')">
-            <el-input v-model="form.nameEn" placeholder="Used on export documents" />
+            <el-input v-model="form.nameEn" :placeholder="t('presets.exportName')" />
           </el-form-item>
           <el-form-item :label="t('products.category')" required>
             <el-select v-model="form.categoryId" filterable style="width: 100%" @change="loadAttrDefs">
-              <el-option v-for="c in categories" :key="c.id" :value="c.id" :label="c.name" />
+              <el-option v-for="c in categories" :key="c.id" :value="c.id" :label="categoryName(c)" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('products.uom')" required>
             <el-select v-model="form.baseUomId" filterable style="width: 100%">
-              <el-option v-for="u in uoms" :key="u.id" :value="u.id" :label="`${u.code} · ${u.name}`" />
+              <el-option v-for="u in uoms" :key="u.id" :value="u.id" :label="`${u.code} · ${unitName(u)}`" />
             </el-select>
           </el-form-item>
           <el-form-item :label="t('products.price')">
@@ -228,7 +228,7 @@
     <el-dialog v-model="categoryDialog" :title="t('products.categories')" width="520px">
       <el-table :data="categories" size="small">
         <el-table-column prop="code" :label="t('products.categoryCode')" width="140" />
-        <el-table-column prop="name" :label="t('products.categoryName')" min-width="160" />
+        <el-table-column prop="name" :formatter="categoryName" :label="t('products.categoryName')" min-width="160" />
         <el-table-column width="160">
           <template #default="{ row }">
             <el-button link type="primary" @click="openTemplate(row)">{{ t('attrs.template') }}</el-button>
@@ -246,7 +246,7 @@
     <AttributeTemplateEditor
       v-model:open="templateOpen"
       :category-id="templateCategory.id"
-      :category-name="templateCategory.name"
+      :category-name="categoryName(templateCategory)"
       @saved="() => loadAttrDefs(form.categoryId)"
     />
 
@@ -271,6 +271,7 @@
 <script setup lang="ts">
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { categoryName, unitName } from '../lib/presetLabels'
 import { useI18n } from 'vue-i18n'
 import { del, get, post, put } from '../api'
 import { useAuthStore } from '../stores/auth'
@@ -323,7 +324,16 @@ const EMPTY_FORM = {
   hsCode: '', taxRate: '', exportRebateRate: '', description: '',
 }
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
+
+function productName(row: Product) {
+  return locale.value === 'en' && row.nameEn?.trim() ? row.nameEn : row.name
+}
+
+function productCategory(row: Product) {
+  const category = categories.value.find(item => item.id === row.categoryId)
+  return category ? categoryName(category) : row.categoryName
+}
 const auth = useAuthStore()
 const canWrite = auth.can('product:product:write')
 
@@ -354,7 +364,7 @@ const newCategory = reactive({ code: '', name: '' })
 const attrDefs = ref<AttrDef[]>([])
 const productAttrs = ref<Record<string, unknown>>({})
 const templateOpen = ref(false)
-const templateCategory = reactive({ id: '', name: '' })
+const templateCategory = reactive({ id: '', name: '', code: '' })
 const skuAttrOpen = ref(false)
 const skuAttrEditing = ref<Sku | null>(null)
 const skuAttrValues = ref<Record<string, unknown>>({})
@@ -449,6 +459,7 @@ async function loadAttrDefs(catId: string) {
 function openTemplate(row: Category) {
   templateCategory.id = row.id
   templateCategory.name = row.name
+  templateCategory.code = row.code
   templateOpen.value = true
 }
 
@@ -513,7 +524,7 @@ async function save() {
 }
 
 async function deactivate(row: Product) {
-  await ElMessageBox.confirm(t('products.confirmDeactivate', { name: row.name }), t('products.confirmTitle'))
+  await ElMessageBox.confirm(t('products.confirmDeactivate', { name: productName(row) }), t('products.confirmTitle'))
   await del(`/products/${row.id}`)
   ElMessage.success(t('products.deactivated'))
   load()

@@ -41,10 +41,10 @@
         </div>
       </div>
       <div v-if="canManageOwners && selectedSuppliers.length" class="bulk-owner-bar">
-        <span>已选择 <strong>{{ selectedSuppliers.length }}</strong> 条</span>
-        <el-button size="small" type="primary" @click="openBulkOwners('ADD')">批量添加负责人</el-button>
-        <el-button size="small" @click="openBulkOwners('REMOVE')">批量移除负责人</el-button>
-        <el-button size="small" link @click="clearSelection">取消选择</el-button>
+        <span>{{ $t('workflowText.selected') }} <strong>{{ selectedSuppliers.length }}</strong> {{ $t('workflowText.records') }}</span>
+        <el-button size="small" type="primary" @click="openBulkOwners('ADD')">{{ $t('workflowText.assignOwnersInBulk') }}</el-button>
+        <el-button size="small" @click="openBulkOwners('REMOVE')">{{ $t('workflowText.removeOwnersInBulk') }}</el-button>
+        <el-button size="small" link @click="clearSelection">{{ $t('masterDelete.clear') }}</el-button>
       </div>
       <el-table class="business-list-table" ref="supplierTable" size="small" stripe :data="rows" v-loading="loading" @selection-change="selectedSuppliers=$event">
         <el-table-column v-if="canManageOwners" type="selection" width="48" class-name="supplier-selection-column" label-class-name="supplier-selection-column" />

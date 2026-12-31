@@ -1309,6 +1309,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter, type LocationQuery } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -1752,7 +1753,7 @@ const topBadge = computed(
     // 单封档也在按钮上留记号，和上面两个同一条理由：菜单一点就关，这个
     // 状态只活在菜单里的话，人看着一份「怎么每封都分开了」的列表，而按钮
     // 上只写着「排序：日期 ↓」——那才是最难查的那种。
-    (mergeThreads.value ? '' : '封'),
+    (mergeThreads.value ? '' : uiText('workflowText.messages')),
 )
 const topBadgeTitle = computed(() => {
   const names: string[] = []

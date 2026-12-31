@@ -1,6 +1,6 @@
 <template>
- <el-select :model-value="modelValue" :disabled="disabled" filterable allow-create remote :remote-method="search" :loading="loading" placeholder="搜索销售合同，或填写待补录合同号" @change="choose" @visible-change="onVisible">
-  <el-option v-for="c in options" :key="c.id" :value="c.contractNo" :label="c.externalContractNo ? `${c.contractNo}（原单号：${c.externalContractNo}）` : c.contractNo" />
+ <el-select :model-value="modelValue" :disabled="disabled" filterable allow-create remote :remote-method="search" :loading="loading" :placeholder="$t('workflowText.searchSalesContractsOrEnterAPending')" @change="choose" @visible-change="onVisible">
+  <el-option v-for="c in options" :key="c.id" :value="c.contractNo" :label="c.externalContractNo ? $t('workflowText.originalNo', { p0: c.contractNo, p1: c.externalContractNo }) : c.contractNo" />
  </el-select>
 </template>
 <script setup lang="ts">

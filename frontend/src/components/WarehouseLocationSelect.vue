@@ -1,6 +1,6 @@
 <template>
-  <el-select :model-value="modelValue" clearable filterable :placeholder="placeholder" @update:model-value="update">
-    <el-option v-if="allowDirectDelivery" :label="directLabel" value="DIRECT" />
+  <el-select :model-value="modelValue" clearable filterable :placeholder="placeholder ?? $t('workflowText.selectDeliveryLocation')" @update:model-value="update">
+    <el-option v-if="allowDirectDelivery" :label="directLabel ?? $t('workflowText.directToPortDesignatedLocationLabel')" value="DIRECT" />
     <el-option
       v-for="warehouse in activeWarehouses"
       :key="warehouse.id"
@@ -28,8 +28,6 @@ const props = withDefaults(defineProps<{
   directLabel?: string
 }>(), {
   allowDirectDelivery: true,
-  placeholder: '请选择交付地点',
-  directLabel: '直接发往港口 / 指定地点',
 })
 
 const emit = defineEmits<{ 'update:modelValue': [value: string] }>()

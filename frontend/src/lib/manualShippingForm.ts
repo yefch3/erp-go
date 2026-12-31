@@ -4,9 +4,9 @@ export function manualCargoLines(rows:ManualCargoLine[]) {
     .filter(row=>Object.values(row).some(Boolean))
 }
 
-export function manualCargoError(rows:ManualCargoLine[]):string {
+export function manualCargoError(rows:ManualCargoLine[], message?: (row: number) => string):string {
   for (const [index,line] of manualCargoLines(rows).entries()) {
-    if (!line.productName||!line.uomCode||!/^\d+(\.\d{1,4})?$/.test(line.quantity)||Number(line.quantity)<=0) return `第 ${index+1} 行请填写产品名称、单位和大于 0 的数量（最多四位小数）`
+    if (!line.productName||!line.uomCode||!/^\d+(\.\d{1,4})?$/.test(line.quantity)||Number(line.quantity)<=0) return message?.(index + 1) ?? `第 ${index+1} 行请填写产品名称、单位和大于 0 的数量（最多四位小数）`
   }
   return ''
 }

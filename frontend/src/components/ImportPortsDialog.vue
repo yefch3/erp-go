@@ -33,6 +33,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -56,7 +57,7 @@ async function readFile(event:Event){
   const lines=(await file.text()).replace(/^\uFEFF/,'').split(/\r?\n/).filter(line=>line.trim())
   const header=parseCSVLine(lines.shift()??'').map(value=>value.toLowerCase().replace(/[^a-z]/g,''))
   const at=(values:string[],name:string)=>values[header.indexOf(name)]??''
-  const asBool=(value:string)=>['1','true','yes','y','是'].includes(value.trim().toLowerCase())
+  const asBool=(value:string)=>['1','true','yes','y',uiText('customerArchive.yes')].includes(value.trim().toLowerCase())
   const profileFieldsPresent=['porttype','adminarea','latitude','longitude','isfavorite'].some(name=>header.includes(name))
   rows.value=lines.map((line,index)=>{const values=parseCSVLine(line);const latitudeText=at(values,'latitude');const longitudeText=at(values,'longitude');const hasCoordinates=latitudeText!==''||longitudeText!=='';const latitude=hasCoordinates?Number(latitudeText):0;const longitude=hasCoordinates?Number(longitudeText):0;return{rowNumber:index+2,unlocode:at(values,'unlocode').toUpperCase(),nameZh:at(values,'namezh'),nameEn:at(values,'nameen'),countryCode:at(values,'countrycode').toUpperCase(),city:at(values,'city'),timezone:at(values,'timezone'),aliases:at(values,'aliases').split('|').map(v=>v.trim()).filter(Boolean),remark:at(values,'remark'),portType:at(values,'porttype')||'SEAPORT',adminArea:at(values,'adminarea'),latitude:Number.isFinite(latitude)?latitude:999,longitude:Number.isFinite(longitude)?longitude:999,hasCoordinates,isFavorite:asBool(at(values,'isfavorite')),profileFieldsPresent}})
   if(!header.includes('unlocode')||!header.includes('namezh')||!header.includes('nameen')||!header.includes('countrycode')||!header.includes('timezone')){rows.value=[];ElMessage.error(t('ports.importColumnsInvalid'))}

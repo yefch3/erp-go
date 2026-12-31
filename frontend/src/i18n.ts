@@ -25,6 +25,7 @@ function isLocale(v: string | null): v is Locale {
 
 /** 这次打开该用哪种语言。认不出的（手改过的 localStorage）回中文。 */
 export function savedLocale(): Locale {
+  if (typeof localStorage === 'undefined') return 'zh'
   const v = localStorage.getItem('locale')
   return isLocale(v) ? v : 'zh'
 }
@@ -48,6 +49,9 @@ export async function loadLocale(l: Locale): Promise<void> {
   const mod = await LOADERS[l]()
   i18n.global.setLocaleMessage(l, mod.default as never)
 }
+
+// Read the current locale when a formatter runs or a notification is shown.
+export const uiText = i18n.global.t
 
 /**
  * 挂载之前把当前这种语言装好。

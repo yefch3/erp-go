@@ -1,8 +1,8 @@
 <template>
   <div class="shipping-sourcing-page">
     <header>
-      <div><small>PRE-SALES SHIPPING SOURCING</small><h1>售前船运询价</h1><p>共享案件、多人询价、货物报价组和船运经理统一方案。</p></div>
-      <el-button @click="router.push('/shipping/schedules')">进入正式船期管理</el-button>
+      <div><small>PRE-SALES SHIPPING SOURCING</small><h1>{{ $t('workflowText.presalesShippingInquiry') }}</h1><p>{{ $t('workflowText.sharedCasesParallelInquiriesCargoQuotesAnd') }}</p></div>
+      <el-button @click="router.push('/shipping/schedules')">{{ $t('workflowText.openShippingSchedules') }}</el-button>
     </header>
     <SourcingShippingPanel />
   </div>

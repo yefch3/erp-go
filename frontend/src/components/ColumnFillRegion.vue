@@ -13,6 +13,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import {computed,nextTick,onBeforeUnmount,ref,watch} from 'vue'
 import {ElMessage} from 'element-plus'
 import {useI18n} from 'vue-i18n'
@@ -32,7 +33,7 @@ const props=withDefaults(defineProps<{
 
 const {locale}=useI18n()
 const labels=computed(()=>locale.value.startsWith('zh')?{
-  hint:'拖动选中同列 · Ctrl+拖动追加 · Ctrl+Enter 填入当前格',selected:(count:number)=>`已选 ${count} 格`,fill:'向下复制首格',undo:'撤销填充',saved:(count:number)=>`已填充 ${count} 格，请保存后生效`,undone:'已撤销上次填充'
+  hint:uiText('workflowText.dragWithinAColumnCtrlDragTo'),selected:(count:number)=>uiText('workflowText.cellsSelected', { p0: count }),fill:uiText('inquiryProducts.fillDownAction'),undo:uiText('inquiryProducts.undoFill'),saved:(count:number)=>uiText('workflowText.cellsFilledSaveToApply', { p0: count }),undone:uiText('inquiryProducts.fillUndone')
 }:locale.value.startsWith('es')?{
   hint:'Arrastra para seleccionar una columna · Ctrl+arrastrar para añadir · Ctrl+Enter para rellenar',selected:(count:number)=>`${count} celdas seleccionadas`,fill:'Copiar primera celda hacia abajo',undo:'Deshacer relleno',saved:(count:number)=>`${count} celdas rellenadas; guarda para aplicar`,undone:'Relleno deshecho'
 }:{

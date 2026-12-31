@@ -1,6 +1,6 @@
 <template>
  <span class="contract-operation">
-  <el-tooltip :content="disabled && unavailable ? `${description} 当前不可用：${unavailable}` : description" placement="top" :show-after="250">
+  <el-tooltip :content="disabled && unavailable ? $t('workflowText.unavailable', { p0: description, p1: unavailable }) : description" placement="top" :show-after="250">
    <span tabindex="0"><el-button :type="type" :disabled="disabled" :loading="loading" size="small" @click="$emit('click')">{{label}}</el-button></span>
   </el-tooltip>
 

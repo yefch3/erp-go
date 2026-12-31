@@ -187,7 +187,7 @@
           <el-input v-model="form.code" placeholder="SALES_MANAGER" />
         </el-form-item>
         <el-form-item :label="t('roles.name')" required>
-          <el-input v-model="form.name" placeholder="销售主管" />
+          <el-input v-model="form.name" :placeholder="$t('workflowText.salesSupervisor')" />
         </el-form-item>
         <el-form-item :label="t('roles.description')">
           <el-input v-model="form.description" type="textarea" :rows="2" />

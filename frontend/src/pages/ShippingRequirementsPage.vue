@@ -1,13 +1,13 @@
 <template>
   <div class="business-workspace business-list shipping-requirements-page">
-    <WorkflowPageHeader v-if="!inquiryMode || !detailOpen" :title="mode === 'orders' ? t('shipping.ordersTitle') : t('shipping.executionInquiryTitle')" :description="mode === 'orders' ? t('shipping.ordersSubtitle') : t('shipping.d4Subtitle')"><template v-if="mode === 'orders' && auth.can('shipping:schedule:write')" #actions><el-button type="primary" @click="manualOrderId='';manualOpen=true">补录历史物流订单</el-button></template></WorkflowPageHeader>
+    <WorkflowPageHeader v-if="!inquiryMode || !detailOpen" :title="mode === 'orders' ? t('shipping.ordersTitle') : t('shipping.executionInquiryTitle')" :description="mode === 'orders' ? t('shipping.ordersSubtitle') : t('shipping.d4Subtitle')"><template v-if="mode === 'orders' && auth.can('shipping:schedule:write')" #actions><el-button type="primary" @click="manualOrderId='';manualOpen=true">{{ $t('workflowText.recordHistoricalShippingOrder') }}</el-button></template></WorkflowPageHeader>
     <el-alert v-if="entryError" :title="entryError" type="error" :closable="false" class="entry-error"/>
     <ShippingScheduleDialog v-model="scheduleFormOpen" :handoff="detail || undefined" @saved="finishContractAction" />
     <ManualShippingOrderDialog v-model="manualOpen" :order-id="manualOrderId" :forwarders="forwarders" :carriers="carriers" @saved="manualSaved" />
-    <el-dialog v-model="linkOpen" title="关联合同" width="520px" :close-on-click-modal="false">
-      <p>选择销售合同，或按当前合同号精确匹配。关联不会重新流转或创建单据。</p>
+    <el-dialog v-model="linkOpen" :title="$t('workflowText.linkContract')" width="520px" :close-on-click-modal="false">
+      <p>{{ $t('workflowText.selectASalesContractOrMatchThe') }}</p>
       <ShippingContractNumberInput v-model="linkNumber" @selected="linkContractId=$event" style="width:100%" />
-      <template #footer><el-button @click="linkOpen=false">取消</el-button><el-button type="primary" :loading="saving" @click="linkContract">确认关联</el-button></template>
+      <template #footer><el-button @click="linkOpen=false">{{ $t('masterDelete.close') }}</el-button><el-button type="primary" :loading="saving" @click="linkContract">{{ $t('workflowText.confirmLink') }}</el-button></template>
     </el-dialog>
     <section v-if="!inquiryMode" class="summary-strip">
       <div><strong>{{ activeCount }}</strong><span>{{ t('shipping.orderTotal') }}</span></div>
@@ -30,7 +30,7 @@
         <el-table-column v-for="column in handoffColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="handoffColumns.canMoveLeft(column.key)" :can-move-right="handoffColumns.canMoveRight(column.key)" @move-left="handoffColumns.moveBy(column.key,-1)" @move-right="handoffColumns.moveBy(column.key,1)" /></template>
           <template #default="{ row }">
-            <div v-if="column.key==='contractNo'"><div class="contract-no">{{ row.manualOrderNo || row.contractNo }}</div><div v-if="!row.manualOrderNo" class="sub">第 {{row.batchNo}} 批<span v-if="row.allocationStatus==='PENDING_ALLOCATION'"> · 待分配货物</span></div><div v-if="row.manualOrderNo" class="sub">外销合同：{{ row.contractNo || '未填写' }}</div><div v-if="row.manualOrderNo" class="sub">补录 · {{ Number(row.linkedContractId)>0 ? '合同已关联' : (row.contractNo ? '合同未关联' : '未填写外销合同号') }}</div></div>
+            <div v-if="column.key==='contractNo'"><div class="contract-no">{{ row.manualOrderNo || row.contractNo }}</div><div v-if="!row.manualOrderNo" class="sub">{{ $t('workflowText.no') }} {{row.batchNo}} {{ $t('workflowText.batch') }}<span v-if="row.allocationStatus==='PENDING_ALLOCATION'"> {{ $t('workflowText.cargoPendingAllocation') }}</span></div><div v-if="row.manualOrderNo" class="sub">{{ $t('workflowText.salesContract') }}{{ row.contractNo || $t('shipping.unfilledTerm') }}</div><div v-if="row.manualOrderNo" class="sub">{{ $t('workflowText.historical') }} {{ Number(row.linkedContractId)>0 ? $t('workflowText.contractLinked') : (row.contractNo ? $t('workflowText.contractNotLinked') : $t('workflowText.salesContractNumberMissing')) }}</div></div>
             <span v-else-if="column.key==='customer'">{{ row.customerName || '—' }}</span>
             <span v-else-if="column.key==='route'">{{ row.portOfLoading || '—' }} → {{ row.portOfDischarge || '—' }}</span>
             <span v-else-if="column.key==='batchQuantity'">{{row.batchQuantity || "—"}}</span>
@@ -48,9 +48,9 @@
                 <template #dropdown><el-dropdown-menu>
                   <el-dropdown-item command="view">{{ t('shipping.editDraft') }}</el-dropdown-item>
                   <el-dropdown-item v-if="auth.can('shipping:schedule:write')" command="submit" :disabled="menuDraft?.id!==row.id">{{ t('orders.submit') }}</el-dropdown-item>
-                  <el-dropdown-item v-if="row.manualOrderNo && Number(row.linkedContractId)>0 && auth.can('export:contract:read')" command="contract">查看销售合同</el-dropdown-item>
-                  <el-dropdown-item v-if="row.manualOrderNo && !Number(row.linkedContractId) && auth.can('shipping:schedule:write')" command="link">关联合同</el-dropdown-item>
-                  <el-dropdown-item v-if="row.manualOrderNo && auth.can('shipping:schedule:write')" command="editManual">补齐资料</el-dropdown-item>
+                  <el-dropdown-item v-if="row.manualOrderNo && Number(row.linkedContractId)>0 && auth.can('export:contract:read')" command="contract">{{ $t('workflowText.viewSalesContract') }}</el-dropdown-item>
+                  <el-dropdown-item v-if="row.manualOrderNo && !Number(row.linkedContractId) && auth.can('shipping:schedule:write')" command="link">{{ $t('workflowText.linkContract') }}</el-dropdown-item>
+                  <el-dropdown-item v-if="row.manualOrderNo && auth.can('shipping:schedule:write')" command="editManual">{{ $t('workflowText.completeDetails') }}</el-dropdown-item>
                   <el-dropdown-item v-if="menuDraft?.canWithdrawDraft && menuDraft.id===row.id" command="withdraw" divided>{{ t('orders.withdrawDraft') }}</el-dropdown-item>
                 </el-dropdown-menu></template>
               </el-dropdown>
@@ -94,7 +94,7 @@
       </section>
       <div>
         <el-alert v-if="detail.status==='RETURNED'" type="warning" :closable="false" :title="detail.returnReason || t('shipping.d4Returned')"/>
-        <el-alert v-if="detail.allocationStatus==='PENDING_ALLOCATION'" type="warning" :closable="false" title="分批数量待确认，货物明细仅供参考。"/>
+        <el-alert v-if="detail.allocationStatus==='PENDING_ALLOCATION'" type="warning" :closable="false" :title="$t('workflowText.batchQuantitiesPendingConfirmationCargoDetailsAre')"/>
         <template v-if="quoteEditorOpen">
           <h3>{{t(editingOptionId?'shipping.editQuote':'shipping.addForwarderQuote')}}</h3>
           <el-form size="small" label-position="top" class="shipping-quote-entry" @submit.prevent>
@@ -265,7 +265,7 @@
         <el-descriptions-item v-if="detail.sourceSalesRemark" :label="t('inquiryWorkspace.detail.salesRemark')" :span="3"><span class="draft-note">{{ detail.sourceSalesRemark }}</span></el-descriptions-item>
         <el-descriptions-item v-if="!Number(detail.inquiryParentId) && detail.negotiationRemark" :label="t('shipping.negRemark')" :span="3"><span class="draft-note">{{ detail.negotiationRemark }}</span></el-descriptions-item>
       </el-descriptions>
-      <p v-if="!pendingApproval || detail.manualOrderNo" class="draft-source">{{ t('supplierRecon.exportContract') }}：{{ detail.contractNo || '—' }}<template v-if="!pendingApproval">　{{ t('shipping.draftCustomer') }}：{{ detail.customerName || '—' }}</template><span v-if="detail.manualOrderNo"> · {{ Number(detail.linkedContractId)>0 ? '已关联' : '待关联' }}</span></p>
+      <p v-if="!pendingApproval || detail.manualOrderNo" class="draft-source">{{ t('supplierRecon.exportContract') }}：{{ detail.contractNo || '—' }}<template v-if="!pendingApproval">　{{ t('shipping.draftCustomer') }}：{{ detail.customerName || '—' }}</template><span v-if="detail.manualOrderNo"> · {{ Number(detail.linkedContractId)>0 ? $t('workflowText.linked') : $t('workflowText.pendingLink') }}</span></p>
       <el-alert v-if="detail.allocationStatus==='PENDING_ALLOCATION'" :title="t('shipping.draftAllocationHint')" type="warning" :closable="false"/>
       <el-table :data="detail.cargoItems" size="small" :max-height="pendingApproval ? 'min(34vh, 320px)' : undefined" class="draft-cargo-table">
         <el-table-column :label="t('shipping.specProduct')" min-width="215">
@@ -310,7 +310,7 @@
             <dl class="contract-facts">
               <div v-for="field in transportFields" :key="field[0]"><dt>{{ field[0] }}</dt><dd>{{ field[1] }}</dd></div>
             </dl>
-            <el-button v-if="detail.manualOrderNo && !Number(detail.linkedContractId) && auth.can('shipping:schedule:write')" link @click="linkNumber=detail.contractNo;linkContractId='0';linkOpen=true">关联合同</el-button>
+            <el-button v-if="detail.manualOrderNo && !Number(detail.linkedContractId) && auth.can('shipping:schedule:write')" link @click="linkNumber=detail.contractNo;linkContractId='0';linkOpen=true">{{ $t('workflowText.linkContract') }}</el-button>
           </section>
           <section class="sheet-section sheet-contract">
             <h3>{{ t('shipping.forwarderGroup') }}</h3>
@@ -380,13 +380,13 @@
     <el-dialog v-else-if="!inquiryMode && detail" v-model="detailOpen" fullscreen :title="`${mode === 'inquiry' ? t('shipping.executionInquiryTitle') : t('shipping.ordersTitle')} · ${detail?.manualOrderNo || detail?.contractNo || ''}${detail && !detail.manualOrderNo ? ' · '+t('shipping.todoBatchTitle',{n:detail.batchNo}) : ''}`" destroy-on-close class="shipping-fullscreen-detail" :class="{'shipping-inquiry-dialog':mode==='inquiry'}">
       <div class="detail-content" :class="{'is-inquiry':mode==='inquiry'}">
       <template v-if="detail">
-        <div v-if="detail.manualOrderNo" class="submit-selection"><span>{{ detail.manualOrderNo }} · 外销合同号：{{ detail.contractNo || '未填写' }}（{{ Number(detail.linkedContractId)>0 ? '已关联' : '待关联' }}）</span><el-button v-if="Number(detail.linkedContractId)>0 && auth.can('export:contract:read')" @click="router.push({path:'/contracts',query:{id:detail.linkedContractId}})">查看销售合同</el-button><el-button v-if="auth.can('shipping:schedule:write') && !Number(detail.linkedContractId)" @click="linkNumber=detail.contractNo;linkContractId='0';linkOpen=true">关联合同</el-button><el-button v-if="auth.can('shipping:schedule:write') && ['DRAFT','RETURNED'].includes(detail.status)" @click="manualOrderId=detail.id;detailOpen=false;manualOpen=true">补齐资料</el-button></div>
-        <div class="detail-hero"><div><span>{{ detail.customerName }} · {{detail.manualOrderNo ? '历史补录' : t('shipping.todoBatchTitle',{n:detail.batchNo})}}</span><strong>{{ detail.portOfLoading || '—' }} → {{ detail.portOfDischarge || '—' }}</strong></div><div v-if="mode==='inquiry'" class="batch-total"><span>{{t('shipping.inquiryQuantity')}}</span><strong>{{batchQuantity||'—'}}</strong></div><el-tag :type="statusType(detail.status)" effect="plain">{{ statusLabel(detail.status) }}</el-tag></div>
+        <div v-if="detail.manualOrderNo" class="submit-selection"><span>{{ detail.manualOrderNo }} {{ $t('workflowText.salesContractNoLabel') }}{{ detail.contractNo || $t('shipping.unfilledTerm') }}（{{ Number(detail.linkedContractId)>0 ? $t('workflowText.linked') : $t('workflowText.pendingLink') }}）</span><el-button v-if="Number(detail.linkedContractId)>0 && auth.can('export:contract:read')" @click="router.push({path:'/contracts',query:{id:detail.linkedContractId}})">{{ $t('workflowText.viewSalesContract') }}</el-button><el-button v-if="auth.can('shipping:schedule:write') && !Number(detail.linkedContractId)" @click="linkNumber=detail.contractNo;linkContractId='0';linkOpen=true">{{ $t('workflowText.linkContract') }}</el-button><el-button v-if="auth.can('shipping:schedule:write') && ['DRAFT','RETURNED'].includes(detail.status)" @click="manualOrderId=detail.id;detailOpen=false;manualOpen=true">{{ $t('workflowText.completeDetails') }}</el-button></div>
+        <div class="detail-hero"><div><span>{{ detail.customerName }} · {{detail.manualOrderNo ? $t('workflowText.historicalEntry') : t('shipping.todoBatchTitle',{n:detail.batchNo})}}</span><strong>{{ detail.portOfLoading || '—' }} → {{ detail.portOfDischarge || '—' }}</strong></div><div v-if="mode==='inquiry'" class="batch-total"><span>{{t('shipping.inquiryQuantity')}}</span><strong>{{batchQuantity||'—'}}</strong></div><el-tag :type="statusType(detail.status)" effect="plain">{{ statusLabel(detail.status) }}</el-tag></div>
         <p v-if="mode==='orders'" class="draft-source">{{ t('supplierRecon.exportContract') }}：{{ detail.contractNo || '—' }}　{{t('shipping.contractDeliveryDate')}}：{{detail.contractDeliveryDate || t('shipping.unfilledTerm')}}　{{t('shipping.contractIncoterm')}}：{{detail.contractIncoterm || t('shipping.unfilledTerm')}}</p>
         <p v-if="mode==='inquiry'" class="inquiry-next">{{progressLabel(detail)}}</p>
         <el-alert v-if="mode==='inquiry'&&detail.status==='RETURNED'" type="warning" :closable="false" class="return-reason" :title="detail.returnReason || t('shipping.d4Returned')"/>
         <section v-if="mode==='orders'&&detail.sourceSalesRemark?.trim()" class="source-sales-remark"><strong>{{ t('inquiryWorkspace.detail.salesRemark') }}</strong><p>{{ detail.sourceSalesRemark }}</p></section>
-        <el-alert v-if="detail.allocationStatus==='PENDING_ALLOCATION'" title="本任务尚未明确分批数量，货物清单是整份合同参考，请先核对分批安排，不能把每项参考方案都作为全量运输。" type="warning" :closable="false"/>
+        <el-alert v-if="detail.allocationStatus==='PENDING_ALLOCATION'" :title="$t('workflowText.batchQuantitiesArePendingTheListCovers')" type="warning" :closable="false"/>
         <template v-if="mode==='orders'">
         <PresaleReference :json="detail.presaleReferencesJson"/>
         <section v-if="!detail.manualOrderNo && !detail.presaleReferencesJson" class="reference-card">
@@ -440,6 +440,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import {shippingHandoffStage} from '../lib/shippingTodoEntry'
 import ShippingNegotiationTable from '../components/ShippingNegotiationTable.vue'
 import {type ShippingNegotiation} from '../lib/shippingInquiryView'
@@ -472,7 +473,7 @@ interface LaycanDates { laycanStart?:string; laycanEnd?:string }
 function laycanText(value:LaycanDates){return value.laycanStart&&value.laycanEnd?`${value.laycanStart} – ${value.laycanEnd}`:'—'}
 interface RequoteOption extends LaycanDates { contractItemId:string; id:string;handoffId:string;forwarderId:string;forwarderName:string;actualCarrierId:string;actualCarrierName:string;serviceOption:string;currency:string;freightAmount:string;remark:string;createdBy:string;createdByName:string;createdAt:string;updatedAt:string }
 const linkOpen=ref(false),linkNumber=ref(''),linkContractId=ref('0')
-async function linkContract(){if(!detail.value||saving.value)return;saving.value=true;try{await post(`/shipping/manual-orders/${detail.value.id}/link-contract`,{contract_id:linkContractId.value,contract_no:linkNumber.value});ElMessage.success('合同已关联，使用销售合同号');linkOpen.value=false;if(detailOpen.value)await refreshDetail();else await load()}finally{saving.value=false}}
+async function linkContract(){if(!detail.value||saving.value)return;saving.value=true;try{await post(`/shipping/manual-orders/${detail.value.id}/link-contract`,{contract_id:linkContractId.value,contract_no:linkNumber.value});ElMessage.success(uiText('workflowText.linkedUsingSalesContractNumber'));linkOpen.value=false;if(detailOpen.value)await refreshDetail();else await load()}finally{saving.value=false}}
 const auth=useAuthStore(),manualOpen=ref(false),manualOrderId=ref('')
 async function manualSaved(scheduleId:string){detailOpen.value=false;if(Number(scheduleId)>0){await router.push(`/shipping/${scheduleId}`);return}await load()}
 const { t }=useI18n(), route=useRoute(), router=useRouter(); const loading=ref(false),saving=ref(false),detailOpen=ref(false); const visibleHandoffs=ref<Handoff[]>([]),detail=ref<Handoff|null>(null),forwarders=ref<Party[]>([]),carriers=ref<Party[]>([]),requoteOptions=ref<RequoteOption[]>([]); const keyword=ref(''),status=ref(mode.value==='orders'?'DRAFT':''),page=ref(1),pageSize=ref(100),contractFile=ref<File|null>(null),editingOptionId=ref(0)

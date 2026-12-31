@@ -1,71 +1,71 @@
 <template>
   <el-dialog
-    :model-value="open" @update:model-value="emit('update:open', $event)" title="新建客户" class="create-customer-dialog" width="min(1540px, 96vw)" top="4vh"
+    :model-value="open" @update:model-value="emit('update:open', $event)" :title="$t('customers.create')" class="create-customer-dialog" width="min(1540px, 96vw)" top="4vh"
     append-to-body :close-on-click-modal="false" :close-on-press-escape="!saving" :before-close="confirmClose"
   >
     <div ref="scrollArea" class="create-scroll">
       <section id="new-customer-profile" class="create-section">
         <el-form label-position="left" size="small" :disabled="saving" @submit.prevent>
           <div class="basic-fields">
-            <el-form-item label="客户代码" style="grid-area: code"><el-input v-model="profile.code" :disabled="locked" maxlength="50" placeholder="留空自动生成" /></el-form-item>
-            <el-form-item label="所属地区" style="grid-area: countryRegion"><el-select v-model="profile.countryCode" :disabled="locked" filterable clearable><el-option v-for="country in countries" :key="country.code" :label="country.name" :value="country.code" /></el-select></el-form-item>
-            <el-form-item label="负责人" style="grid-area: owner"><el-popover trigger="click" width="min(460px, 90vw)">
+            <el-form-item :label="$t('customerArchive.code')" style="grid-area: code"><el-input v-model="profile.code" :disabled="locked" maxlength="50" :placeholder="$t('orders.autoCode')" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.countryRegion')" style="grid-area: countryRegion"><el-select v-model="profile.countryCode" :disabled="locked" filterable clearable><el-option v-for="country in countries" :key="country.code" :label="country.name" :value="country.code" /></el-select></el-form-item>
+            <el-form-item :label="$t('customerArchive.owner')" style="grid-area: owner"><el-popover trigger="click" width="min(460px, 90vw)">
                 <template #reference><el-button class="owner-trigger">{{ auth.employeeName }}{{ owners.length ? ' +' + owners.length : '' }} ▾</el-button></template>
                 <div class="owner-popover">
                   <div class="section-heading">
-                    <strong>{{ auth.employeeName }} · 主要销售负责人</strong>
-                    <el-button v-if="canChooseEmployees" link type="primary" :loading="loadingEmployees" @click="addOwner">添加负责人</el-button>
+                    <strong>{{ auth.employeeName }} {{ $t('workflowText.primarySalesContact') }}</strong>
+                    <el-button v-if="canChooseEmployees" link type="primary" :loading="loadingEmployees" @click="addOwner">{{ $t('customerArchive.addOwner') }}</el-button>
                   </div>
 
                   <fieldset v-for="(row, index) in owners" :key="row.key" :disabled="row.saved">
-                    <legend>负责人 {{ index + 1 }}</legend>
+                    <legend>{{ $t('customerArchive.owner') }} {{ index + 1 }}</legend>
                     <div class="owner-fields">
-                      <el-form-item label="员工" required>
+                      <el-form-item :label="$t('managerReport.employee')" required>
                         <el-select v-model="row.data.employeeId" :disabled="row.saved" filterable>
                           <el-option v-for="person in employees" :key="person.id" :value="String(person.id)" :label="person.name + (person.departmentName ? ' · ' + person.departmentName : '')" />
                         </el-select>
                       </el-form-item>
-                      <el-form-item label="职责" required>
+                      <el-form-item :label="$t('workflowText.responsibilities')" required>
                         <el-select v-model="row.data.responsibilityCode" :disabled="row.saved">
                           <el-option v-for="item in responsibilityOptions" :key="item.code" :value="item.code" :label="item.label" />
                         </el-select>
                       </el-form-item>
-                      <el-form-item label="生效日期">
+                      <el-form-item :label="$t('receivableDue.effectiveDate')">
                         <el-date-picker v-model="row.data.startDate" :disabled="row.saved" value-format="YYYY-MM-DD" />
                       </el-form-item>
-                      <el-form-item label="结束日期">
+                      <el-form-item :label="$t('customerArchive.toDate')">
                         <el-date-picker v-model="row.data.endDate" :disabled="row.saved" value-format="YYYY-MM-DD" />
                       </el-form-item>
                       <div class="row-actions">
-                        <el-checkbox :model-value="row.data.isPrimary" :disabled="row.saved" @change="setPrimary(owners, row, $event === true)">主要负责人</el-checkbox>
-                        <el-button v-if="!row.saved" link type="danger" @click="owners.splice(index, 1)">移除</el-button>
-                        <span v-else class="saved-mark">已保存</span>
+                        <el-checkbox :model-value="row.data.isPrimary" :disabled="row.saved" @change="setPrimary(owners, row, $event === true)">{{ $t('customerArchive.primaryOwner') }}</el-checkbox>
+                        <el-button v-if="!row.saved" link type="danger" @click="owners.splice(index, 1)">{{ $t('quality.removeFile') }}</el-button>
+                        <span v-else class="saved-mark">{{ $t('inquiryWorkspace.quotes.saved') }}</span>
                       </div>
                     </div>
                   </fieldset>
                 </div>
               </el-popover></el-form-item>
-            <el-form-item label="客户名称" style="grid-area: name" required><el-input v-model="profile.name" :disabled="locked" maxlength="200" /><SupplierNameCheck ref="companyNameCheck" v-if="open && !locked" kind="customer" :name="profile.name.trim()" :selecting="selecting" @choose="useExisting" /></el-form-item>
-            <el-form-item label="客户简称" style="grid-area: shortName"><el-input v-model="profile.shortName" :disabled="locked" maxlength="100" /></el-form-item>
-            <el-form-item label="公司电话" style="grid-area: companyPhone"><el-input v-model="company.companyPhone" :disabled="basicSaved" maxlength="50" /></el-form-item>
-            <el-form-item label="通信地址" style="grid-area: address"><el-input v-model="company.address" :disabled="basicSaved" maxlength="500" /></el-form-item>
-            <el-form-item label="邮政编码" style="grid-area: postalCode"><el-input v-model="company.postalCode" :disabled="basicSaved" maxlength="30" /></el-form-item>
-            <el-form-item label="传真号码" style="grid-area: faxNumber"><el-input v-model="company.faxNumber" :disabled="basicSaved" maxlength="50" /></el-form-item>
-            <el-form-item label="电子信箱" style="grid-area: companyEmail"><el-input v-model="company.companyEmail" :disabled="basicSaved" maxlength="200" /></el-form-item>
-            <el-form-item label="官网" style="grid-area: website"><el-input v-model="profile.website" :disabled="locked" /></el-form-item>
-            <el-form-item v-for="field in archiveFields" :key="field.area" :label="field.label" :style="{ gridArea: field.area }">
+            <el-form-item :label="$t('customerArchive.name')" style="grid-area: name" required><el-input v-model="profile.name" :disabled="locked" maxlength="200" /><SupplierNameCheck ref="companyNameCheck" v-if="open && !locked" kind="customer" :name="profile.name.trim()" :selecting="selecting" @choose="useExisting" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.shortName')" style="grid-area: shortName"><el-input v-model="profile.shortName" :disabled="locked" maxlength="100" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.companyPhone')" style="grid-area: companyPhone"><el-input v-model="company.companyPhone" :disabled="basicSaved" maxlength="50" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.address')" style="grid-area: address"><el-input v-model="company.address" :disabled="basicSaved" maxlength="500" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.postalCode')" style="grid-area: postalCode"><el-input v-model="company.postalCode" :disabled="basicSaved" maxlength="30" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.faxNumber')" style="grid-area: faxNumber"><el-input v-model="company.faxNumber" :disabled="basicSaved" maxlength="50" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.companyEmail')" style="grid-area: companyEmail"><el-input v-model="company.companyEmail" :disabled="basicSaved" maxlength="200" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.website')" style="grid-area: website"><el-input v-model="profile.website" :disabled="locked" /></el-form-item>
+            <el-form-item v-for="field in archiveFields" :key="field.area" :label="$t('customerArchive.' + field.area)" :style="{ gridArea: field.area }">
               <el-input v-model="archiveDraft[field.label]" :disabled="basicSaved" maxlength="500" />
             </el-form-item>
-            <el-form-item label="建档时间" style="grid-area: created"><el-input model-value="保存时自动生成" readonly /></el-form-item>
-            <el-form-item label="建档人" style="grid-area: archiveCreator"><el-input v-model="company.archiveCreator" :disabled="basicSaved" maxlength="100" /></el-form-item>
-            <el-form-item label="所属行业" style="grid-area: industry"><el-input v-model="profile.industry" :disabled="locked" /></el-form-item>
-            <el-form-item label="客户来源" style="grid-area: source"><el-select v-model="profile.source" :disabled="locked" filterable clearable><el-option v-for="item in options.sources" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
-            <el-form-item label="客户类型" style="grid-area: customerType"><el-select v-model="profile.customerType" :disabled="locked" filterable clearable><el-option v-for="item in options.customerTypes" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
-            <el-form-item label="客户等级" style="grid-area: creditGrade"><el-select v-model="company.creditGrade" :disabled="basicSaved" filterable clearable><el-option v-for="grade in ['A', 'B', 'C', 'D']" :key="grade" :value="grade" /></el-select></el-form-item>
-            <el-form-item label="税号" style="grid-area: taxId"><el-input v-model="profile.taxId" :disabled="locked" /></el-form-item>
-            <el-form-item label="备注" style="grid-area: remark"><el-input v-model="profile.remark" :disabled="locked" type="textarea" :rows="2" /></el-form-item>
-            <el-form-item label="英文名称" style="grid-area: englishName"><el-input v-model="profile.englishName" :disabled="locked" /><SupplierNameCheck ref="englishNameCheck" v-if="open && !locked && profile.englishName.trim() !== profile.name.trim()" kind="customer" :name="profile.englishName.trim()" :selecting="selecting" @choose="useExisting" /></el-form-item>
-            <el-form-item label="业务状态" style="grid-area: businessStatus"><el-select v-model="profile.businessStatus" :disabled="locked"><el-option label="潜在" value="PROSPECT" /><el-option label="合作中" value="COOPERATING" /><el-option label="暂停合作" value="PAUSED" /><el-option label="已停用" value="INACTIVE" /></el-select></el-form-item>
+            <el-form-item :label="$t('customerArchive.createdAt')" style="grid-area: created"><el-input :model-value="$t('workflowText.generatedOnSave')" readonly /></el-form-item>
+            <el-form-item :label="$t('customerArchive.archiveCreator')" style="grid-area: archiveCreator"><el-input v-model="company.archiveCreator" :disabled="basicSaved" maxlength="100" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.industry')" style="grid-area: industry"><el-input v-model="profile.industry" :disabled="locked" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.source')" style="grid-area: source"><el-select v-model="profile.source" :disabled="locked" filterable clearable><el-option v-for="item in options.sources" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
+            <el-form-item :label="$t('customerArchive.customerType')" style="grid-area: customerType"><el-select v-model="profile.customerType" :disabled="locked" filterable clearable><el-option v-for="item in options.customerTypes" :key="item.code" :label="item.label" :value="item.code" /></el-select></el-form-item>
+            <el-form-item :label="$t('customerArchive.creditGrade')" style="grid-area: creditGrade"><el-select v-model="company.creditGrade" :disabled="basicSaved" filterable clearable><el-option v-for="grade in ['A', 'B', 'C', 'D']" :key="grade" :value="grade" /></el-select></el-form-item>
+            <el-form-item :label="$t('customerArchive.taxId')" style="grid-area: taxId"><el-input v-model="profile.taxId" :disabled="locked" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.remark')" style="grid-area: remark"><el-input v-model="profile.remark" :disabled="locked" type="textarea" :rows="2" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.englishName')" style="grid-area: englishName"><el-input v-model="profile.englishName" :disabled="locked" /><SupplierNameCheck ref="englishNameCheck" v-if="open && !locked && profile.englishName.trim() !== profile.name.trim()" kind="customer" :name="profile.englishName.trim()" :selecting="selecting" @choose="useExisting" /></el-form-item>
+            <el-form-item :label="$t('customerArchive.businessStatus')" style="grid-area: businessStatus"><el-select v-model="profile.businessStatus" :disabled="locked"><el-option :label="$t('customerArchive.PROSPECT')" value="PROSPECT" /><el-option :label="$t('customerArchive.COOPERATING')" value="COOPERATING" /><el-option :label="$t('customerArchive.PAUSED')" value="PAUSED" /><el-option :label="$t('customerArchive.INACTIVE')" value="INACTIVE" /></el-select></el-form-item>
           </div>
         </el-form>
       </section>
@@ -75,12 +75,12 @@
       <el-form size="small" :disabled="saving" @submit.prevent>
         <section id="new-customer-documents" class="create-section">
           <div class="section-heading">
-            <h3>客户附件 <span v-if="files.length" class="attachment-count">{{ files.length }} 个文件</span></h3>
-            <el-button plain type="primary" @click="fileInput?.click()">添加附件</el-button>
+            <h3>{{ $t('customerArchive.attachments') }} <span v-if="files.length" class="attachment-count">{{ files.length }} {{ $t('workflowText.files') }}</span></h3>
+            <el-button plain type="primary" @click="fileInput?.click()">{{ $t('inquiryWorkspace.quotes.addAttachment') }}</el-button>
             <input ref="fileInput" type="file" multiple hidden @change="selectFiles" />
           </div>
-          <p v-if="!files.length" class="muted">添加附件后，可为每个文件设置提醒日期。单个文件最大 10 MB。</p>
-          <p v-else class="muted">选填提醒日期，到时会在「我的待办」提醒。</p>
+          <p v-if="!files.length" class="muted">{{ $t('workflowText.setAReminderDateForEachAttachment') }}</p>
+          <p v-else class="muted">{{ $t('workflowText.optionalAReminderWillAppearInMy') }}</p>
           <div
             v-for="(row, index) in files"
             :id="'new-customer-file-' + row.key"
@@ -90,18 +90,18 @@
           >
             <span class="filename">{{ row.data.file.name }}</span>
             <div class="attachment-reminder">
-              <label :for="'customer-attachment-date-' + row.key">提醒日期（选填）</label>
+              <label :for="'customer-attachment-date-' + row.key">{{ $t('suppliers.reminderDate') }}</label>
               <el-date-picker
                 :id="'customer-attachment-date-' + row.key"
                 v-model="row.data.reminderDate"
                 :disabled="row.saved"
-                placeholder="选择日期"
+                :placeholder="$t('workflowText.selectDate')"
                 value-format="YYYY-MM-DD"
               />
             </div>
             <span v-if="row.data.error" class="error-text">{{ row.data.error }}</span>
-            <span v-if="row.saved" class="saved-mark">已上传</span>
-            <el-button v-else link type="danger" @click="files.splice(index, 1)">移除</el-button>
+            <span v-if="row.saved" class="saved-mark">{{ $t('workflowText.uploaded') }}</span>
+            <el-button v-else link type="danger" @click="files.splice(index, 1)">{{ $t('quality.removeFile') }}</el-button>
           </div>
         </section>
       </el-form>
@@ -109,7 +109,7 @@
     <template #footer>
       <div class="create-footer">
         <p class="error-text" role="status">{{ saveError }}</p>
-        <el-button :disabled="saving" @click="confirmClose(() => emit('update:open', false))">{{ locked ? '关闭' : '取消' }}</el-button>
+        <el-button :disabled="saving" @click="confirmClose(() => emit('update:open', false))">{{ locked ? $t('inquiryWorkspace.offer.closeSpecification') : $t('masterDelete.close') }}</el-button>
         <el-button type="primary" :loading="saving" @click="save">{{ submitLabel }}</el-button>
       </div>
     </template>
@@ -117,6 +117,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -173,7 +174,7 @@ const recentFileKeys = ref(new Set<number>())
 interface Option { code: string; label: string }
 interface Employee { id: string | number; name: string; departmentName?: string }
 const options = reactive({ customerTypes: [] as Option[], sources: [] as Option[], responsibilities: [] as Option[] })
-const responsibilityOptions = computed(() => options.responsibilities.length ? options.responsibilities : [{ code: 'SALES', label: '销售' }])
+const responsibilityOptions = computed(() => options.responsibilities.length ? options.responsibilities : [{ code: 'SALES', label: uiText('customerArchive.ownerRoles.SALES') }])
 const countries = computed(() => countryOptions(locale.value))
 const canReadEmployees = computed(() => auth.can('iam:employee:read'))
 const canChooseEmployees = computed(() => canReadEmployees.value || props.canManageOwners)
@@ -188,7 +189,7 @@ const basicSaved = ref(false)
 const checkedDuplicates = ref(false)
 const onlyFilesPending = ref(false)
 const saveError = ref('')
-const submitLabel = computed(() => onlyFilesPending.value ? '重试附件' : locked.value ? '继续保存' : '保存客户')
+const submitLabel = computed(() => onlyFilesPending.value ? uiText('workflowText.retryAttachments') : locked.value ? uiText('suppliers.retrySave') : uiText('workflowText.saveCustomer'))
 const createSession = newIdempotencySession()
 const basicSession = newIdempotencySession()
 const createSnapshot = shallowRef<ReturnType<typeof primaryFields>>()
@@ -269,7 +270,7 @@ async function selectFiles(event: Event) {
   const added = []
   for (const file of Array.from(input.files || [])) {
     if (!file.size || file.size > 10 * 1024 * 1024) {
-      ElMessage.warning(file.name + ' 为空或超过 10 MB')
+      ElMessage.warning(file.name + uiText('workflowText.isEmptyOrExceeds10MB'))
       continue
     }
     added.push(pending({ file, reminderDate: '', error: '' }))
@@ -278,7 +279,7 @@ async function selectFiles(event: Event) {
   if (!added.length) return
   files.value.push(...added)
   recentFileKeys.value = new Set(added.map((row) => row.key))
-  ElMessage.success('已添加 ' + added.length + ' 个附件，保存客户后上传')
+  ElMessage.success(uiText('workflowText.added') + added.length + uiText('workflowText.filesToUploadAfterSaving'))
   await nextTick()
   scrollArea.value?.querySelector('#new-customer-file-' + added[0].key)?.scrollIntoView({ block: 'start' })
 }
@@ -288,19 +289,19 @@ function validate(): boolean {
     jump(section)
     return false
   }
-  if (!profile.name.trim()) return report('profile', '请填写客户名称')
+  if (!profile.name.trim()) return report('profile', uiText('customerArchive.nameRequired'))
   const profileError = validateCustomerProfile(profile)
   if (profileError) return report('profile', t('customers.' + profileError))
   if (company.companyEmail.trim() && validateCustomerContact({ name: profile.name, email: company.companyEmail })) {
-    return report('profile', '公司邮箱格式不正确')
+    return report('profile', uiText('workflowText.invalidCompanyEmail'))
   }
   const ownerKeys = new Set([auth.employeeId + ':SALES'])
   for (const row of owners.value) {
     const { employeeId, responsibilityCode, startDate, endDate } = row.data
-    if (!employeeId || !responsibilityCode) return report('profile', '请为每位负责人选择员工和职责')
-    if (startDate && endDate && endDate < startDate) return report('profile', '结束日期不能早于生效日期')
+    if (!employeeId || !responsibilityCode) return report('profile', uiText('workflowText.selectAnEmployeeAndRoleForEach'))
+    if (startDate && endDate && endDate < startDate) return report('profile', uiText('workflowText.endDatePrecedesStartDate'))
     const key = employeeId + ':' + responsibilityCode
-    if (ownerKeys.has(key)) return report('profile', '同一员工的同一职责只需填写一次，当前账号已默认负责销售')
+    if (ownerKeys.has(key)) return report('profile', uiText('workflowText.enterEachEmployeeRoleOnceYouAre'))
     ownerKeys.add(key)
   }
   return true
@@ -314,7 +315,7 @@ function primaryFields() {
 }
 function errorText(error: unknown) {
   const response = error as { response?: { data?: { message?: string } }; message?: string }
-  return response.response?.data?.message || response.message || '请重试'
+  return response.response?.data?.message || response.message || uiText('workflowText.pleaseRetry')
 }
 
 async function saveRows<T>(rows: Pending<T>[], url: string, label: string, body: (data: T) => object) {
@@ -324,7 +325,7 @@ async function saveRows<T>(rows: Pending<T>[], url: string, label: string, body:
       await post(url, body(row.data), withIdempotency(row.session, quietErrors))
       row.saved = true
     } catch (error) {
-      throw new Error(label + ' ' + (index + 1) + ' 保存失败：' + errorText(error))
+      throw new Error(label + ' ' + (index + 1) + uiText('workflowText.failedToSave') + errorText(error))
     }
   }
 }
@@ -345,7 +346,7 @@ async function saveDocuments(url: string) {
       row.saved = true
       announceReminderChanged()
     } catch (error) {
-      row.data.error = '上传失败：' + errorText(error)
+      row.data.error = uiText('workflowText.uploadFailed') + errorText(error)
     }
   }
 }
@@ -358,7 +359,7 @@ async function save() {
     if (!customerId.value) {
       const matches = await Promise.all([companyNameCheck.value?.lookup(), englishNameCheck.value?.lookup()])
       if (matches.some(match => match?.exists)) {
-        saveError.value = '该公司已建档，请查看名称下方的提示。'
+        saveError.value = uiText('workflowText.companyAlreadyRegisteredSeeTheMessageBelow')
         return
       }
     }
@@ -393,12 +394,12 @@ async function save() {
         customerType: profile.customerType, source: profile.source,
       } }, withIdempotency(basicSession, quietErrors))
       if (Object.entries(customFields).some(([key, value]) => basic.customFields?.[key] !== value)) {
-        throw new Error('扩展资料未完整保存')
+        throw new Error(uiText('workflowText.someAdditionalDetailsWereNotSaved'))
       }
       basicSaved.value = true
     }
-    await saveRows(contacts.value, url + '/contacts', '联系人', contact => ({ contact }))
-    await saveRows(owners.value, url + '/owners', '负责人', (data) => ({
+    await saveRows(contacts.value, url + '/contacts', uiText('inquiryWorkspace.detail.contact'), contact => ({ contact }))
+    await saveRows(owners.value, url + '/owners', uiText('customerArchive.owner'), (data) => ({
       owner: { ...data, startDate: data.startDate || '', endDate: data.endDate || '' },
     }))
 
@@ -406,7 +407,7 @@ async function save() {
     const failures = files.value.filter((row) => !row.saved).length
     if (failures) {
       onlyFilesPending.value = true
-      saveError.value = '客户资料已保存。' + failures + ' 个附件上传失败，可在这里重试。'
+      saveError.value = uiText('workflowText.customerSaved') + failures + uiText('workflowText.uploadsFailedRetryHere')
       jump('documents')
       return
     }
@@ -417,7 +418,7 @@ async function save() {
     if (!customerId.value && error && (error as { response?: { status?: number } }).response?.status === 400) {
       checkedDuplicates.value = false
     }
-    saveError.value = (customerId.value ? '客户已建档，可继续保存剩余资料。' : '保存客户失败。') + errorText(error)
+    saveError.value = (customerId.value ? uiText('workflowText.customerCreatedSaveTheRemainingDetails') : uiText('workflowText.couldNotSaveCustomer')) + errorText(error)
   } finally {
     saving.value = false
   }
@@ -427,8 +428,8 @@ async function confirmClose(done: () => void) {
   if (saving.value) return
   if (customerId.value) {
     try {
-      await ElMessageBox.confirm('已保存的资料会保留，关闭后未保存的内容需要重新录入。', '关闭新建客户', {
-        type: 'warning', confirmButtonText: '关闭', cancelButtonText: '继续填写',
+      await ElMessageBox.confirm(uiText('suppliers.closePartial'), uiText('workflowText.closeNewCustomerForm'), {
+        type: 'warning', confirmButtonText: uiText('inquiryWorkspace.offer.closeSpecification'), cancelButtonText: uiText('workflowText.continueEditing'),
       })
     } catch {
       return

@@ -4,7 +4,7 @@
       <div class="head-copy">
         <h1>{{ t('todos.title') }}</h1>
         <div class="head-meta"><span>{{ auth.employeeName }}</span>
-          <span>{{ auth.employeeDepartment || t('todos.departmentUnset') }}</span>
+          <span>{{ departmentLabel(auth.employeeDepartment) || t('todos.departmentUnset') }}</span>
           <span class="meta-separator" aria-hidden="true" />
           <span>{{ today }}</span>
         </div>
@@ -94,7 +94,7 @@
           <el-table-column :label="t('todos.workItem')" min-width="310">
             <template #default="{ row }">
               <div class="item-title">{{ bizTypeLabel(row.instance.bizType) }} · {{ row.instance.bizNo }}</div>
-              <div class="item-meta">{{ row.task.nodeName }} · {{ row.instance.submitterName }}</div>
+              <div class="item-meta">{{ approvalStep(row.task.nodeName) }} · {{ row.instance.submitterName }}</div>
               <div class="item-summary">{{ summaryText(row.instance.bizSummary) }}</div>
             </template>
           </el-table-column>
@@ -111,84 +111,84 @@
           <template v-if="showOperationalTodos && todoReception">
           <InquiryTodos :reception="todoReception" @count="inquiryPendingCount=$event" @state="inquiryState=$event" />
           <section v-if="visibleNegotiationTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><h3>实单议价与草稿退回</h3></div>
+            <div class="todo-source-head"><h3>{{ $t('workflowText.orderNegotiationsAndReturnedDrafts') }}</h3></div>
             <el-table :data="visibleNegotiationTasks" class="home-table" size="small">
-              <el-table-column label="采购批次" prop="contractNo" min-width="130" />
-              <el-table-column label="产品 / 工厂" min-width="200"><template #default="{row}"><strong>{{ row.productName }}</strong><div class="item-meta">{{ row.supplierName }}</div></template></el-table-column>
-              <el-table-column label="议价备注" prop="instructions" min-width="170" show-overflow-tooltip />
-              <el-table-column label="操作" width="128"><template #default="{row}">
-                <el-button link type="primary" @click="openNegotiationTodo(row)">{{ row.orderStatus === 'REJECTED' ? '修改原草稿' : '处理议价' }}</el-button>
+              <el-table-column :label="$t('requirements.purchaseBatch')" prop="contractNo" min-width="130" />
+              <el-table-column :label="$t('workflowText.productFactory')" min-width="200"><template #default="{row}"><strong>{{ row.productName }}</strong><div class="item-meta">{{ row.supplierName }}</div></template></el-table-column>
+              <el-table-column :label="$t('shipping.negRemark')" prop="instructions" min-width="170" show-overflow-tooltip />
+              <el-table-column :label="$t('dailyPrice.actions')" width="128"><template #default="{row}">
+                <el-button link type="primary" @click="openNegotiationTodo(row)">{{ row.orderStatus === 'REJECTED' ? $t('workflowText.editOriginalDraft') : $t('workflowText.negotiate') }}</el-button>
               </template></el-table-column>
             </el-table>
           </section>
-          <el-alert v-if="executionTasksError" title="合同执行待办暂时无法加载，请刷新重试" type="warning" :closable="false" show-icon />
+          <el-alert v-if="executionTasksError" :title="$t('workflowText.couldNotLoadFulfillmentTasksRefreshAnd')" type="warning" :closable="false" show-icon />
           <section v-if="showPurchaseFinanceSection && visiblePurchaseFinanceTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>采购合同财务核验</h3></div><el-tag v-if="!executionTasksError" type="warning" effect="plain">{{visiblePurchaseFinanceTasks.length}} 项</el-tag></div>
+            <div class="todo-source-head"><div><h3>{{ $t('workflowText.purchaseContractFinancialReview') }}</h3></div><el-tag v-if="!executionTasksError" type="warning" effect="plain">{{visiblePurchaseFinanceTasks.length}} {{ $t('todos.items') }}</el-tag></div>
             <el-table :data="visiblePurchaseFinanceTasks" class="home-table purchase-finance-todos">
-              <el-table-column label="采购单 / 供应商" width="260"><template #default="{row}"><div class="item-title">{{row.poNo}}</div><div class="item-meta">{{row.supplierName}}</div></template></el-table-column>
-              <el-table-column label="采购金额" width="140" align="right" class-name="purchase-amount"><template #default="{row}">{{row.currency}} {{Number(row.totalAmount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}}</template></el-table-column>
-              <el-table-column label="签署合同文件" min-width="260"><template #default="{row}"><router-link :to="{path:'/supplier-recon',query:{view:'contracts',order:row.id}}" class="purchase-attachment-link" title="进入核验页面查看合同附件"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 12h8M8 16h6"/></svg><span>{{row.signedContractName}}</span></router-link></template></el-table-column>
-              <el-table-column label="状态" width="120" align="center"><template #default><el-tag type="warning">待财务核验</el-tag></template></el-table-column>
-              <el-table-column label="操作" width="125" fixed="right" align="center"><template #default="{row}"><router-link :to="{path:'/supplier-recon',query:{view:'contracts',order:row.id}}" class="purchase-review-link">进入核验</router-link></template></el-table-column>
+              <el-table-column :label="$t('supplierRecon.order')" width="260"><template #default="{row}"><div class="item-title">{{row.poNo}}</div><div class="item-meta">{{row.supplierName}}</div></template></el-table-column>
+              <el-table-column :label="$t('workflowText.purchaseAmount')" width="140" align="right" class-name="purchase-amount"><template #default="{row}">{{row.currency}} {{Number(row.totalAmount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}}</template></el-table-column>
+              <el-table-column :label="$t('workflowText.signedContractFile')" min-width="260"><template #default="{row}"><router-link :to="{path:'/supplier-recon',query:{view:'contracts',order:row.id}}" class="purchase-attachment-link" :title="$t('workflowText.openReviewToViewContractFiles')"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8 12h8M8 16h6"/></svg><span>{{row.signedContractName}}</span></router-link></template></el-table-column>
+              <el-table-column :label="$t('purchaseFulfillment.status')" width="120" align="center"><template #default><el-tag type="warning">{{ $t('purchaseFulfillment.shippingStatuses.CONTRACT_UPLOADED') }}</el-tag></template></el-table-column>
+              <el-table-column :label="$t('dailyPrice.actions')" width="125" fixed="right" align="center"><template #default="{row}"><router-link :to="{path:'/supplier-recon',query:{view:'contracts',order:row.id}}" class="purchase-review-link">{{ $t('workflowText.openReview') }}</router-link></template></el-table-column>
             </el-table>
           </section>
           <section v-if="showLogisticsFinanceSection && visibleLogisticsFinanceTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>物流合同财务核验</h3></div><el-tag v-if="!executionTasksError" type="warning" effect="plain">{{visibleLogisticsFinanceTasks.length}} 项</el-tag></div>
+            <div class="todo-source-head"><div><h3>{{ $t('workflowText.shippingContractFinancialReview') }}</h3></div><el-tag v-if="!executionTasksError" type="warning" effect="plain">{{visibleLogisticsFinanceTasks.length}} {{ $t('todos.items') }}</el-tag></div>
             <el-table :data="visibleLogisticsFinanceTasks" class="home-table">
-              <el-table-column label="物流合同 / 外销合同" min-width="230"><template #default="{row}"><div class="item-title">{{row.businessDocumentNo||'物流合同号未填写'}} <el-tag v-if="row.businessDocumentNoGenerated" size="small" type="info">系统生成</el-tag></div><div class="item-meta">{{row.exportContractNo}}<template v-if="row.transportBatchNo"> · 第 {{row.transportBatchNo}} 批</template></div></template></el-table-column>
-              <el-table-column prop="supplierName" label="货代" min-width="160" show-overflow-tooltip/>
-              <el-table-column label="金额" width="140" align="right"><template #default="{row}">{{row.currency}} {{Number(row.totalAmount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}}</template></el-table-column>
-              <el-table-column prop="signedContractName" label="签署合同文件" min-width="210" show-overflow-tooltip/>
-              <el-table-column label="状态" width="120"><template #default><el-tag type="warning">待财务核验</el-tag></template></el-table-column>
-              <el-table-column label="操作" width="125" fixed="right"><template #default="{row}"><router-link :to="{path:'/supplier-recon',query:{view:'contracts',order:row.id}}" class="purchase-review-link">查看并核验</router-link></template></el-table-column>
+              <el-table-column :label="$t('workflowText.shippingSalesContract')" min-width="230"><template #default="{row}"><div class="item-title">{{row.businessDocumentNo||$t('workflowText.shippingContractNumberMissing')}} <el-tag v-if="row.businessDocumentNoGenerated" size="small" type="info">{{ $t('shipping.systemGenerated') }}</el-tag></div><div class="item-meta">{{row.exportContractNo}}<template v-if="row.transportBatchNo"> {{ $t('workflowText.noLabel') }} {{row.transportBatchNo}} {{ $t('workflowText.batch') }}</template></div></template></el-table-column>
+              <el-table-column prop="supplierName" :label="$t('inquiryWorkspace.quotes.forwarder')" min-width="160" show-overflow-tooltip/>
+              <el-table-column :label="$t('supplierRecon.entryAmount')" width="140" align="right"><template #default="{row}">{{row.currency}} {{Number(row.totalAmount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}}</template></el-table-column>
+              <el-table-column prop="signedContractName" :label="$t('workflowText.signedContractFile')" min-width="210" show-overflow-tooltip/>
+              <el-table-column :label="$t('purchaseFulfillment.status')" width="120"><template #default><el-tag type="warning">{{ $t('purchaseFulfillment.shippingStatuses.CONTRACT_UPLOADED') }}</el-tag></template></el-table-column>
+              <el-table-column :label="$t('dailyPrice.actions')" width="125" fixed="right"><template #default="{row}"><router-link :to="{path:'/supplier-recon',query:{view:'contracts',order:row.id}}" class="purchase-review-link">{{ $t('workflowText.viewAndVerify') }}</router-link></template></el-table-column>
             </el-table>
           </section>
           <section v-if="visibleFinanceTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>合同执行条件确认</h3></div><el-tag type="warning" effect="plain">{{visibleFinanceTasks.length}} 项</el-tag></div>
+            <div class="todo-source-head"><div><h3>{{ $t('workflowText.verifyFulfillmentConditions') }}</h3></div><el-tag type="warning" effect="plain">{{visibleFinanceTasks.length}} {{ $t('todos.items') }}</el-tag></div>
             <el-table :data="visibleFinanceTasks" class="home-table">
-              <el-table-column label="合同 / 客户" min-width="230"><template #default="{row}"><div class="item-title">{{row.contractNo}}</div><div class="item-meta">{{row.customerName}}</div></template></el-table-column>
-              <el-table-column label="合同金额" width="160" align="right"><template #default="{row}">{{row.currency}} {{Number(row.totalAmount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}}</template></el-table-column>
-              <el-table-column label="状态" width="130"><template #default><el-tag type="warning">待财务放行</el-tag></template></el-table-column>
-              <el-table-column label="操作" width="160"><template #default="{row}"><router-link :to="{path:'/customer-recon',query:{keyword:row.contractNo,condition:row.id}}" class="doc-link">确认执行条件</router-link></template></el-table-column>
+              <el-table-column :label="$t('execution.contract')" min-width="230"><template #default="{row}"><div class="item-title">{{row.contractNo}}</div><div class="item-meta">{{row.customerName}}</div></template></el-table-column>
+              <el-table-column :label="$t('receivableDue.manualTotal')" width="160" align="right"><template #default="{row}">{{row.currency}} {{Number(row.totalAmount).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2})}}</template></el-table-column>
+              <el-table-column :label="$t('purchaseFulfillment.status')" width="130"><template #default><el-tag type="warning">{{ $t('workflowText.pendingFinancialClearanceLabel') }}</el-tag></template></el-table-column>
+              <el-table-column :label="$t('dailyPrice.actions')" width="160"><template #default="{row}"><router-link :to="{path:'/customer-recon',query:{keyword:row.contractNo,condition:row.id}}" class="doc-link">{{ $t('receivableDue.confirmExecution') }}</router-link></template></el-table-column>
             </el-table>
           </section>
           <section v-if="visibleDeliveryTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>待确认工厂交货</h3></div><el-tag type="warning">{{deliveryTasks.length}} 项</el-tag></div>
-            <el-table :data="visibleDeliveryTasks" class="home-table"><el-table-column prop="poNo" label="采购单号" min-width="180"/><el-table-column prop="supplierName" label="供应商" min-width="180"/><el-table-column prop="expectedDate" label="采购要求日期" width="150"/><el-table-column prop="progressText" label="交货进度" min-width="200"/><el-table-column label="状态" width="150"><template #default><el-tag type="success">整单质检合格</el-tag></template></el-table-column><el-table-column label="操作" width="150"><template #default="{row}"><router-link :to="{path:'/purchase-orders',query:{order:row.id,fulfillment:'1'}}" class="doc-link">确认工厂交货</router-link></template></el-table-column></el-table>
+            <div class="todo-source-head"><div><h3>{{ $t('workflowText.factoryDeliveriesToConfirm') }}</h3></div><el-tag type="warning">{{deliveryTasks.length}} {{ $t('todos.items') }}</el-tag></div>
+            <el-table :data="visibleDeliveryTasks" class="home-table"><el-table-column prop="poNo" :label="$t('quality.poNo')" min-width="180"/><el-table-column prop="supplierName" :label="$t('menu.suppliers')" min-width="180"/><el-table-column prop="expectedDate" :label="$t('purchaseFulfillment.requiredDate')" width="150"/><el-table-column prop="progressText" :label="$t('workflowText.deliveryProgress')" min-width="200"/><el-table-column :label="$t('purchaseFulfillment.status')" width="150"><template #default><el-tag type="success">{{ $t('purchaseFulfillment.passed') }}</el-tag></template></el-table-column><el-table-column :label="$t('dailyPrice.actions')" width="150"><template #default="{row}"><router-link :to="{path:'/purchase-orders',query:{order:row.id,fulfillment:'1'}}" class="doc-link">{{ $t('workflowText.confirmFactoryDeliveryLabel') }}</router-link></template></el-table-column></el-table>
           </section>
           <section v-if="visibleQualityTasks.length" class="todo-source-section">
             <div class="todo-source-head"><div><h3>{{ t('quality.todoTitle') }}</h3></div><el-tag type="warning" effect="plain">{{ qualityTasks.length }} {{ t('todos.items') }}</el-tag></div>
             <el-table :data="visibleQualityTasks" class="home-table sourcing-todo-table">
               <el-table-column :label="t('todos.priority')" width="145"><template #default><el-tag size="small" type="warning" effect="light">{{ t('todos.priorityLevels.HIGH') }}</el-tag><div class="priority-reason">{{ t('quality.pending') }}</div></template></el-table-column>
-              <el-table-column :label="t('todos.workItem')" min-width="360"><template #default="{ row }"><div class="item-title">{{ row.taskNo }} · {{ row.poNo }}</div><div class="item-meta">{{ row.supplierName }} · 整单质检</div><div class="item-summary">{{ t('quality.expectedDate') }}：{{ row.expectedDate || '—' }}</div></template></el-table-column>
+              <el-table-column :label="t('todos.workItem')" min-width="360"><template #default="{ row }"><div class="item-title">{{ row.taskNo }} · {{ row.poNo }}</div><div class="item-meta">{{ row.supplierName }} {{ $t('workflowText.fullOrderInspection') }}</div><div class="item-summary">{{ t('quality.expectedDate') }}：{{ row.expectedDate || '—' }}</div></template></el-table-column>
               <el-table-column :label="t('common.status')" width="120"><template #default><el-tag size="small" type="warning" effect="plain">{{ t('quality.pending') }}</el-tag></template></el-table-column>
               <el-table-column :label="t('common.actions')" width="150" fixed="right"><template #default="{ row }"><router-link :to="{ path:'/quality/tasks', query:{ task:String(row.id) } }" class="doc-link">{{ t('quality.todoAction') }}</router-link></template></el-table-column>
             </el-table>
           </section>
           <section v-if="visibleQualityProcurementTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>质检异常处理</h3></div><el-tag type="warning" effect="plain">{{qualityProcurementTasks.length}} 项</el-tag></div>
+            <div class="todo-source-head"><div><h3>{{ $t('workflowText.inspectionIssues') }}</h3></div><el-tag type="warning" effect="plain">{{qualityProcurementTasks.length}} {{ $t('todos.items') }}</el-tag></div>
             <el-table :data="visibleQualityProcurementTasks" class="home-table sourcing-todo-table">
-              <el-table-column :label="t('todos.priority')" width="145"><template #default><el-tag size="small" type="warning">高</el-tag><div class="priority-reason">禁止先发</div></template></el-table-column>
+              <el-table-column :label="t('todos.priority')" width="145"><template #default><el-tag size="small" type="warning">{{ $t('workflowText.high') }}</el-tag><div class="priority-reason">{{ $t('workflowText.doNotShipEarly') }}</div></template></el-table-column>
               <el-table-column :label="t('todos.workItem')" min-width="360"><template #default="{row}"><div class="item-title">{{row.taskNo}} · {{row.poNo}}</div><div class="item-meta">{{row.supplierName}}</div><div class="item-summary">{{qualityTodoSummary(row)}}</div></template></el-table-column>
-              <el-table-column :label="t('common.actions')" width="150"><template #default="{row}"><router-link :to="{path:'/purchase-orders',query:{status:'ORDERED',order:String(row.poId)}}" class="doc-link">进入采购单</router-link></template></el-table-column>
+              <el-table-column :label="t('common.actions')" width="150"><template #default="{row}"><router-link :to="{path:'/purchase-orders',query:{status:'ORDERED',order:String(row.poId)}}" class="doc-link">{{ $t('workflowText.openPurchaseOrder') }}</router-link></template></el-table-column>
             </el-table>
           </section>
           <section v-if="visibleExecutionProcurementTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>实单采购询价</h3></div><el-tag type="warning" effect="plain">{{ executionProcurementTasks.length }} 项</el-tag></div>
+            <div class="todo-source-head"><div><h3>{{ $t('todoReception.categories.EXECUTION_PROCUREMENT') }}</h3></div><el-tag type="warning" effect="plain">{{ executionProcurementTasks.length }} {{ $t('todos.items') }}</el-tag></div>
             <el-table :data="visibleExecutionProcurementTasks" class="home-table sourcing-todo-table">
-              <el-table-column label="优先级" width="145"><template #default><el-tag size="small" type="warning" effect="light">高</el-tag><div class="priority-reason">需要重新询价</div></template></el-table-column>
-              <el-table-column label="工作事项" min-width="360"><template #default="{row}"><div class="item-title">实单采购待重新询价 · {{ row.contractNo }}</div><div class="item-meta">{{ row.customerName || '—' }} · {{ row.productNames }}</div><div class="item-summary">共 {{ row.productCount }} 项产品，要求到货 {{ row.requiredDate || '待确认' }}</div></template></el-table-column>
-              <el-table-column label="状态" width="120"><template #default><el-tag size="small" type="warning" effect="plain">待部门处理</el-tag></template></el-table-column>
-              <el-table-column label="操作" width="150" fixed="right"><template #default><router-link to="/requirements" class="doc-link">进入实单询价</router-link></template></el-table-column>
+              <el-table-column :label="$t('workflowText.priority')" width="145"><template #default><el-tag size="small" type="warning" effect="light">{{ $t('workflowText.high') }}</el-tag><div class="priority-reason">{{ $t('workflowText.newInquiryRequired') }}</div></template></el-table-column>
+              <el-table-column :label="$t('workflowText.task')" min-width="360"><template #default="{row}"><div class="item-title">{{ $t('workflowText.purchaseRequoteRequired') }} {{ row.contractNo }}</div><div class="item-meta">{{ row.customerName || '—' }} · {{ row.productNames }}</div><div class="item-summary">{{ $t('workflowText.total') }} {{ row.productCount }} {{ $t('workflowText.productsRequiredBy') }} {{ row.requiredDate || $t('workflowText.pendingConfirmation') }}</div></template></el-table-column>
+              <el-table-column :label="$t('purchaseFulfillment.status')" width="120"><template #default><el-tag size="small" type="warning" effect="plain">{{ $t('workflowText.awaitingDepartmentAction') }}</el-tag></template></el-table-column>
+              <el-table-column :label="$t('dailyPrice.actions')" width="150" fixed="right"><template #default><router-link to="/requirements" class="doc-link">{{ $t('workflowText.openOrderInquiry') }}</router-link></template></el-table-column>
             </el-table>
           </section>
           <section v-if="visibleExecutionShippingTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>实单物流询价</h3></div><el-tag type="warning" effect="plain">{{ executionShippingTasks.length }} 项</el-tag></div>
+            <div class="todo-source-head"><div><h3>{{ $t('shipping.executionInquiryTitle') }}</h3></div><el-tag type="warning" effect="plain">{{ executionShippingTasks.length }} {{ $t('todos.items') }}</el-tag></div>
             <el-table :data="visibleExecutionShippingTasks" class="home-table sourcing-todo-table">
-              <el-table-column label="优先级" width="145"><template #default="{row}"><el-tag size="small" type="warning" effect="light">高</el-tag><div class="priority-reason">{{ t(shippingTodoEntry(row)?.actionKey || 'shipping.todoViewOrder') }}</div></template></el-table-column>
-              <el-table-column label="工作事项" min-width="360"><template #default="{row}"><div class="item-title">实单物流询价 · {{ row.contractNo }}</div><div class="item-meta">{{ row.customerName || '—' }} · 运输批次 #{{ row.batchNo }}</div><div class="item-summary">{{ row.portOfLoading || '待确认装货港' }} → {{ row.portOfDischarge || '待确认目的港' }}</div></template></el-table-column>
-              <el-table-column label="状态" width="120"><template #default><el-tag size="small" type="warning" effect="plain">待部门处理</el-tag></template></el-table-column>
-              <el-table-column label="操作" width="150" fixed="right"><template #default="{row}"><router-link v-if="shippingTodoEntry(row)" :to="shippingTodoEntry(row)!.to" class="doc-link">{{ t(shippingTodoEntry(row)!.actionKey) }}</router-link><span v-else>{{t('todos.noSourceLink')}}</span></template></el-table-column>
+              <el-table-column :label="$t('workflowText.priority')" width="145"><template #default="{row}"><el-tag size="small" type="warning" effect="light">{{ $t('workflowText.high') }}</el-tag><div class="priority-reason">{{ t(shippingTodoEntry(row)?.actionKey || 'shipping.todoViewOrder') }}</div></template></el-table-column>
+              <el-table-column :label="$t('workflowText.task')" min-width="360"><template #default="{row}"><div class="item-title">{{ $t('workflowText.orderShippingInquiry') }} {{ row.contractNo }}</div><div class="item-meta">{{ row.customerName || '—' }} {{ $t('workflowText.shipmentBatchNo') }}{{ row.batchNo }}</div><div class="item-summary">{{ row.portOfLoading || $t('workflowText.loadingPortToConfirm') }} → {{ row.portOfDischarge || $t('workflowText.destinationToConfirm') }}</div></template></el-table-column>
+              <el-table-column :label="$t('purchaseFulfillment.status')" width="120"><template #default><el-tag size="small" type="warning" effect="plain">{{ $t('workflowText.awaitingDepartmentAction') }}</el-tag></template></el-table-column>
+              <el-table-column :label="$t('dailyPrice.actions')" width="150" fixed="right"><template #default="{row}"><router-link v-if="shippingTodoEntry(row)" :to="shippingTodoEntry(row)!.to" class="doc-link">{{ t(shippingTodoEntry(row)!.actionKey) }}</router-link><span v-else>{{t('todos.noSourceLink')}}</span></template></el-table-column>
             </el-table>
           </section>
           <section v-if="visibleProcurementTasks.length" class="todo-source-section">
@@ -202,8 +202,8 @@
             </el-table>
           </section>
           <section v-if="visibleShippingTasks.length" class="todo-source-section">
-            <div class="todo-source-head"><div><h3>船运补充任务</h3></div><el-tag type="warning" effect="plain">{{ shippingTasks.length }} 项</el-tag></div>
-            <el-table :data="visibleShippingTasks" class="home-table sourcing-todo-table"><el-table-column label="优先级" width="145"><template #default><el-tag size="small" type="warning">高</el-tag><div class="priority-reason">需要补充船运报价</div></template></el-table-column><el-table-column label="工作事项" min-width="360"><template #default="{row}"><div class="item-title">{{ shippingReworkLabel(row.requestType) }} · {{ row.caseNo }}</div><div class="item-meta">{{ row.productName||'全部货物' }} · {{ row.carrierForwarder||'新增船运公司' }}</div><div class="item-summary">{{ row.reason }}</div></template></el-table-column><el-table-column label="发布于" width="170"><template #default="{row}">{{ formatTime(row.createdAt) }}</template></el-table-column><el-table-column label="状态" width="120"><template #default><el-tag size="small" type="warning" effect="plain">待部门处理</el-tag></template></el-table-column><el-table-column label="操作" width="76" align="center" fixed="right"><template #default="{row}"><el-dropdown trigger="click" @command="handleShippingTaskAction($event,row)"><el-button text circle aria-label="操作"><span aria-hidden="true">•••</span></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="open">进入船运询价</el-dropdown-item><el-dropdown-item command="resolve" divided>完成任务</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column></el-table>
+            <div class="todo-source-head"><div><h3>{{ $t('workflowText.additionalShippingTasks') }}</h3></div><el-tag type="warning" effect="plain">{{ shippingTasks.length }} {{ $t('todos.items') }}</el-tag></div>
+            <el-table :data="visibleShippingTasks" class="home-table sourcing-todo-table"><el-table-column :label="$t('workflowText.priority')" width="145"><template #default><el-tag size="small" type="warning">{{ $t('workflowText.high') }}</el-tag><div class="priority-reason">{{ $t('workflowText.additionalShippingQuoteRequired') }}</div></template></el-table-column><el-table-column :label="$t('workflowText.task')" min-width="360"><template #default="{row}"><div class="item-title">{{ shippingReworkLabel(row.requestType) }} · {{ row.caseNo }}</div><div class="item-meta">{{ row.productName||$t('workflowText.allCargo') }} · {{ row.carrierForwarder||$t('workflowText.addShippingLineLabel') }}</div><div class="item-summary">{{ row.reason }}</div></template></el-table-column><el-table-column :label="$t('workflowText.published')" width="170"><template #default="{row}">{{ formatTime(row.createdAt) }}</template></el-table-column><el-table-column :label="$t('purchaseFulfillment.status')" width="120"><template #default><el-tag size="small" type="warning" effect="plain">{{ $t('workflowText.awaitingDepartmentAction') }}</el-tag></template></el-table-column><el-table-column :label="$t('dailyPrice.actions')" width="76" align="center" fixed="right"><template #default="{row}"><el-dropdown trigger="click" @command="handleShippingTaskAction($event,row)"><el-button text circle :aria-label="$t('dailyPrice.actions')"><span aria-hidden="true">•••</span></el-button><template #dropdown><el-dropdown-menu><el-dropdown-item command="open">{{ $t('workflowText.openShippingInquiry') }}</el-dropdown-item><el-dropdown-item command="resolve" divided>{{ $t('workflowText.completeTask') }}</el-dropdown-item></el-dropdown-menu></template></el-dropdown></template></el-table-column></el-table>
           </section>
           </template>
           <div v-if="showEmptyPending" class="pending-empty">
@@ -219,7 +219,7 @@
           <el-table-column :label="t('todos.workItem')" min-width="330">
             <template #default="{ row }">
               <div class="item-title">{{ bizTypeLabel(row.instance.bizType) }} · {{ row.instance.bizNo }}</div>
-              <div class="item-meta">{{ row.task.nodeName }} · {{ summaryText(row.instance.bizSummary) }}</div>
+              <div class="item-meta">{{ approvalStep(row.task.nodeName) }} · {{ summaryText(row.instance.bizSummary) }}</div>
             </template>
           </el-table-column>
           <el-table-column :label="t('todos.myDecision')" width="180">
@@ -260,7 +260,7 @@
           <el-table-column :label="t('common.status')" width="100"><template #default="{ row }"><el-tag size="small" :type="row.unread ? 'primary' : 'info'" effect="plain">{{ row.unread ? t('todos.unread') : t('todos.read') }}</el-tag></template></el-table-column>
           <el-table-column :label="t('common.actions')" width="170" fixed="right">
             <template #default="{ row }">
-              <el-button v-if="row.source === 'SHIPPING_ACTION'" link type="primary" @click="resolveOperationalReminder(row)">填写结果</el-button>
+              <el-button v-if="row.source === 'SHIPPING_ACTION'" link type="primary" @click="resolveOperationalReminder(row)">{{ $t('workflowText.enterResult') }}</el-button>
               <template v-else>
                 <el-button v-if="row.unread" link type="primary" @click="markReminderRead(row)">{{ t('todos.markRead') }}</el-button>
                 <el-button link type="primary" @click="openReminder(row)">{{ t('common.view') }}</el-button>
@@ -275,12 +275,14 @@
 
       <el-pagination v-if="hasDataSource && total > 0" class="pager" layout="total, prev, pager, next" :total="total" :page-size="pageSize" :current-page="page" @current-change="changePage" />
     </el-card>
-    <el-dialog v-model="finalShippingResolveOpen" title="填写船运最终复询结果" width="720px"><el-alert type="warning" :closable="false" title="这里必须填写船运公司最终确认的运费、开船日、到港日和有效期。"/><el-form label-width="128px" style="margin-top:16px"><el-form-item label="结果说明" required><el-input v-model="finalShippingResolveForm.note"/></el-form-item><el-form-item label="币种 / 最终运费" required><el-input v-model="finalShippingResolveForm.currency" style="width:120px"/><el-input v-model="finalShippingResolveForm.freightAmount" inputmode="decimal" style="width:240px;margin-left:8px"/></el-form-item><el-form-item label="预计开船日" required><el-date-picker v-model="finalShippingResolveForm.estimatedDeparture" value-format="YYYY-MM-DD"/></el-form-item><el-form-item label="预计到港日" required><el-date-picker v-model="finalShippingResolveForm.estimatedArrival" value-format="YYYY-MM-DD"/></el-form-item><el-form-item label="有效期至" required><el-date-picker v-model="finalShippingResolveForm.validUntil" value-format="YYYY-MM-DD"/></el-form-item></el-form><template #footer><el-button @click="finalShippingResolveOpen=false">取消</el-button><el-button type="primary" :loading="finalShippingSaving" @click="submitFinalShippingResolve">保存最终复询</el-button></template></el-dialog>
+    <el-dialog v-model="finalShippingResolveOpen" :title="$t('workflowText.enterFinalShippingConfirmation')" width="720px"><el-alert type="warning" :closable="false" :title="$t('workflowText.enterTheCarrierSConfirmedFreightDeparture')"/><el-form label-width="128px" style="margin-top:16px"><el-form-item :label="$t('workflowText.resultNotes')" required><el-input v-model="finalShippingResolveForm.note"/></el-form-item><el-form-item :label="$t('workflowText.currencyFinalFreight')" required><el-input v-model="finalShippingResolveForm.currency" style="width:120px"/><el-input v-model="finalShippingResolveForm.freightAmount" inputmode="decimal" style="width:240px;margin-left:8px"/></el-form-item><el-form-item :label="$t('presalesShipping.estimatedDeparture')" required><el-date-picker v-model="finalShippingResolveForm.estimatedDeparture" value-format="YYYY-MM-DD"/></el-form-item><el-form-item :label="$t('presalesShipping.estimatedArrival')" required><el-date-picker v-model="finalShippingResolveForm.estimatedArrival" value-format="YYYY-MM-DD"/></el-form-item><el-form-item :label="$t('quotations.validUntil')" required><el-date-picker v-model="finalShippingResolveForm.validUntil" value-format="YYYY-MM-DD"/></el-form-item></el-form><template #footer><el-button @click="finalShippingResolveOpen=false">{{ $t('masterDelete.close') }}</el-button><el-button type="primary" :loading="finalShippingSaving" @click="submitFinalShippingResolve">{{ $t('workflowText.saveFinalConfirmation') }}</el-button></template></el-dialog>
 
   </div>
 </template>
 
 <script setup lang="ts">
+import { approvalStep, departmentLabel } from '../lib/presetLabels'
+import { uiText } from '../i18n'
 import {shippingTodoEntry} from '../lib/shippingTodoEntry'
 import {hasPassedDeliveryInspection,type DeliveryQualityTask} from '../lib/deliveryQuality'
 
@@ -443,7 +445,7 @@ const visibleExecutionProcurementTasks = computed(() => { const query=keyword.va
 const visibleExecutionShippingTasks = computed(() => { const query=keyword.value.trim().toLocaleLowerCase();return executionShippingTasks.value.filter(row=>!query||[row.contractNo,row.customerName,row.portOfLoading,row.portOfDischarge].some(value=>String(value||'').toLocaleLowerCase().includes(query))) })
 const visibleQualityTasks = computed(() => { const query=keyword.value.trim().toLocaleLowerCase();return qualityTasks.value.filter(row=>!query||[row.taskNo,row.poNo,row.supplierName].some(value=>String(value||'').toLocaleLowerCase().includes(query))) })
 const visibleQualityProcurementTasks=computed(()=>{const query=keyword.value.trim().toLocaleLowerCase();return qualityProcurementTasks.value.filter(row=>!query||[row.taskNo,row.poNo,row.supplierName].some(v=>String(v||'').toLocaleLowerCase().includes(query)))})
-function qualityTodoSummary(row:QualityProcurementTodo){return row.lines.filter(l=>Number(l.requestedQty)>Number(l.qualifiedQty)).map(l=>`${l.productName} 未合格 ${Number(l.requestedQty)-Number(l.qualifiedQty)} ${l.uomCode}${l.issueDescription?' · '+l.issueDescription:''}`).join('；')}
+function qualityTodoSummary(row:QualityProcurementTodo){return row.lines.filter(l=>Number(l.requestedQty)>Number(l.qualifiedQty)).map(l=>uiText('workflowText.failedLabel', { p0: l.productName, p1: Number(l.requestedQty)-Number(l.qualifiedQty), p2: l.uomCode, p3: l.issueDescription?' · '+l.issueDescription:'' })).join('；')}
 
 const bizTypes = ['CONTRACT', 'PURCHASE_ORDER', 'PURCHASE_ORDER_CHANGE', 'SHIPPING_REQUOTE', 'TRAVEL_REIMBURSEMENT', 'PAYMENT', 'LC_AMENDMENT', 'STOCK_ADJUST']
 const hasApprovalSource = computed(() => ['pending', 'submitted', 'handled'].includes(activeTab.value))
@@ -562,7 +564,7 @@ async function loadDeliveryTasks(){
   const orders:DeliveryTodo[]=[]
   for(const status of ['ORDERED','PARTIALLY_RECEIVED']){let page=1,total=0;do{const d=await get<{orders:DeliveryTodo[];meta:{total:string}}>('/purchase-orders',{status,page,page_size:100},quietErrors);orders.push(...(d.orders||[]));total=Number(d.meta?.total||0);page++}while((page-1)*100<total)}
   const candidates=orders.filter(row=>row.fulfillmentMode!=='WAREHOUSE'&&row.businessType!=='LOGISTICS'&&!row.closedAt&&(!Number(row.sourceBusinessId)||row.contractVerifiedAt)),qualified:DeliveryTodo[]=[]
-  for(let index=0;index<candidates.length;index+=8){const batch=await Promise.all(candidates.slice(index,index+8).map(async row=>{try{const d=await get<{tasks:DeliveryQualityTask[]}>(`/purchase-orders/${row.id}/quality-inspections`,{},quietErrors);if(!hasPassedDeliveryInspection(d.tasks||[]))return null;const detail=await get<{items:{qty:string;receivedQty:string;uomCode:string}[]}>(`/purchase-orders/${row.id}`,{},quietErrors);row.progressText=(detail.items??[]).map(item=>`已交 ${Number(item.receivedQty)} / ${Number(item.qty)} ${item.uomCode}，剩余 ${Math.max(0,Number(item.qty)-Number(item.receivedQty))} ${item.uomCode}`).join('；');return row}catch{return null}}));qualified.push(...batch.filter((row):row is DeliveryTodo=>row!==null))}
+  for(let index=0;index<candidates.length;index+=8){const batch=await Promise.all(candidates.slice(index,index+8).map(async row=>{try{const d=await get<{tasks:DeliveryQualityTask[]}>(`/purchase-orders/${row.id}/quality-inspections`,{},quietErrors);if(!hasPassedDeliveryInspection(d.tasks||[]))return null;const detail=await get<{items:{qty:string;receivedQty:string;uomCode:string}[]}>(`/purchase-orders/${row.id}`,{},quietErrors);row.progressText=(detail.items??[]).map(item=>uiText('workflowText.deliveredRemaining', { p0: Number(item.receivedQty), p1: Number(item.qty), p2: item.uomCode, p3: Math.max(0,Number(item.qty)-Number(item.receivedQty)), p4: item.uomCode })).join('；');return row}catch{return null}}));qualified.push(...batch.filter((row):row is DeliveryTodo=>row!==null))}
   deliveryTasks.value=qualified
  }catch{deliveryTasks.value=[]}
 }
@@ -581,10 +583,10 @@ async function loadExecutionTasks() {
     executionProcurementTasksAvailable.value=true;executionShippingTasksAvailable.value=true
   } catch {executionTasksError.value=true}
 }
-function shippingReworkLabel(value:string){return value==='ADD_CARRIER'?'增加船运公司':value==='REQUOTE'?'更新船运报价/船期':'重新议价'}
+function shippingReworkLabel(value:string){return value==='ADD_CARRIER'?uiText('workflowText.addShippingLine'):value==='REQUOTE'?uiText('workflowText.updateFreightQuoteSchedule'):uiText('todos.renegotiate')}
 function handleShippingTaskAction(command:string,row:ShippingReworkTask){if(command==='open'){void router.push('/shipping/sourcing');return}if(command==='resolve')void resolveShippingTask(row)}
-async function resolveShippingTask(row:ShippingReworkTask){if(Number(row.finalRecheckTaskId||0)>0){Object.assign(finalShippingResolveForm,{id:String(row.id),note:'',currency:'USD',freightAmount:'',estimatedDeparture:'',estimatedArrival:'',validUntil:''});finalShippingResolveOpen.value=true;return}const result=await ElMessageBox.prompt('请说明已完成的询价、议价或新增船运公司结果。','完成船运补充任务',{inputPlaceholder:'例如：已录入该船运公司的最新报价版本',inputValidator:(value:string)=>!!value.trim()||'请填写处理结果'}).catch(()=>null);if(!result)return;await post(`/shipping/sourcing-reworks/${row.id}/resolve`,{resolution_note:result.value});await refreshAll();ElMessage.success('船运补充任务已完成')}
-async function submitFinalShippingResolve(){const f=finalShippingResolveForm;if(!f.note||!f.currency||Number(f.freightAmount)<=0||!f.estimatedDeparture||!f.estimatedArrival||!f.validUntil){ElMessage.warning('请完整填写最终运费、开船日、到港日和有效期');return}if(f.estimatedArrival<f.estimatedDeparture){ElMessage.warning('到港日不能早于开船日');return}finalShippingSaving.value=true;try{await post(`/shipping/sourcing-reworks/${f.id}/resolve`,{resolution_note:f.note,final_currency:f.currency,final_freight_amount:String(f.freightAmount),final_estimated_departure:f.estimatedDeparture,final_estimated_arrival:f.estimatedArrival,final_valid_until:f.validUntil});finalShippingResolveOpen.value=false;await refreshAll();ElMessage.success('船运最终复询结果已保存')}finally{finalShippingSaving.value=false}}
+async function resolveShippingTask(row:ShippingReworkTask){if(Number(row.finalRecheckTaskId||0)>0){Object.assign(finalShippingResolveForm,{id:String(row.id),note:'',currency:'USD',freightAmount:'',estimatedDeparture:'',estimatedArrival:'',validUntil:''});finalShippingResolveOpen.value=true;return}const result=await ElMessageBox.prompt(uiText('workflowText.enterInquiryNegotiationOrNewCarrierOutcome'),uiText('workflowText.completeShippingFollowUp'),{inputPlaceholder:uiText('workflowText.eGLatestCarrierQuoteEntered'),inputValidator:(value:string)=>!!value.trim()||uiText('orders.resolutionPrompt')}).catch(()=>null);if(!result)return;await post(`/shipping/sourcing-reworks/${row.id}/resolve`,{resolution_note:result.value});await refreshAll();ElMessage.success(uiText('workflowText.shippingFollowUpCompleted'))}
+async function submitFinalShippingResolve(){const f=finalShippingResolveForm;if(!f.note||!f.currency||Number(f.freightAmount)<=0||!f.estimatedDeparture||!f.estimatedArrival||!f.validUntil){ElMessage.warning(uiText('workflowText.enterFinalFreightDepartureArrivalAndValidity'));return}if(f.estimatedArrival<f.estimatedDeparture){ElMessage.warning(uiText('workflowText.arrivalCannotPrecedeDeparture'));return}finalShippingSaving.value=true;try{await post(`/shipping/sourcing-reworks/${f.id}/resolve`,{resolution_note:f.note,final_currency:f.currency,final_freight_amount:String(f.freightAmount),final_estimated_departure:f.estimatedDeparture,final_estimated_arrival:f.estimatedArrival,final_valid_until:f.validUntil});finalShippingResolveOpen.value=false;await refreshAll();ElMessage.success(uiText('workflowText.finalShippingConfirmationSaved'))}finally{finalShippingSaving.value=false}}
 
 function procurementReworkLabel(value: string) {
   return value === 'ADD_SUPPLIER' ? t('todos.addSupplier') : value === 'REQUOTE' ? t('todos.requote') : t('todos.renegotiate')
@@ -764,15 +766,15 @@ async function openReminder(item: HomeReminder) {
 
 async function resolveOperationalReminder(item: HomeReminder) {
   const result = await ElMessageBox.prompt(
-    '请填写你已完成的联系、核对或付款准备结果。处理结果会同步回正式船期。',
+    uiText('workflowText.enterTheOutcomeOfContactVerificationOr'),
     item.title,
-    { inputPlaceholder: '例如：已联系工厂，确认新的进仓安排', inputValidator: (value: string) => !!value.trim() || '请填写处理结果' },
+    { inputPlaceholder: uiText('workflowText.eGFactoryConfirmedNewWarehouseArrangements'), inputValidator: (value: string) => !!value.trim() || uiText('orders.resolutionPrompt') },
   ).catch(() => null)
   if (!result) return
   await post(`/shipping/operational-alerts/${item.sourceId}/resolve`, { resolutionNote: result.value })
   announceReminderChanged()
   await load()
-  ElMessage.success('处理结果已同步')
+  ElMessage.success(uiText('workflowText.resultSynced'))
 }
 
 type SummaryValue = string | number | boolean | null | SummaryValue[] | { [key: string]: SummaryValue }

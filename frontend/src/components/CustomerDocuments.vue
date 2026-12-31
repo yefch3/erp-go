@@ -55,6 +55,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -92,7 +93,7 @@ async function save(){
  if(!editing.value&&!selected.value){ElMessage.warning(t('partyDocuments.fileRequired'));return}
  if(selected.value&&(!selected.value.size||selected.value.size>10*1024*1024)){ElMessage.warning(t('partyDocuments.fileSize'));return}
  const body=new FormData()
- body.set('title',selected.value?.name||editing.value?.fileName||'附件')
+ body.set('title',selected.value?.name||editing.value?.fileName||uiText('products.files'))
  body.set('remark',editing.value?.remark||'')
  body.set('expiresOn',reminderDate.value||'')
  body.set('remindDays','0')

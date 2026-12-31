@@ -2,7 +2,7 @@
   <el-dialog
     append-to-body
     :model-value="modelValue"
-    :title="title || '资料预览'"
+    :title="title || $t('workflowText.documentPreview')"
     width="min(1040px, 88vw)"
     class="file-preview-dialog"
     destroy-on-close
@@ -21,17 +21,18 @@
       sandbox=""
       :title="title"
     />
-    <el-empty v-else description="该文件格式暂不支持在线预览，可下载后查看">
-      <el-button v-if="source" type="primary" plain @click="downloadSource">下载资料</el-button>
+    <el-empty v-else :description="$t('workflowText.previewUnavailableForThisFormatDownloadThe')">
+      <el-button v-if="source" type="primary" plain @click="downloadSource">{{ $t('workflowText.downloadDocument') }}</el-button>
     </el-empty>
     <template #footer>
-      <el-button v-if="source" @click="downloadSource">下载</el-button>
-      <el-button type="primary" @click="emit('update:modelValue', false)">关闭</el-button>
+      <el-button v-if="source" @click="downloadSource">{{ $t('quality.downloadFile') }}</el-button>
+      <el-button type="primary" @click="emit('update:modelValue', false)">{{ $t('inquiryWorkspace.offer.closeSpecification') }}</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, onBeforeUnmount, ref, watch, defineAsyncComponent } from 'vue'
 const WordPreview = defineAsyncComponent(() => import('./WordPreview.vue'))
 const CustomerDocumentPdf=defineAsyncComponent(()=>import('./CustomerDocumentPdf.vue'))
@@ -78,7 +79,7 @@ function downloadSource() {
   if (!objectUrl.value) return
   const anchor = document.createElement('a')
   anchor.href = objectUrl.value
-  anchor.download = props.title || '采购资料'
+  anchor.download = props.title || uiText('workflowText.purchaseDetails')
   anchor.click()
 }
 </script>

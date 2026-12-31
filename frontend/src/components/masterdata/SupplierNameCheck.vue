@@ -1,16 +1,16 @@
 <template>
   <div v-if="result?.exists" class="name-check" role="status">
     <template v-if="result.accessible?.length">
-      你已有这家公司的档案
+      {{ $t('workflowText.youAlreadyHaveARecordForThis') }}
       <el-button v-for="item in result.accessible" :key="item.id" link type="primary"
         :disabled="selecting && item.status !== 'ACTIVE'" @click="emit('choose', item)">
-        {{ selecting ? '选用' : '打开' }} {{ item.code }} · {{ item.name }}
+        {{ selecting ? $t('workflowText.select') : $t('workflowText.open') }} {{ item.code }} · {{ item.name }}
       </el-button>
     </template>
     <template v-else>
-      该公司已建档
-      <span v-if="result.pending"> · 已申请，可在「我的待办 → 我发起的」查看进度 <el-button link @click="lookup()">刷新</el-button></span>
-      <el-button v-else link type="primary" :loading="sending" @click="apply">申请共同负责</el-button>
+      {{ $t('workflowText.thisCompanyIsAlreadyRegistered') }}
+      <span v-if="result.pending"> {{ $t('workflowText.requestedTrackUnderMyTodosMyRequests') }} <el-button link @click="lookup()">{{ $t('platform.dlRefresh') }}</el-button></span>
+      <el-button v-else link type="primary" :loading="sending" @click="apply">{{ $t('workflowText.requestSharedOwnership') }}</el-button>
     </template>
   </div>
 </template>

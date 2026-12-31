@@ -1,53 +1,54 @@
 <template>
   <section class="purchase-quality" :class="{ compact }" v-loading="loading">
-    <div class="panel-head"><h3>{{t('purchaseFulfillment.qualityResults')}}</h3><el-tooltip v-if="compact && !failed" content="交货以整单最终质检结论为准。"><span class="inline-state" tabindex="0">{{status}}</span></el-tooltip><div class="panel-actions"><el-button v-if="showRefresh" :loading="loading" link @click="load">刷新</el-button><el-button v-if="tasks.length" :size="compact ? 'small' : undefined" type="primary" plain @click="detailOpen=true">{{t('quality.viewProgress')}}</el-button><el-button v-else-if="canRequest&&!loading&&!failed" :size="compact ? 'small' : undefined" type="primary" plain @click="emit('request')">申请质检</el-button></div></div>
-    <el-alert v-if="failed" type="error" :closable="false" title="质检结果加载失败，请刷新重试"/>
+    <div class="panel-head"><h3>{{t('purchaseFulfillment.qualityResults')}}</h3><el-tooltip v-if="compact && !failed" :content="$t('workflowText.deliveryRequiresFinalApprovalOfTheEntire')"><span class="inline-state" tabindex="0">{{status}}</span></el-tooltip><div class="panel-actions"><el-button v-if="showRefresh" :loading="loading" link @click="load">{{ $t('platform.dlRefresh') }}</el-button><el-button v-if="tasks.length" :size="compact ? 'small' : undefined" type="primary" plain @click="detailOpen=true">{{t('quality.viewProgress')}}</el-button><el-button v-else-if="canRequest&&!loading&&!failed" :size="compact ? 'small' : undefined" type="primary" plain @click="emit('request')">{{ $t('quality.apply') }}</el-button></div></div>
+    <el-alert v-if="failed" type="error" :closable="false" :title="$t('workflowText.couldNotLoadInspectionResultsRefreshAnd')"/>
     <template v-else>
-      <div v-if="!compact" class="quality-state"><el-tag :type="passed?'success':'warning'">{{status}}</el-tag><el-tooltip content="报告上传不等于合格，交货以整单最终质检结论为准。"><span class="quality-explanation" tabindex="0" aria-label="交货须整单质检合格">ⓘ 交货条件</span></el-tooltip></div>
+      <div v-if="!compact" class="quality-state"><el-tag :type="passed?'success':'warning'">{{status}}</el-tag><el-tooltip :content="$t('workflowText.uploadingAReportDoesNotApproveDelivery')"><span class="quality-explanation" tabindex="0" :aria-label="$t('workflowText.theEntireOrderMustPassInspectionBefore')">{{ $t('workflowText.deliveryRequirements') }}</span></el-tooltip></div>
       <el-table v-if="lines.length" :data="lines" size="small" class="quality-summary-table">
-        <el-table-column prop="productName" label="产品" min-width="230" show-overflow-tooltip/>
-        <el-table-column label="送检数量" width="125" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
-        <el-table-column label="合格数量" width="125" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
-        <el-table-column label="尚未合格" width="125" align="right"><template #default="{row}">{{trim(Math.max(0,Number(row.requestedQty)-Number(row.qualifiedQty)))}} {{row.uomCode}}</template></el-table-column>
-        <el-table-column label="待检 / 复检" width="135" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
+        <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="230" show-overflow-tooltip/>
+        <el-table-column :label="$t('workflowText.submittedForInspection')" width="125" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
+        <el-table-column :label="$t('quality.qualifiedQty')" width="125" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
+        <el-table-column :label="$t('workflowText.notYetApproved')" width="125" align="right"><template #default="{row}">{{trim(Math.max(0,Number(row.requestedQty)-Number(row.qualifiedQty)))}} {{row.uomCode}}</template></el-table-column>
+        <el-table-column :label="$t('purchaseFulfillment.unresolved')" width="135" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
       </el-table>
-      <p v-if="!tasks.length && (!compact || requestHint)" class="muted">{{requestHint||'尚未申请整单质检。'}}</p>
+      <p v-if="!tasks.length && (!compact || requestHint)" class="muted">{{requestHint||$t('workflowText.noFullOrderInspectionRequested')}}</p>
     </template>
-    <el-dialog v-model="detailOpen" title="质检结果与报告" width="min(1060px,94vw)" top="5vh" class="purchase-quality-dialog" append-to-body>
-      <p class="report-note">检验与复检结论由质检部门确认。</p>
+    <el-dialog v-model="detailOpen" :title="$t('workflowText.inspectionResultsAndReports')" width="min(1060px,94vw)" top="5vh" class="purchase-quality-dialog" append-to-body>
+      <p class="report-note">{{ $t('workflowText.qualityControlConfirmsInspectionAndReinspectionResults') }}</p>
       <section v-for="task in tasks" :key="task.id" class="task-section">
         <div class="report-heading"><h3>{{task.taskNo}}</h3><el-tag size="small" :type="hasPassedDeliveryInspection([task])?'success':'warning'">{{taskStatus(task)}}</el-tag></div>
         <el-table :data="task.lines" size="small">
-          <el-table-column prop="productName" label="产品" min-width="220"/>
-          <el-table-column label="送检" width="105" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column label="累计合格" width="110" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column label="待检 / 复检" width="120" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column label="结论" width="95"><template #default="{row}">{{resultLabel(row.finalResult)}}</template></el-table-column>
-          <el-table-column prop="issueDescription" label="问题说明" min-width="180"/>
+          <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="220"/>
+          <el-table-column :label="$t('workflowText.submitForInspection')" width="105" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
+          <el-table-column :label="$t('purchaseFulfillment.qualified')" width="110" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
+          <el-table-column :label="$t('purchaseFulfillment.unresolved')" width="120" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
+          <el-table-column :label="$t('workflowText.result')" width="95"><template #default="{row}">{{resultLabel(row.finalResult)}}</template></el-table-column>
+          <el-table-column prop="issueDescription" :label="$t('workflowText.issueDetails')" min-width="180"/>
         </el-table>
-        <h4 class="report-section-title">历次检验 <span v-if="!task.rounds.length">尚无检验记录</span></h4>
+        <h4 class="report-section-title">{{ $t('workflowText.inspectionHistory') }} <span v-if="!task.rounds.length">{{ $t('workflowText.noInspectionsYet') }}</span></h4>
         <article v-for="round in task.rounds" :key="round.id" class="round-record">
-          <b>第 {{round.roundNo}} 次检验 · {{round.inspectorName}} · {{formatTime(round.inspectedAt)}}</b><p v-if="round.remark">{{round.remark}}</p>
-          <div v-for="line in round.lines" :key="line.taskLineId" class="round-line">{{task.lines.find(item=>item.id===line.taskLineId)?.productName}}：{{resultLabel(line.result)}}，本次合格 {{trim(line.qualifiedQty)}}，不合格 {{trim(line.unqualifiedQty)}}<span v-if="line.issueDescription"> · {{line.issueDescription}}</span><span v-if="line.handlingSuggestion"> · 建议：{{line.handlingSuggestion}}</span></div>
+          <b>{{ $t('workflowText.no') }} {{round.roundNo}} {{ $t('workflowText.inspections') }} {{round.inspectorName}} · {{formatTime(round.inspectedAt)}}</b><p v-if="round.remark">{{round.remark}}</p>
+          <div v-for="line in round.lines" :key="line.taskLineId" class="round-line">{{task.lines.find(item=>item.id===line.taskLineId)?.productName}}：{{resultLabel(line.result)}}{{ $t('workflowText.passedThisTime') }} {{trim(line.qualifiedQty)}}{{ $t('workflowText.failed') }} {{trim(line.unqualifiedQty)}}<span v-if="line.issueDescription"> · {{line.issueDescription}}</span><span v-if="line.handlingSuggestion"> {{ $t('workflowText.recommendation') }}{{line.handlingSuggestion}}</span></div>
         </article>
-        <h4 class="report-section-title">质检报告与附件 <span v-if="!task.files.length">暂无报告或附件</span></h4>
+        <h4 class="report-section-title">{{ $t('workflowText.inspectionReportsAndAttachments') }} <span v-if="!task.files.length">{{ $t('workflowText.noReportsOrAttachments') }}</span></h4>
         <el-table v-if="task.files.length" :data="task.files" size="small">
-          <el-table-column prop="fileName" label="文件名" min-width="250"/>
-          <el-table-column label="对应检验" width="130"><template #default="{row}">{{Number(row.roundId)?`第 ${task.rounds.find(r=>r.id===row.roundId)?.roundNo||'—'} 次检验`:'整单资料'}}</template></el-table-column>
-          <el-table-column prop="uploadedByName" label="上传人" width="150"/>
-          <el-table-column label="操作" width="135"><template #default="{row}"><el-button link type="primary" :loading="fileLoading===row.id" @click="readReport(task.id,row,false)">预览</el-button><el-button link type="primary" @click="readReport(task.id,row,true)">下载</el-button></template></el-table-column>
+          <el-table-column prop="fileName" :label="$t('quality.fileName')" min-width="250"/>
+          <el-table-column :label="$t('quality.fileRound')" width="130"><template #default="{row}">{{Number(row.roundId)?$t('workflowText.inspection', { p0: task.rounds.find(r=>r.id===row.roundId)?.roundNo||'—' }):$t('workflowText.fullOrderDetails')}}</template></el-table-column>
+          <el-table-column prop="uploadedByName" :label="$t('quality.uploader')" width="150"/>
+          <el-table-column :label="$t('dailyPrice.actions')" width="135"><template #default="{row}"><el-button link type="primary" :loading="fileLoading===row.id" @click="readReport(task.id,row,false)">{{ $t('quality.previewFile') }}</el-button><el-button link type="primary" @click="readReport(task.id,row,true)">{{ $t('quality.downloadFile') }}</el-button></template></el-table-column>
         </el-table>
         <div v-if="canHandle && task.procurementHandlingStatus==='PENDING'" class="handling">
-          <el-alert title="请记录供应商处理结果；返工或换货完成后仍需质检复检合格，不能先交货。" type="warning" :closable="false"/>
-          <el-select v-model="actions[task.id]" placeholder="处理方式"><el-option label="返工" value="REWORK"/><el-option label="换货" value="REPLACEMENT"/><el-option label="取消缺少数量" value="CANCEL_SHORTAGE"/></el-select><el-input v-model="notes[task.id]" placeholder="填写供应商处理结果"/><el-button type="primary" :loading="saving" @click="saveHandling(task)">保存处理结果</el-button>
+          <el-alert :title="$t('workflowText.recordTheSupplierResponseReworkedOrReplaced')" type="warning" :closable="false"/>
+          <el-select v-model="actions[task.id]" :placeholder="$t('workflowText.resolution')"><el-option :label="$t('orders.dispositions.REWORK')" value="REWORK"/><el-option :label="$t('workflowText.replaceGoods')" value="REPLACEMENT"/><el-option :label="$t('workflowText.cancelMissingQuantity')" value="CANCEL_SHORTAGE"/></el-select><el-input v-model="notes[task.id]" :placeholder="$t('workflowText.enterSupplierResolution')"/><el-button type="primary" :loading="saving" @click="saveHandling(task)">{{ $t('workflowText.saveResolution') }}</el-button>
         </div>
-        <p v-else-if="task.procurementHandlingNote" class="muted">{{task.procurementHandlingAction ? '采购处理' : '系统处理'}}：<template v-if="task.procurementHandlingAction">{{actionLabel(task.procurementHandlingAction)}} · </template>{{task.procurementHandlingNote}}<template v-if="task.procurementHandledByName"> · {{task.procurementHandledByName}}</template></p>
+        <p v-else-if="task.procurementHandlingNote" class="muted">{{task.procurementHandlingAction ? $t('workflowText.procurementAction') : $t('workflowText.systemAction')}}：<template v-if="task.procurementHandlingAction">{{actionLabel(task.procurementHandlingAction)}} · </template>{{task.procurementHandlingNote}}<template v-if="task.procurementHandledByName"> · {{task.procurementHandledByName}}</template></p>
       </section>
     </el-dialog>
     <FilePreviewDialog v-model="previewOpen" :source="previewBlob" :title="previewName" :content-type="previewBlob?.type"/>
   </section>
 </template>
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import {computed,onUnmounted,ref,watch,reactive} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {ElMessage} from 'element-plus'
@@ -68,12 +69,12 @@ const actions=reactive<Record<string,string>>({}),notes=reactive<Record<string,s
 const previewOpen=ref(false),previewBlob=ref<Blob|null>(null),previewName=ref('')
 const canHandle=computed(()=>props.allowHandling&&auth.can('procurement:order:write'))
 const passed=computed(()=>hasPassedDeliveryInspection(tasks.value)),lines=computed(()=>tasks.value.flatMap(task=>task.lines))
-const status=computed(()=>!tasks.value.length?'未质检':passed.value?'整单质检合格':tasks.value.some(task=>task.status==='REINSPECTION')?'待复检':tasks.value.some(task=>task.status==='IN_PROGRESS')?'质检中':tasks.value.some(task=>task.status==='COMPLETED')?'尚未全部合格':'待质检')
+const status=computed(()=>!tasks.value.length?uiText('purchaseFulfillment.uninspected'):passed.value?uiText('purchaseFulfillment.passed'):tasks.value.some(task=>task.status==='REINSPECTION')?uiText('purchaseFulfillment.reinspection'):tasks.value.some(task=>task.status==='IN_PROGRESS')?uiText('purchaseFulfillment.inspecting'):tasks.value.some(task=>task.status==='COMPLETED')?uiText('purchaseFulfillment.failed'):uiText('purchaseFulfillment.pending'))
 const trim=(value:string|number)=>String(Number(value)||0)
 const formatTime=(value:string)=>value?new Date(value.replace(' ','T').replace(/([+-]\d{2})$/,'$1:00')).toLocaleString():'—'
-const resultLabel=(value:string)=>({PASS:'合格',FAIL:'不合格',PARTIAL:'部分合格',PENDING:'待检'}[value]||value||'待检')
-const actionLabel=(value:string)=>({REWORK:'返工',REPLACEMENT:'换货',CANCEL_SHORTAGE:'取消缺少数量'}[value]||value)
-const taskStatus=(task:Task)=>hasPassedDeliveryInspection([task])?'整单质检合格':({WAITING:'待质检',IN_PROGRESS:'质检中',REINSPECTION:'待复检',COMPLETED:'尚未全部合格'}[task.status]||task.status)
+const resultLabel=(value:string)=>({PASS:uiText('quality.results.PASS'),FAIL:uiText('quality.results.FAIL'),PARTIAL:uiText('quality.results.PARTIAL'),PENDING:uiText('quality.remaining')}[value]||value||uiText('quality.remaining'))
+const actionLabel=(value:string)=>({REWORK:uiText('orders.dispositions.REWORK'),REPLACEMENT:uiText('workflowText.replaceGoods'),CANCEL_SHORTAGE:uiText('workflowText.cancelMissingQuantity')}[value]||value)
+const taskStatus=(task:Task)=>hasPassedDeliveryInspection([task])?uiText('purchaseFulfillment.passed'):({WAITING:uiText('purchaseFulfillment.pending'),IN_PROGRESS:uiText('purchaseFulfillment.inspecting'),REINSPECTION:uiText('purchaseFulfillment.reinspection'),COMPLETED:uiText('purchaseFulfillment.failed')}[task.status]||task.status)
 let generation=0,alive=true
 async function load(){const request=++generation;loading.value=true;try{const d=await get<{tasks:Task[]}>(`/purchase-orders/${props.orderId}/quality-inspections`,{},quietErrors);if(!alive||request!==generation)return;tasks.value=d.tasks||[];failed.value=false;emit('release-change',hasPassedDeliveryInspection(tasks.value))}catch{if(alive&&request===generation){failed.value=true;emit('release-change',false)}}finally{if(alive&&request===generation)loading.value=false}}
 async function readReport(taskId:string,file:QualityFile,download:boolean){
@@ -88,7 +89,7 @@ async function readReport(taskId:string,file:QualityFile,download:boolean){
  }catch(err){ElMessage.error(`${t('quality.openFailed')}：${relayFailureReason(err)||t('common.networkError')}`)}
  finally{fileLoading.value=''}
 }
-async function saveHandling(task:Task){if(!canHandle.value||saving.value)return;const action=actions[task.id],note=notes[task.id]?.trim();if(!action||!note){ElMessage.warning('请选择处理方式并填写供应商处理结果');return}saving.value=true;try{await post(`/purchase-orders/${props.orderId}/quality-inspections/handling`,{task_id:Number(task.id),action,result_note:note});ElMessage.success('供应商处理结果已保存，等待质检复检');await load()}finally{saving.value=false}}
+async function saveHandling(task:Task){if(!canHandle.value||saving.value)return;const action=actions[task.id],note=notes[task.id]?.trim();if(!action||!note){ElMessage.warning(uiText('workflowText.chooseAResolutionAndEnterTheSupplier'));return}saving.value=true;try{await post(`/purchase-orders/${props.orderId}/quality-inspections/handling`,{task_id:Number(task.id),action,result_note:note});ElMessage.success(uiText('workflowText.resolutionSavedAwaitingReinspection'));await load()}finally{saving.value=false}}
 watch(()=>props.orderId,()=>{tasks.value=[];failed.value=false;detailOpen.value=false;void load()},{immediate:true})
 watch([passed,status,failed,loading],()=>emit('state-change',{passed:passed.value,status:status.value,failed:failed.value,loading:loading.value}),{immediate:true})
 defineExpose({refresh:load})

@@ -9,9 +9,9 @@
           <el-input v-else v-model="form.customerName" :placeholder="t('shipping.customer')" />
         </el-form-item></el-col>
         <el-col :span="12"><el-form-item :label="t('shipping.carrier')">
-          <el-select v-model="form.carrierId" filterable clearable style="width:100%" placeholder="请选择船公司/货代">
+          <el-select v-model="form.carrierId" filterable clearable style="width:100%" :placeholder="$t('workflowText.selectAShippingLineOrForwarder')">
             <el-option v-for="carrier in carriers" :key="carrier.id" :value="carrier.id" :label="carrier.name" />
-            <template #empty><div class="select-empty">暂无船公司/货代基础资料</div></template>
+            <template #empty><div class="select-empty">{{ $t('workflowText.noShippingLinesOrForwardersAvailable') }}</div></template>
           </el-select>
         </el-form-item></el-col>
         <el-col :span="12"><el-form-item :label="t('shipping.responsible')" prop="responsibleEmployeeId">
@@ -21,36 +21,36 @@
         <el-col :span="12"><el-form-item :label="t('shipping.voyage')" prop="voyageNo"><el-input v-model="form.voyageNo" /></el-form-item></el-col>
         <el-col v-if="!schedule" :span="12"><el-form-item :label="t('shipping.loadingPort')" prop="loadingPortId"><PortSelect v-model="form.loadingPortId" @selected="port=>applyPort('loading',port)" /></el-form-item></el-col>
         <el-col v-if="!schedule" :span="12"><el-form-item :label="t('shipping.dischargePort')" prop="dischargePortId"><PortSelect v-model="form.dischargePortId" @selected="port=>applyPort('discharge',port)" /></el-form-item></el-col>
-        <el-col v-if="!schedule" :span="12"><el-form-item label="预计离港（ETD）" prop="etd"><el-date-picker v-model="form.etd" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
-        <el-col v-if="!schedule" :span="12"><el-form-item label="预计到港（ETA）" prop="eta"><el-date-picker v-model="form.eta" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
-        <el-col :span="12"><el-form-item label="订舱号"><el-input v-model="form.bookingNo" placeholder="可在订舱后补充" /></el-form-item></el-col>
-        <el-col :span="12"><el-form-item label="提单号"><el-input v-model="form.billOfLadingNo" placeholder="可在开船前后补充" /></el-form-item></el-col>
-        <el-col :span="12"><el-form-item label="进仓日期"><el-date-picker v-model="form.warehouseEntryDate" type="date" value-format="YYYY-MM-DD" clearable style="width:100%" /></el-form-item></el-col>
-        <el-col :span="12"><el-form-item label="报关日期"><el-date-picker v-model="form.customsDeclarationDate" type="date" value-format="YYYY-MM-DD" clearable style="width:100%" /></el-form-item></el-col>
+        <el-col v-if="!schedule" :span="12"><el-form-item :label="$t('shippingReminders.fields.expectedDeparture')" prop="etd"><el-date-picker v-model="form.etd" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
+        <el-col v-if="!schedule" :span="12"><el-form-item :label="$t('shippingReminders.fields.expectedArrival')" prop="eta"><el-date-picker v-model="form.eta" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item :label="$t('shipping.bookingLabel')"><el-input v-model="form.bookingNo" :placeholder="$t('workflowText.canBeAddedAfterBooking')" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item :label="$t('shipping.blLabel')"><el-input v-model="form.billOfLadingNo" :placeholder="$t('workflowText.canBeAddedAroundDeparture')" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item :label="$t('workflowText.warehouseEntry')"><el-date-picker v-model="form.warehouseEntryDate" type="date" value-format="YYYY-MM-DD" clearable style="width:100%" /></el-form-item></el-col>
+        <el-col :span="12"><el-form-item :label="$t('workflowText.customsDeclarationDate')"><el-date-picker v-model="form.customsDeclarationDate" type="date" value-format="YYYY-MM-DD" clearable style="width:100%" /></el-form-item></el-col>
         <el-col v-if="datesChanged" :span="24"><el-form-item :label="t('shipping.dateReason')" prop="dateChangeReason"><el-input v-model="form.dateChangeReason" type="textarea" :rows="2" /></el-form-item></el-col>
         <el-col :span="24"><el-form-item :label="t('shipping.remark')"><el-input v-model="form.remark" type="textarea" :rows="2" /></el-form-item></el-col>
-        <el-col :span="24"><el-form-item label="运输提醒">
+        <el-col :span="24"><el-form-item :label="$t('todos.reminderSources.ARRIVAL')">
           <div class="reminder-editor">
             <div class="reminder-tags">
               <el-tag v-for="day in form.reminderDays" :key="day" closable @close="removeReminderDay(day)">
-                {{ day === 0 ? '到港当天' : `提前 ${day} 天` }}
+                {{ day === 0 ? $t('workflowText.onArrivalDay') : $t('workflowText.daysBeforeLabel', { p0: day }) }}
               </el-tag>
-              <span v-if="form.reminderDays.length === 0" class="reminder-empty">已关闭提醒</span>
+              <span v-if="form.reminderDays.length === 0" class="reminder-empty">{{ $t('workflowText.remindersOff') }}</span>
             </div>
             <div class="reminder-add">
               <el-input-number v-model="newReminderDay" :min="0" :max="3650" :precision="0" controls-position="right" />
-              <span>天前</span>
-              <el-button @click="addReminderDay">添加提醒</el-button>
+              <span>{{ $t('workflowText.daysBefore') }}</span>
+              <el-button @click="addReminderDay">{{ $t('workflowText.addReminder') }}</el-button>
             </div>
-            <div class="reminder-help">可设置多个提醒；0 表示到港当天，最多 20 个。</div>
+            <div class="reminder-help">{{ $t('workflowText.setUpTo20RemindersUse0') }}</div>
           </div>
         </el-form-item></el-col>
-        <el-col :span="24"><el-divider content-position="left">我的运输提醒设置</el-divider></el-col>
-        <el-col :span="24"><el-form-item label="业务时区">
+        <el-col :span="24"><el-divider content-position="left">{{ $t('workflowText.myShippingReminders') }}</el-divider></el-col>
+        <el-col :span="24"><el-form-item :label="$t('workflowText.businessTimeZone')">
           <el-select v-model="form.businessTimezone" filterable style="width:100%">
             <el-option v-for="zone in timezoneOptions" :key="zone" :label="zone" :value="zone" />
           </el-select>
-          <div class="reminder-help">提醒日期按此时区倒推，并自动跳过周六和周日。</div>
+          <div class="reminder-help">{{ $t('workflowText.datesCountBackInThisTimeZone') }}</div>
         </el-form-item></el-col>
       </el-row>
     </el-form>
@@ -62,6 +62,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, reactive, ref, watch } from 'vue'
 import type { FormInstance, FormRules } from 'element-plus'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -171,9 +172,9 @@ function body(confirmDuplicate=false){
 }
 function addReminderDay(){
   const day=Math.trunc(Number(newReminderDay.value))
-  if(!Number.isFinite(day)||day<0||day>3650){ElMessage.warning('提醒天数必须在 0 到 3650 之间');return}
-  if(form.reminderDays.includes(day)){ElMessage.info('这个提醒已经添加');return}
-  if(form.reminderDays.length>=20){ElMessage.warning('每条船期最多设置 20 个提醒');return}
+  if(!Number.isFinite(day)||day<0||day>3650){ElMessage.warning(uiText('workflowText.reminderDaysMustBeBetween0And'));return}
+  if(form.reminderDays.includes(day)){ElMessage.info(uiText('workflowText.reminderAlreadyAdded'));return}
+  if(form.reminderDays.length>=20){ElMessage.warning(uiText('workflowText.maximum20RemindersPerShipment'));return}
   form.reminderDays=[...form.reminderDays,day].sort((a,b)=>b-a)
 }
 function removeReminderDay(day:number){form.reminderDays=form.reminderDays.filter(value=>value!==day)}

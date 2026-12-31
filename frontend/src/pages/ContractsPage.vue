@@ -1,7 +1,7 @@
 <template>
   <div class="business-workspace business-list contracts-page">
     <WorkflowPageHeader :title="t('contracts.title')" :description="t('contracts.listSubtitle')">
-      <template #actions><ContractOperationButton v-if="canWrite" label="新建合同" description="手工填写客户成交资料，之后与报价生成的合同一样，经上级确认、签署和财务放行后进入实单流程。" type="primary" @click="entryHistory=false;entryOpen=true"/><ContractOperationButton v-if="canWrite" label="补录历史合同" description="填写原合同基本资料并上传附件，无需产品明细；供查询和关联，不自动生成采购、物流或应收款。" @click="entryHistory=true;entryOpen=true"/></template>
+      <template #actions><ContractOperationButton v-if="canWrite" :label="$t('workflowText.newContract')" :description="$t('workflowText.enterCustomerOrderDetailsAfterSupervisorApproval')" type="primary" @click="entryHistory=false;entryOpen=true"/><ContractOperationButton v-if="canWrite" :label="$t('workflowText.recordHistoricalContract')" :description="$t('workflowText.enterOriginalDetailsAndAttachTheContract')" @click="entryHistory=true;entryOpen=true"/></template>
     </WorkflowPageHeader>
 
     <el-card class="business-list-panel" shadow="never">
@@ -51,10 +51,10 @@
     <el-dialog v-model="supplementOpen" :title="t('contracts.editExisting')" width="min(520px,94vw)">
       <el-alert :title="t('contracts.editExistingHint')" type="info" :closable="false" class="alert" />
       <el-form label-position="top">
-        <el-form-item label="原合同号"><el-input v-model="supplementForm.externalContractNo" /></el-form-item>
-        <el-form-item label="应收到账日"><el-date-picker v-model="supplementForm.due" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
+        <el-form-item :label="$t('contracts.externalContractNo')"><el-input v-model="supplementForm.externalContractNo" /></el-form-item>
+        <el-form-item :label="$t('workflowText.paymentDueDate')"><el-date-picker v-model="supplementForm.due" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
       </el-form>
-      <template #footer><el-button @click="supplementOpen=false">取消</el-button><el-button type="primary" @click="saveSupplement">保存</el-button></template>
+      <template #footer><el-button @click="supplementOpen=false">{{ $t('masterDelete.close') }}</el-button><el-button type="primary" @click="saveSupplement">{{ $t('common.save') }}</el-button></template>
     </el-dialog>
     <ContractEntryDialog v-model="entryOpen" :history="entryHistory" @saved="entrySaved"/>
     <!-- Fast correction for a signed contract imported from outside ERP.
@@ -63,12 +63,12 @@
       <el-alert :title="t('contracts.editExistingHint')" type="info" :closable="false" show-icon class="alert" />
       <el-form label-position="top" class="basic-edit-form">
         <div class="edit-form-section">
-          <div class="edit-form-title">合同信息</div>
+          <div class="edit-form-title">{{ $t('workflowText.contractDetails') }}</div>
           <div class="edit-form-grid">
             <el-form-item :label="t('contracts.externalContractNo')">
               <el-input v-model="existingEditForm.externalContractNo" clearable :placeholder="t('contracts.externalContractNoHint')" />
             </el-form-item>
-            <el-form-item label="应收到账日">
+            <el-form-item :label="$t('workflowText.paymentDueDate')">
               <el-date-picker v-model="existingEditForm.receivableDueDate" type="date" value-format="YYYY-MM-DD" clearable style="width:100%" />
             </el-form-item>
             <el-form-item :label="t('contracts.signedDate')" required>
@@ -84,7 +84,7 @@
         </div>
 
         <div class="edit-form-section">
-          <div class="edit-form-title">合同双方信息</div>
+          <div class="edit-form-title">{{ $t('workflowText.contractingPartyDetails') }}</div>
           <div class="edit-form-grid">
             <el-form-item :label="t('contracts.buyer')">
               <el-input v-model="existingEditForm.buyerName" />
@@ -102,7 +102,7 @@
         </div>
 
         <div class="edit-form-section">
-          <div class="edit-form-title">交付与付款</div>
+          <div class="edit-form-title">{{ $t('workflowText.deliveryAndPayment') }}</div>
           <div class="edit-form-grid">
             <el-form-item :label="t('contracts.incoterm')">
               <el-select v-model="existingEditForm.incoterm" filterable allow-create default-first-option style="width:100%">
@@ -156,22 +156,22 @@
       </template>
       <div v-if="detail" v-loading="loadingDetail" class="contract-detail">
         <el-alert v-if="editable && missingContractParties(detail.version).length" type="warning" :closable="false" show-icon style="margin-bottom:14px">
-          <template #title>提交前请补全：{{missingContractParties(detail.version).join('、')}}</template>
-          <el-button v-if="canEditDraft" link type="primary" @click="openTerms">补全合同双方信息</el-button>
+          <template #title>{{ $t('workflowText.completeBeforeSubmitting') }}{{missingContractParties(detail.version).join('、')}}</template>
+          <el-button v-if="canEditDraft" link type="primary" @click="openTerms">{{ $t('workflowText.completePartyDetails') }}</el-button>
         </el-alert>
         <div class="detail-head">
           <div v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" class="contract-overview">
-            <div class="overview-customer"><span>签约客户</span><strong>{{detail.version.buyerName}}</strong></div>
-            <div><span>合同金额 · {{detail.version.currency}}</span><strong>{{formatDetailDecimal(detail.version.totalAmount)}}</strong></div>
-            <div><span>交货日期</span><strong>{{detail.version.deliveryDate||'待填写'}}</strong></div>
+            <div class="overview-customer"><span>{{ $t('workflowText.contractCustomer') }}</span><strong>{{detail.version.buyerName}}</strong></div>
+            <div><span>{{ $t('workflowText.contractAmount') }} {{detail.version.currency}}</span><strong>{{formatDetailDecimal(detail.version.totalAmount)}}</strong></div>
+            <div><span>{{ $t('inquiryWorkspace.quotes.deliveryDate') }}</span><strong>{{detail.version.deliveryDate||$t('workflowText.pendingEntry')}}</strong></div>
           </div>
           <div v-if="['EXISTING_CONTRACT','HISTORICAL_RECORD'].includes(detail.contract.entrySource||'')" class="detail-actions">
-            <template v-if="myConfirmationTask"><ContractOperationButton label="同意" description="同意当前待确认事项；终止申请通过后停止剩余履约，普通合同通过后进入签署。" type="success" @click="confirmContract('APPROVE')"/><ContractOperationButton label="退回修改" description="将当前申请退回负责销售，并填写需要调整的内容。" type="warning" @click="confirmContract('RETURN')"/></template>
-            <ContractOperationButton v-if="canTransfer" :label="t('ownership.transfer')" description="将合同交给管理范围内的另一名销售负责，保留交接原因和原办理记录。" @click="openTransfer"/>
+            <template v-if="myConfirmationTask"><ContractOperationButton :label="$t('workflowText.agree')" :description="$t('workflowText.approveTheRequestTerminationStopsRemainingFulfillment')" type="success" @click="confirmContract('APPROVE')"/><ContractOperationButton :label="$t('workflowText.returnForRevision')" :description="$t('workflowText.returnToTheSalesOwnerWithInstructions')" type="warning" @click="confirmContract('RETURN')"/></template>
+            <ContractOperationButton v-if="canTransfer" :label="t('ownership.transfer')" :description="$t('workflowText.transferResponsibilityWithinYourTeamTheReason')" @click="openTransfer"/>
             <template v-if="canWrite && isMine && detail.contract.entrySource!=='HISTORICAL_RECORD'">
-            <template v-if="['EXECUTING','EFFECTIVE'].includes(detail.contract.status)"><ContractOperationButton :label="t('contracts.modifyInfo')" description="补充原合同号、应收日期等资料；已签署的产品、数量和价格调整请使用合同变更。" @click="detail.contract.entrySource==='EXISTING_CONTRACT'?openExistingEdit(detail.contract.id):openSupplement()"/></template>
-            <ContractOperationButton v-if="editable" :label="t('contracts.editDraft')" description="修改尚未提交的合同条款及对客产品、数量和价格；保存后再提交上级确认。" @click="openTerms"/>
-            <ContractOperationButton v-if="editable" label="提交上级确认" description="合同资料核对完成后提交上级。确认通过后才能签署；退回后可修改再提交。" type="primary" @click="submit(detail.contract)"/>
+            <template v-if="['EXECUTING','EFFECTIVE'].includes(detail.contract.status)"><ContractOperationButton :label="t('contracts.modifyInfo')" :description="$t('workflowText.addTheOriginalNumberOrDueDate')" @click="detail.contract.entrySource==='EXISTING_CONTRACT'?openExistingEdit(detail.contract.id):openSupplement()"/></template>
+            <ContractOperationButton v-if="editable" :label="t('contracts.editDraft')" :description="$t('workflowText.editDraftTermsProductsQuantitiesAndPrices')" @click="openTerms"/>
+            <ContractOperationButton v-if="editable" :label="$t('workflowText.submitToSupervisor')" :description="$t('workflowText.checkDetailsBeforeSubmittingSignAfterApproval')" type="primary" @click="submit(detail.contract)"/>
             <el-tooltip
               v-if="detail.contract.status === 'PENDING_SIGN'"
               :disabled="hasSignedCopy"
@@ -179,7 +179,7 @@
               placement="bottom"
             >
               <span>
-                <ContractOperationButton label="开始执行" description="双方已签署后交给财务确认执行条件。财务放行前不会启动采购或物流实单。" type="success" :disabled="!hasSignedCopy" unavailable="请先上传本版本的客户签回件" @click="sign(detail.contract)"/>
+                <ContractOperationButton :label="$t('workflowText.startFulfillment')" :description="$t('workflowText.afterBothPartiesSignFinanceMustClear')" type="success" :disabled="!hasSignedCopy" :unavailable="$t('workflowText.uploadTheCustomerSignedCopyOfThis')" @click="sign(detail.contract)"/>
               </span>
             </el-tooltip>
 
@@ -189,23 +189,23 @@
           <div v-if="!['EXISTING_CONTRACT','HISTORICAL_RECORD'].includes(detail.contract.entrySource||'')" id="contract-management-actions" class="detail-actions">
         <ContractWorkflowPanel :contract="detail.contract" :version-status="detail.version.status" :compact="true" :show-records="detailTab==='records'" :can-edit="canWrite && isMine" @records="workflowRecords=$event" :has-primary="!!myConfirmationTask || canEditDraft || (canWrite && isMine && detail.contract.status==='PENDING_SIGN')" @changed="entrySaved(detail.contract.id)" @change="openChange" @deleted="detailOpen=false;load()">
           <template #primary>
-            <el-button v-if="myConfirmationTask" type="primary" @click="confirmContract('APPROVE')">同意</el-button>
+            <el-button v-if="myConfirmationTask" type="primary" @click="confirmContract('APPROVE')">{{ $t('workflowText.agree') }}</el-button>
             <template v-else-if="canEditDraft || (canWrite && isMine)">
-              <el-button v-if="canEditDraft" type="primary" @click="submit(detail.contract)">提交上级确认</el-button>
-              <el-button v-else-if="detail.contract.status==='PENDING_SIGN'" type="primary" @click="hasSignedCopy?sign(detail.contract):openSignedCopySection()">{{hasSignedCopy?'开始执行':'上传签回件'}}</el-button>
+              <el-button v-if="canEditDraft" type="primary" @click="submit(detail.contract)">{{ $t('workflowText.submitToSupervisor') }}</el-button>
+              <el-button v-else-if="detail.contract.status==='PENDING_SIGN'" type="primary" @click="hasSignedCopy?sign(detail.contract):openSignedCopySection()">{{hasSignedCopy?$t('workflowText.startFulfillment'):$t('workflowText.uploadSignedCopy')}}</el-button>
             </template>
           </template>
           <template #management>
-            <el-dropdown-item v-if="myConfirmationTask" @click="confirmContract('RETURN')"><span class="management-icon" aria-hidden="true">↶</span><span class="management-label">退回修改</span></el-dropdown-item>
-            <el-dropdown-item :disabled="!canEditDraft" @click="openTerms"><span class="management-icon" aria-hidden="true">✎</span><div class="management-item"><span class="management-label">编辑草稿</span><small v-if="!editable">仅限可编辑的草稿或退回版本</small><small v-else-if="!canEditDraft">仅负责销售或超级管理员可编辑</small></div></el-dropdown-item>
-            <el-dropdown-item :disabled="!canWrite || !isMine || !['EXECUTING','EFFECTIVE'].includes(detail.contract.status)" @click="openSupplement"><span class="management-icon" aria-hidden="true">＋</span><div class="management-item"><span class="management-label">补充合同资料</span><small>{{!canWrite||!isMine?'只有负责销售可以操作':!['EXECUTING','EFFECTIVE'].includes(detail.contract.status)?'合同执行后可补充':'原合同号、应收日期等'}}</small></div></el-dropdown-item>
-            <el-dropdown-item :disabled="!canTransfer" @click="openTransfer"><span class="management-icon" aria-hidden="true">⇄</span><div class="management-item"><span class="management-label">转移负责人</span><small v-if="!canTransfer">需要负责人转移权限</small></div></el-dropdown-item>
+            <el-dropdown-item v-if="myConfirmationTask" @click="confirmContract('RETURN')"><span class="management-icon" aria-hidden="true">↶</span><span class="management-label">{{ $t('workflowText.returnForRevision') }}</span></el-dropdown-item>
+            <el-dropdown-item :disabled="!canEditDraft" @click="openTerms"><span class="management-icon" aria-hidden="true">✎</span><div class="management-item"><span class="management-label">{{ $t('orders.edit') }}</span><small v-if="!editable">{{ $t('workflowText.onlyEditableDraftsOrReturnedVersions') }}</small><small v-else-if="!canEditDraft">{{ $t('workflowText.onlyTheSalesOwnerOrSuperAdmin') }}</small></div></el-dropdown-item>
+            <el-dropdown-item :disabled="!canWrite || !isMine || !['EXECUTING','EFFECTIVE'].includes(detail.contract.status)" @click="openSupplement"><span class="management-icon" aria-hidden="true">＋</span><div class="management-item"><span class="management-label">{{ $t('workflowText.completeContractDetails') }}</span><small>{{!canWrite||!isMine?$t('workflowText.onlyTheSalesOwnerCanDoThis'):!['EXECUTING','EFFECTIVE'].includes(detail.contract.status)?$t('workflowText.canBeAddedAfterExecutionStarts'):$t('workflowText.originalNumberPaymentDueDateEtc')}}</small></div></el-dropdown-item>
+            <el-dropdown-item :disabled="!canTransfer" @click="openTransfer"><span class="management-icon" aria-hidden="true">⇄</span><div class="management-item"><span class="management-label">{{ $t('ownership.transfer') }}</span><small v-if="!canTransfer">{{ $t('workflowText.ownerTransferPermissionRequired') }}</small></div></el-dropdown-item>
           </template>
         </ContractWorkflowPanel>
           </div>
         </div>
 
-        <section v-if="versionPresentation" class="contract-change-summary" aria-label="合同变更版本">
+        <section v-if="versionPresentation" class="contract-change-summary" :aria-label="$t('workflowText.contractAmendmentVersion')">
           <strong>{{t('contracts.sameContractChange',{contract:detail.contract.contractNo})}}</strong>
           <div v-if="versionPresentation.phase==='pending'" class="contract-change-versions">
             <span>{{t('contracts.originalSignedVersion',{version:versionPresentation.signed.versionNo})}} · {{formatDetailDecimal(versionPresentation.signed.totalAmount)}} {{versionPresentation.signed.currency}}</span>
@@ -214,49 +214,49 @@
           <p>{{t(versionPresentation.phase==='pending'?'contracts.changeProcessHint':'contracts.changeFinanceHint')}}</p>
           <small>{{t('contracts.viewingVersion',{version:detail.version.versionNo})}}</small>
         </section>
-        <el-alert v-if="detail.contract.entrySource==='HISTORICAL_RECORD'" title="历史合同资料：商品、交付及付款约定以原合同附件为准；记录金额不计入系统应收款。" type="info" :closable="false" show-icon/>
+        <el-alert v-if="detail.contract.entrySource==='HISTORICAL_RECORD'" :title="$t('workflowText.historicalContractSeeTheOriginalAttachmentFor')" type="info" :closable="false" show-icon/>
 
         <ContractWorkflowPanel v-if="detail.contract.entrySource==='EXISTING_CONTRACT'" :contract="detail.contract" :version-status="detail.version.status" :compact="true" :show-records="detailTab==='records'" :can-edit="canWrite && isMine" @changed="entrySaved(detail.contract.id)" @change="openChange" @deleted="detailOpen=false;load()"/>
-        <div v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" class="tab-refresh"><el-button text aria-label="刷新合同" title="刷新合同" :loading="loadingDetail" @click="openDetail(detail.contract.id)">↻</el-button></div>
+        <div v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" class="tab-refresh"><el-button text :aria-label="$t('workflowText.refreshContract')" :title="$t('workflowText.refreshContract')" :loading="loadingDetail" @click="openDetail(detail.contract.id)">↻</el-button></div>
         <el-tabs v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" v-model="detailTab" class="contract-tabs">
-          <el-tab-pane :label="`产品明细 (${detail.items.length})`" name="items"/>
-          <el-tab-pane label="合同资料" name="terms"/>
-          <el-tab-pane label="交付安排" name="shipping"/>
-          <el-tab-pane :label="auth.can('export:receipt:read')?'收款进度':'结清状态'" name="receipts"/>
-          <el-tab-pane label="审批与记录" name="records"/>
+          <el-tab-pane :label="$t('workflowText.productDetails', { p0: detail.items.length })" name="items"/>
+          <el-tab-pane :label="$t('workflowText.contractDocuments')" name="terms"/>
+          <el-tab-pane :label="$t('workflowText.deliveryPlan')" name="shipping"/>
+          <el-tab-pane :label="auth.can('export:receipt:read')?$t('workflowText.collectionProgress'):$t('workflowText.settlementStatusLabel')" name="receipts"/>
+          <el-tab-pane :label="$t('workflowText.approvalAndHistory')" name="records"/>
         </el-tabs>
-        <el-table v-if="detailTab==='records' && workflowRecords.length && detail.contract.entrySource!=='EXISTING_CONTRACT'" :data="workflowRecords" size="small" max-height="280"><el-table-column prop="label" label="操作" width="140"/><el-table-column prop="reason" label="原因／核对说明" min-width="200"/><el-table-column prop="actor" label="操作人" width="110"/><el-table-column prop="at" label="时间" width="200"/></el-table>
+        <el-table v-if="detailTab==='records' && workflowRecords.length && detail.contract.entrySource!=='EXISTING_CONTRACT'" :data="workflowRecords" size="small" max-height="280"><el-table-column prop="label" :label="$t('dailyPrice.actions')" width="140"/><el-table-column prop="reason" :label="$t('workflowText.reasonReviewNotes')" min-width="200"/><el-table-column prop="actor" :label="$t('receivableDue.entryBy')" width="110"/><el-table-column prop="at" :label="$t('counterpartyMail.time')" width="200"/></el-table>
         <ContractHandoffPlan v-if="detailTab==='shipping' && !showDeliveryProgress && detail.contract.entrySource==='STANDARD'" :contract-id="detail.contract.id" :version-id="detail.version.id" :items="detail.items" :can-edit="canWrite && isMine && !detail.contract.conditionConfirmedAt && ['DRAFT','REJECTED','PENDING_SIGN','EXECUTING'].includes(detail.contract.status)"/>
-        <el-alert v-if="detailTab==='shipping' && !showDeliveryProgress" title="此处记录客户要求的交货批次和备注。财务放行后，由物流模块安排实际发运与船期；船期可以提前安排，交货必须质检合格。" type="info" :closable="false" show-icon/>
-        <el-alert v-if="detailTab==='shipping' && showDeliveryProgress" title="此处仅查看交付进度。实际发运、船期及运输状态由物流模块维护。" type="info" :closable="false" show-icon/>
-        <el-alert v-if="detailTab==='shipping'&&showDeliveryProgress&&!detail.shipmentProgressAvailable" title="发货统计暂不可用，请刷新重试；暂不展示可能不完整的数量" type="warning" :closable="false"/>
-        <el-alert v-if="detailTab==='shipping'&&showDeliveryProgress&&vesselsLoadFailed" title="物流进度暂时无法加载，请刷新合同后重试" type="warning" :closable="false"/>
-        <el-empty v-if="detailTab==='shipping'&&showDeliveryProgress&&!vesselsLoadFailed&&!vessels.length&&!formalSchedules.length&&!detail.shipments?.length" description="暂无实际发运或船期进度，等待物流安排"/>
+        <el-alert v-if="detailTab==='shipping' && !showDeliveryProgress" :title="$t('workflowText.recordRequestedBatchesAndNotesHereLogistics')" type="info" :closable="false" show-icon/>
+        <el-alert v-if="detailTab==='shipping' && showDeliveryProgress" :title="$t('workflowText.readOnlyDeliveryProgressLogisticsManagesShipments')" type="info" :closable="false" show-icon/>
+        <el-alert v-if="detailTab==='shipping'&&showDeliveryProgress&&!detail.shipmentProgressAvailable" :title="$t('workflowText.shipmentTotalsUnavailableRefreshToAvoidIncomplete')" type="warning" :closable="false"/>
+        <el-alert v-if="detailTab==='shipping'&&showDeliveryProgress&&vesselsLoadFailed" :title="$t('workflowText.shippingProgressUnavailableRefreshTheContract')" type="warning" :closable="false"/>
+        <el-empty v-if="detailTab==='shipping'&&showDeliveryProgress&&!vesselsLoadFailed&&!vessels.length&&!formalSchedules.length&&!detail.shipments?.length" :description="$t('workflowText.awaitingLogisticsSchedulingOrShipment')"/>
         <section v-if="showDeliveryProgress && formalSchedules.length" v-show="showDetailTab('shipping')" class="detail-section">
-          <div class="detail-section-summary"><span class="section-summary-title">物流运输进度</span><span class="section-summary-meta">{{formalSchedules.length}} 批 · 由物流模块维护，此处只读</span></div>
+          <div class="detail-section-summary"><span class="section-summary-title">{{ $t('workflowText.shippingProgress') }}</span><span class="section-summary-meta">{{formalSchedules.length}} {{ $t('workflowText.batchesManagedByLogisticsReadOnly') }}</span></div>
           <div class="detail-section-body"><el-table :data="formalSchedules" size="small">
-            <el-table-column label="批次" width="75"><template #default="{row}">第 {{row.batchNo}} 批</template></el-table-column>
-            <el-table-column label="船期 / 船名航次" min-width="210"><template #default="{row}">{{row.scheduleNo}}<div class="sub">{{row.vesselName||'—'}} / {{row.voyageNo||'—'}}</div></template></el-table-column>
-            <el-table-column label="本批货物" min-width="250"><template #default="{row}">{{row.cargoItems.map((item:FormalShippingCargo)=>`${item.productName} ${item.specification} ${formatDetailDecimal(item.quantity)} ${item.uomCode}`).join('；')||'—'}}</template></el-table-column>
-            <el-table-column label="货代 / 航线" min-width="180"><template #default="{row}">{{row.carrierForwarder||'—'}}<div class="sub">{{row.portOfLoading}} → {{row.portOfDischarge}}</div></template></el-table-column>
-            <el-table-column label="订舱号 / 提单号" min-width="170"><template #default="{row}">{{row.bookingNo||'—'}}<div class="sub">{{row.billOfLadingNo||'—'}}</div></template></el-table-column>
-            <el-table-column label="预计离港 / 到港" width="185"><template #default="{row}">{{row.etd||'—'}} → {{row.eta||'—'}}</template></el-table-column>
-            <el-table-column label="实际离港 / 到港" width="185"><template #default="{row}">{{row.atd||'—'}} → {{row.ata||'—'}}</template></el-table-column>
-            <el-table-column label="本批状态" width="100" fixed="right"><template #default="{row}">{{shippingStatusLabel(row,t)}}</template></el-table-column>
+            <el-table-column :label="$t('purchaseFulfillment.batch')" width="75"><template #default="{row}">{{ $t('workflowText.no') }} {{row.batchNo}} {{ $t('workflowText.batch') }}</template></el-table-column>
+            <el-table-column :label="$t('workflowText.scheduleVesselAndVoyage')" min-width="210"><template #default="{row}">{{row.scheduleNo}}<div class="sub">{{row.vesselName||'—'}} / {{row.voyageNo||'—'}}</div></template></el-table-column>
+            <el-table-column :label="$t('workflowText.cargoInThisBatch')" min-width="250"><template #default="{row}">{{row.cargoItems.map((item:FormalShippingCargo)=>`${item.productName} ${item.specification} ${formatDetailDecimal(item.quantity)} ${item.uomCode}`).join('；')||'—'}}</template></el-table-column>
+            <el-table-column :label="$t('workflowText.forwarderRoute')" min-width="180"><template #default="{row}">{{row.carrierForwarder||'—'}}<div class="sub">{{row.portOfLoading}} → {{row.portOfDischarge}}</div></template></el-table-column>
+            <el-table-column :label="$t('workflowText.bookingBLNo')" min-width="170"><template #default="{row}">{{row.bookingNo||'—'}}<div class="sub">{{row.billOfLadingNo||'—'}}</div></template></el-table-column>
+            <el-table-column :label="$t('workflowText.estimatedDepartureArrival')" width="185"><template #default="{row}">{{row.etd||'—'}} → {{row.eta||'—'}}</template></el-table-column>
+            <el-table-column :label="$t('workflowText.actualDepartureArrival')" width="185"><template #default="{row}">{{row.atd||'—'}} → {{row.ata||'—'}}</template></el-table-column>
+            <el-table-column :label="$t('workflowText.batchStatus')" width="100" fixed="right"><template #default="{row}">{{shippingStatusLabel(row,t)}}</template></el-table-column>
           </el-table></div>
         </section>
-        <section v-if="detailTab==='receipts'&&!auth.can('export:receipt:read')" class="detail-section"><div class="detail-section-summary"><span class="section-summary-title">收款结清状态</span></div><div class="detail-section-body"><el-tag :type="detail.receiptSettlementStatus==='SETTLED'?'success':'info'">{{detail.receiptSettlementStatus==='SETTLED'?'全部结清':detail.receiptSettlementStatus==='PENDING'?'尚未结清':'状态暂不可用'}}</el-tag><p class="sub">由财务确认最终结清结果，此处仅展示状态。</p></div></section>
-        <el-empty v-if="detailTab==='receipts'&&auth.can('export:receipt:read')&&!receiptProgress" description="暂无收款进度"/>
+        <section v-if="detailTab==='receipts'&&!auth.can('export:receipt:read')" class="detail-section"><div class="detail-section-summary"><span class="section-summary-title">{{ $t('workflowText.settlementStatus') }}</span></div><div class="detail-section-body"><el-tag :type="detail.receiptSettlementStatus==='SETTLED'?'success':'info'">{{detail.receiptSettlementStatus==='SETTLED'?$t('workflowText.fullySettled'):detail.receiptSettlementStatus==='PENDING'?$t('workflowText.outstanding'):$t('workflowText.statusUnavailable')}}</el-tag><p class="sub">{{ $t('workflowText.financeConfirmsFinalSettlementStatusIsRead') }}</p></div></section>
+        <el-empty v-if="detailTab==='receipts'&&auth.can('export:receipt:read')&&!receiptProgress" :description="$t('workflowText.noReceiptsYet')"/>
         <section v-show="showDetailTab('terms')" class="basic-info-panel">
           <div class="basic-info-heading">
-            <span class="basic-info-title">合同基本信息</span>
-            <span class="basic-info-hint">{{detail.contract.entrySource==='HISTORICAL_RECORD'?'原合同基本资料':'签约、交付与执行资料'}}</span>
+            <span class="basic-info-title">{{ $t('workflowText.contractOverview') }}</span>
+            <span class="basic-info-hint">{{detail.contract.entrySource==='HISTORICAL_RECORD'?$t('workflowText.originalContractOverview'):$t('workflowText.signingDeliveryAndFulfillment')}}</span>
           </div>
         <el-descriptions :column="2" border size="small" class="desc">
-              <el-descriptions-item v-if="detail.contract.entrySource==='HISTORICAL_RECORD'" label="合同金额">{{formatDetailDecimal(detail.version.totalAmount)}} {{detail.version.currency}}</el-descriptions-item>
-          <el-descriptions-item v-if="detail.contract.entrySource==='HISTORICAL_RECORD'" label="签订日期">{{detail.contract.signedAt?.slice(0,10)}}</el-descriptions-item>
-          <el-descriptions-item v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" label="客户联系人">{{(detail.version.customerContact??acceptedOffer?.contact)||'—'}}</el-descriptions-item>
-          <el-descriptions-item label="原合同号">{{detail.contract.externalContractNo||'—'}}</el-descriptions-item>
+              <el-descriptions-item v-if="detail.contract.entrySource==='HISTORICAL_RECORD'" :label="$t('receivableDue.manualTotal')">{{formatDetailDecimal(detail.version.totalAmount)}} {{detail.version.currency}}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.contract.entrySource==='HISTORICAL_RECORD'" :label="$t('contracts.signedDate')">{{detail.contract.signedAt?.slice(0,10)}}</el-descriptions-item>
+          <el-descriptions-item v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" :label="$t('customerArchive.contacts')">{{(detail.version.customerContact??acceptedOffer?.contact)||'—'}}</el-descriptions-item>
+          <el-descriptions-item :label="$t('contracts.externalContractNo')">{{detail.contract.externalContractNo||'—'}}</el-descriptions-item>
           <el-descriptions-item :label="t('contracts.buyer')">
             {{ detail.version.buyerName }}
             <div class="sub">{{ detail.version.buyerAddress || '—' }}</div>
@@ -280,7 +280,7 @@
           <el-descriptions-item v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" :label="t('contracts.fromQuote')">{{ detail.contract.quoteNo || '—' }}</el-descriptions-item>
           <el-descriptions-item :label="t('contracts.owner')">{{ detail.contract.salesEmployee || '—' }}</el-descriptions-item>
           <el-descriptions-item :label="t('contracts.contractSource')">
-            <el-tag size="small" effect="plain">{{ ['EXISTING_CONTRACT','HISTORICAL_RECORD'].includes(detail.contract.entrySource)?'历史合同':detail.contract.quoteNo?'客户报价生成':'手工新建合同' }}</el-tag>
+            <el-tag size="small" effect="plain">{{ ['EXISTING_CONTRACT','HISTORICAL_RECORD'].includes(detail.contract.entrySource)?$t('workflowText.historicalContract'):detail.contract.quoteNo?$t('workflowText.fromCustomerQuotation'):$t('workflowText.manuallyCreatedContract') }}</el-tag>
           </el-descriptions-item>
           <el-descriptions-item v-if="detail.contract.signatureSource" :label="t('contracts.signedVia')">
             <el-tag size="small" :type="detail.contract.signatureSource === 'PLATFORM' ? 'success' : 'warning'" effect="plain">
@@ -304,7 +304,7 @@
         <section ref="contractFilesSection" v-show="showDetailTab('terms')" class="detail-section contract-files-section" tabindex="-1" aria-labelledby="contract-files-heading">
           <div class="detail-section-summary">
             <span id="contract-files-heading" class="section-summary-title">{{ t('contracts.files') }} ({{ files.length }})</span>
-            <span class="section-summary-meta">合同拟稿、签署件及补充资料</span>
+            <span class="section-summary-meta">{{ $t('workflowText.draftsSignedCopiesAndSupportingDocuments') }}</span>
           </div>
           <div class="detail-section-body">
         <div v-if="canWrite && isMine && detail.contract.status!=='COMPLETED'" class="upload-bar">
@@ -365,10 +365,10 @@
         <section data-contract-items v-show="showDetailTab('items')" v-if="detail.contract.entrySource!=='HISTORICAL_RECORD'" class="detail-section">
           <div class="detail-section-summary">
             <span class="section-summary-title">{{ t('contracts.items') }}</span>
-            <span class="section-summary-meta">{{ detail.items.length }} 项 · {{ formatDetailDecimal(detail.version.totalAmount) }} {{ detail.version.currency }}</span>
+            <span class="section-summary-meta">{{ detail.items.length }} {{ $t('workflowText.items') }} {{ formatDetailDecimal(detail.version.totalAmount) }} {{ detail.version.currency }}</span>
           </div>
         <div class="detail-section-body">
-        <div class="items-toolbar"><el-input v-model="itemSearch" size="small" clearable placeholder="搜索产品、规格、编码或备注" aria-label="搜索合同产品"/><span>{{filteredContractItems.length}} / {{detail.items.length}} 项 · {{detail.version.currency}}</span></div>
+        <div class="items-toolbar"><el-input v-model="itemSearch" size="small" clearable :placeholder="$t('workflowText.searchProductSpecificationCodeOrNotes')" :aria-label="$t('workflowText.searchContractProducts')"/><span>{{filteredContractItems.length}} / {{detail.items.length}} {{ $t('workflowText.items') }} {{detail.version.currency}}</span></div>
         <el-table :data="pagedContractItems" max-height="clamp(220px, calc(100vh - 330px), 600px)" size="small" border stripe class="contract-items-table" row-key="lineNo">
           <el-table-column prop="lineNo" label="#" width="48" fixed/>
           <el-table-column :label="t('inquiryWorkspace.offer.productDescription')" min-width="400">
@@ -376,10 +376,10 @@
               <ComparisonSpecification :product-name="row.productName" :text="formatProductDescription(row.productName,[{key:'specification',label:t('inquiryProducts.fields.specification'),value:row.spec},{key:'remarks',label:t('inquiryProducts.fields.remarks'),value:row.remark}])" hide-name/>
             </template>
           </el-table-column>
-          <el-table-column v-if="detail.items.some(i=>i.productCode)" prop="productCode" label="产品编码" min-width="110" show-overflow-tooltip/>
+          <el-table-column v-if="detail.items.some(i=>i.productCode)" prop="productCode" :label="$t('workflowText.productCode')" min-width="110" show-overflow-tooltip/>
           <el-table-column v-if="detail.items.some(i=>i.hsCode)" prop="hsCode" :label="t('contracts.hsCode')" width="105"/>
           <el-table-column :label="t('contracts.qty')" width="100" align="right"><template #default="{row}">{{formatDetailDecimal(row.qty)}}</template></el-table-column>
-          <el-table-column prop="uomCode" label="单位" width="65"/>
+          <el-table-column prop="uomCode" :label="$t('contractRepair.unit')" width="65"/>
           <el-table-column :label="t('contracts.unitPrice')" width="115" align="right"><template #default="{row}">{{formatDetailDecimal(row.unitPrice)}}</template></el-table-column>
           <el-table-column :label="t('contracts.lineAmount')" width="125" align="right"><template #default="{row}">{{formatDetailDecimal(row.amount)}}</template></el-table-column>
         </el-table>
@@ -404,7 +404,7 @@
             {{ t('contracts.fxSnapshot') }}
             · 1 {{ detail.version.fx.baseCurrency }} = {{ detail.version.fx.rate }} {{ detail.version.currency }}
             · {{ detail.version.fx.source }} · {{ formatTime(detail.version.fx.rateAt) }}
-            <span class="hint">创建合同后保留当时的有效汇率</span>
+            <span class="hint">{{ $t('workflowText.theEffectiveExchangeRateIsFixedAt') }}</span>
           </div>
         </details>
         </div>
@@ -412,15 +412,15 @@
 
         <section v-show="showDetailTab('terms')" v-if="acceptedOffer?.transports.length" class="detail-section">
           <div class="detail-section-summary">
-            <span class="section-summary-title">售前运输参考方案</span>
-            <span class="section-summary-meta">{{ acceptedOffer.transports.length }} 个方案 · 报价成交记录，实际发运由物流安排</span>
+            <span class="section-summary-title">{{ $t('workflowText.presalesShippingOptions') }}</span>
+            <span class="section-summary-meta">{{ acceptedOffer.transports.length }} {{ $t('workflowText.optionsQuotationHistoryLogisticsArrangesShipment') }}</span>
           </div>
           <div class="detail-section-body">
           <el-table :data="acceptedOffer.transports" max-height="300" stripe>
-            <el-table-column prop="title" label="方案" min-width="120"/>
-            <el-table-column label="对客费用" min-width="150"><template #default="{row}">{{row.currency}} {{formatDetailDecimal(row.price)}}</template></el-table-column>
-            <el-table-column label="客户选择" width="110"><template #default="{row}"><el-tag :type="row.accepted?'success':'info'" effect="light">{{row.accepted?'已接受':'未选候选'}}</el-tag></template></el-table-column>
-            <el-table-column label="对应产品数量" min-width="220"><template #default="{row}"><span class="cargo-summary">{{allocatedProducts(row.quantities)||'—'}}</span></template></el-table-column>
+            <el-table-column prop="title" :label="$t('sourcingDetail.option')" min-width="120"/>
+            <el-table-column :label="$t('workflowText.customerCharge')" min-width="150"><template #default="{row}">{{row.currency}} {{formatDetailDecimal(row.price)}}</template></el-table-column>
+            <el-table-column :label="$t('workflowText.customerSelection')" width="110"><template #default="{row}"><el-tag :type="row.accepted?'success':'info'" effect="light">{{row.accepted?$t('workflowText.accepted'):$t('workflowText.noCandidateSelected')}}</el-tag></template></el-table-column>
+            <el-table-column :label="$t('workflowText.applicableQuantity')" min-width="220"><template #default="{row}"><span class="cargo-summary">{{allocatedProducts(row.quantities)||'—'}}</span></template></el-table-column>
           </el-table>
           </div>
         </section>
@@ -429,7 +429,7 @@
           <section v-show="showDetailTab('records')" class="detail-section">
             <div class="detail-section-summary">
               <span class="section-summary-title">{{ t('ownership.history') }}</span>
-              <span class="section-summary-meta">{{ transfers.length }} 条 · {{ t('ownership.historyHint') }}</span>
+              <span class="section-summary-meta">{{ transfers.length }} {{ $t('workflowText.recordsLabel') }} {{ t('ownership.historyHint') }}</span>
             </div>
             <div class="detail-section-body">
           <el-table :data="transfers" size="small">
@@ -460,7 +460,7 @@
           <section v-show="showDetailTab('shipping')" class="detail-section">
             <div class="detail-section-summary">
               <span class="section-summary-title">{{ t('contracts.shipping') }}</span>
-              <span class="section-summary-meta">{{ detail.shipments.length }} 项 · 已发货数量核对实际出运与正式船期记录，提前安排船期不计为发货</span>
+              <span class="section-summary-meta">{{ detail.shipments.length }} {{ $t('workflowText.itemsShippedQuantitiesReflectActualDeparturesAdvance') }}</span>
             </div>
             <div class="detail-section-body">
           <el-alert v-if="overShipped" type="warning" :closable="false" show-icon class="alert">
@@ -503,7 +503,7 @@
           <section v-show="showDetailTab('shipping')" class="detail-section">
             <div class="detail-section-summary">
               <span class="section-summary-title">{{ t('contracts.vessels') }}</span>
-              <span class="section-summary-meta">{{ vessels.length }} 条船期</span>
+              <span class="section-summary-meta">{{ vessels.length }} {{ $t('workflowText.schedules') }}</span>
             </div>
             <div class="detail-section-body">
           <el-table :data="vessels" size="small">
@@ -544,7 +544,7 @@
           <section v-show="showDetailTab('receipts')" class="detail-section">
             <div class="detail-section-summary">
               <span class="section-summary-title">{{ t('contracts.receipts') }}</span>
-              <span class="section-summary-meta">已收 {{ formatDetailDecimal(receiptProgress.receivedAmount) }} / 合同 {{ formatDetailDecimal(receiptProgress.totalAmount) }} {{ receiptProgress.currency }}</span>
+              <span class="section-summary-meta">{{ $t('receivableDue.figReceived') }} {{ formatDetailDecimal(receiptProgress.receivedAmount) }} {{ $t('workflowText.contract') }} {{ formatDetailDecimal(receiptProgress.totalAmount) }} {{ receiptProgress.currency }}</span>
             </div>
             <div class="detail-section-body">
           <div class="recv">
@@ -586,8 +586,8 @@
 
         <section v-show="showDetailTab('records')" v-if="canSeeApproval && approvals.length" class="detail-section approval-panel">
           <div class="detail-section-summary">
-            <span class="section-summary-title">审批进度</span>
-            <span class="section-summary-meta">{{ approvals.length }} 轮 · 上级确认及退回修改意见</span>
+            <span class="section-summary-title">{{ $t('contracts.approval') }}</span>
+            <span class="section-summary-meta">{{ approvals.length }} {{ $t('workflowText.roundsSupervisorFeedback') }}</span>
           </div>
           <div class="detail-section-body approval-body">
           <div class="approval-history">
@@ -598,7 +598,7 @@
                   <el-tag size="small" :type="instanceTagType(inst.instance.status)" effect="light">{{ t(`todos.doc.${inst.instance.status}`) }}</el-tag>
                 </div>
                 <div class="round-submission">
-                  <span>提交人 {{inst.instance.submitterName}}</span>
+                  <span>{{ $t('inquiryWorkspace.offer.submittedBy') }} {{inst.instance.submitterName}}</span>
                   <time>{{formatTime(inst.instance.submittedAt)}}</time>
                 </div>
               </div>
@@ -606,12 +606,12 @@
                 <span class="approval-marker">{{task.status==='APPROVED'?'✓':task.status==='RETURNED'||task.status==='REJECTED'?'!':'·'}}</span>
                 <div class="approval-content">
                   <div class="approval-entry-head">
-                    <strong>{{task.nodeName}}</strong>
+                    <strong>{{approvalStep(task.nodeName)}}</strong>
                     <el-tag size="small" :type="task.status==='APPROVED'?'success':task.status==='RETURNED'||task.status==='REJECTED'?'danger':'info'" effect="light">{{t(`todos.task.${task.status}`)}}</el-tag>
-                    <time>{{task.actedAt?formatTime(task.actedAt):'待处理'}}</time>
+                    <time>{{task.actedAt?formatTime(task.actedAt):$t('workflowText.pending')}}</time>
                   </div>
-                  <div class="approval-person">审批人：{{employeeName(task.assigneeId)}}</div>
-                  <div v-if="task.comment" class="approval-comment"><span>审批意见</span>{{task.comment}}</div>
+                  <div class="approval-person">{{ $t('workflowText.approver') }}{{employeeName(task.assigneeId)}}</div>
+                  <div v-if="task.comment" class="approval-comment"><span>{{ $t('workflowText.reviewComments') }}</span>{{task.comment}}</div>
                 </div>
               </div>
             </div>
@@ -622,7 +622,7 @@
         <section v-show="showDetailTab('records')" class="detail-section">
           <div class="detail-section-summary">
             <span class="section-summary-title">{{ t('contracts.versions') }}</span>
-            <span class="section-summary-meta">{{ detail.versions.length }} 个版本 · 查看已保存的历史合同记录</span>
+            <span class="section-summary-meta">{{ detail.versions.length }} {{ $t('workflowText.versionsViewSavedHistory') }}</span>
           </div>
           <div class="detail-section-body">
         <el-table :data="detail.versions" size="small" @row-click="(row: VersionRow) => openDetail(detail!.contract.id, row.id)">
@@ -659,20 +659,20 @@
       <ContractPartiesFields class="draft-parties" :model-value="termsForm" @update:model-value="Object.assign(termsForm,$event)" />
       <el-form label-position="top" size="small" class="draft-fields">
         <div class="draft-grid">
-          <el-form-item label="客户联系人" class="draft-contact">
+          <el-form-item :label="$t('customerArchive.contacts')" class="draft-contact">
             <div class="draft-choice">
-              <el-input v-model="termsForm.customerContact" placeholder="选择或填写客户联系人"
+              <el-input v-model="termsForm.customerContact" :placeholder="$t('workflowText.selectOrEnterCustomerContact')"
                 @click="draftContactMenu?.handleOpen()" @input="draftContactMenu?.handleClose()" @keydown.esc="draftContactMenu?.handleClose()" />
               <el-dropdown v-if="draftContactNames.length" ref="draftContactMenu" trigger="click" placement="bottom-start"
                 :show-arrow="false" :popper-options="draftChoicePopper" @command="termsForm.customerContact = $event">
-                <button type="button" aria-label="选择客户联系人"><span aria-hidden="true">▾</span></button>
+                <button type="button" :aria-label="$t('workflowText.selectCustomerContact')"><span aria-hidden="true">▾</span></button>
                 <template #dropdown><el-dropdown-menu>
                   <el-dropdown-item v-for="name in draftContactNames" :key="name" :command="name">{{ name }}</el-dropdown-item>
                 </el-dropdown-menu></template>
               </el-dropdown>
             </div>
           </el-form-item>
-          <el-form-item label="原合同号"><el-input v-model="termsForm.externalContractNo"/></el-form-item>
+          <el-form-item :label="$t('contracts.externalContractNo')"><el-input v-model="termsForm.externalContractNo"/></el-form-item>
 
 
           <el-form-item :label="t('contracts.portOfLoading')">
@@ -876,6 +876,8 @@
 </template>
 
 <script setup lang="ts">
+import { approvalStep } from '../lib/presetLabels'
+import { uiText } from '../i18n'
 import ComparisonSpecification from '../components/ComparisonSpecification.vue'
 import {formatProductDescription} from '../lib/productDescription'
 import ColumnFillRegion from '../components/ColumnFillRegion.vue'
@@ -1071,7 +1073,7 @@ type ChangeLine = ContractEditLine
 const STATUSES = ['DRAFT','CANCELLED','PAUSED','TERMINATING','TERMINATED','PENDING_APPROVAL', 'PENDING_SIGN', 'EXECUTING', 'COMPLETED']
 const ownerFilter=ref('')
 const filterOwners=ref<{id:string;name:string}[]>([])
-function contractStatusLabel(s:string){return ({PAUSED:'已暂停',TERMINATING:'终止待确认',TERMINATED:'已终止',DELETED:'已删除'} as Record<string,string>)[s]||t(`contracts.statuses.${s}`)}
+function contractStatusLabel(s:string){return ({PAUSED:uiText('suppliers.certificateStatus.SUSPENDED'),TERMINATING:uiText('workflowText.terminationPending'),TERMINATED:uiText('workflowText.terminated'),DELETED:uiText('bankTransactions.viewDeleted')} as Record<string,string>)[s]||t(`contracts.statuses.${s}`)}
 const INCOTERMS = ['FOB', 'CIF', 'CFR', 'EXW', 'DDP']
 // DRAFT is what we sent out, SIGNED is what came back with a signature on it.
 const FILE_KINDS = ['DRAFT', 'SIGNED', 'OTHER']
@@ -1407,7 +1409,7 @@ async function createDirect() {
     const sourceFile=directFile.value!
     const signed=await post<{fileKey:string;uploadUrl:string}>('/contracts/existing/files/presign',{fileName:sourceFile.name,contentType:sourceFile.type||'application/pdf'})
     const uploaded=await fetch(signed.uploadUrl,{method:'PUT',headers:{'Content-Type':sourceFile.type||'application/pdf'},body:sourceFile})
-    if(!uploaded.ok)throw new Error('签署文件上传失败，请重试')
+    if(!uploaded.ok)throw new Error(uiText('workflowText.signedFileUploadFailedRetry'))
     const data = await post<Detail>('/contracts/existing', {
       signedFileKey:signed.fileKey,signedFileName:sourceFile.name,
       customerId: directForm.customerId!,
@@ -1461,8 +1463,8 @@ async function loadMyConfirmation(id:string){
 }
 async function confirmContract(action:'APPROVE'|'RETURN'){
  if(!detail.value||!myConfirmationTask.value)return
- let comment='';if(!myConfirmationOverride.value&&action==='RETURN'){const r=await ElMessageBox.prompt('请说明需要修改的内容','退回修改',{inputValidator:v=>!!v?.trim()||'请填写退回原因'});comment=r.value.trim()}else if(!myConfirmationOverride.value){await ElMessageBox.confirm(detail.value.contract.status==='TERMINATING'?'同意终止这份合同？剩余履约将停止，已发生的采购、物流及账款仍需善后。':'同意这份合同，进入双方签署阶段？','上级确认')}
- await post(`/approvals/tasks/${myConfirmationTask.value}/act`,{action,comment});myConfirmationTask.value='';myConfirmationOverride.value=false;ElMessage.success(action==='RETURN'?'已退回负责销售':'已同意，合同状态正在更新');const id=detail.value.contract.id;for(let i=0;i<8;i++){await openDetail(id);if(!['PENDING_APPROVAL','TERMINATING'].includes(detail.value?.contract.status||''))break;await new Promise(r=>setTimeout(r,500))}await load()
+ let comment='';if(!myConfirmationOverride.value&&action==='RETURN'){const r=await ElMessageBox.prompt(uiText('workflowText.describeRequiredChanges'),uiText('workflowText.returnForRevision'),{inputValidator:v=>!!v?.trim()||uiText('workflowText.enterReasonForReturn')});comment=r.value.trim()}else if(!myConfirmationOverride.value){await ElMessageBox.confirm(detail.value.contract.status==='TERMINATING'?uiText('workflowText.terminateThisContractRemainingFulfillmentStopsResolve'):uiText('workflowText.approveThisContractForSigning'),uiText('workflowText.supervisorApproval'))}
+ await post(`/approvals/tasks/${myConfirmationTask.value}/act`,{action,comment});myConfirmationTask.value='';myConfirmationOverride.value=false;ElMessage.success(action==='RETURN'?uiText('workflowText.returnedToSalesOwner'):uiText('workflowText.approvedUpdatingStatus'));const id=detail.value.contract.id;for(let i=0;i<8;i++){await openDetail(id);if(!['PENDING_APPROVAL','TERMINATING'].includes(detail.value?.contract.status||''))break;await new Promise(r=>setTimeout(r,500))}await load()
 }
 function openSupplement(){if(!detail.value)return;supplementForm.externalContractNo=detail.value.contract.externalContractNo||'';supplementForm.due=detail.value.contract.receivableDueDate||'';supplementOpen.value=true}
 async function saveSupplement(){if(!detail.value)return;await put(`/contracts/${detail.value.contract.id}`,{externalContractNo:supplementForm.externalContractNo,terms:{receivableDueDate:supplementForm.due}});supplementOpen.value=false;await openDetail(detail.value.contract.id);await load()}
@@ -1915,12 +1917,12 @@ async function submit(row: { id: string }) {
     const missing=missingContractParties(current.version)
     if(missing.length||!current.version.deliveryDate){
       detail.value=current;detailOpen.value=true
-      ElMessage.warning(missing.length?`提交前请补全：${missing.join('、')}`:t('contractRepair.deliveryRequired'))
+      ElMessage.warning(missing.length?uiText('workflowText.completeBeforeSubmittingLabel', { p0: missing.join('、') }):t('contractRepair.deliveryRequired'))
       openTerms();return
     }
     const v=current.version
-    const fields=[['买方公司名称',v.buyerName],['买方公司地址',v.buyerAddress],['卖方公司名称',v.sellerName],['卖方公司地址',v.sellerAddress]]
-    try{await ElMessageBox.confirm(h('div',fields.map(([label,value])=>h('p',{style:'margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere'},[h('strong',`${label}：`),value]))),'核对合同双方信息后提交',{confirmButtonText:'确认并提交上级',cancelButtonText:'返回检查',customStyle:{width:'600px',maxWidth:'94vw'}})}catch{return}
+    const fields=[[uiText('workflowText.buyerCompanyName'),v.buyerName],[uiText('workflowText.buyerAddress'),v.buyerAddress],[uiText('workflowText.sellerCompanyName'),v.sellerName],[uiText('workflowText.sellerAddress'),v.sellerAddress]]
+    try{await ElMessageBox.confirm(h('div',fields.map(([label,value])=>h('p',{style:'margin:10px 0;white-space:pre-wrap;overflow-wrap:anywhere'},[h('strong',`${label}：`),value]))),uiText('workflowText.verifyBothPartiesBeforeSubmitting'),{confirmButtonText:uiText('workflowText.confirmAndSendToSupervisor'),cancelButtonText:uiText('inquiryWorkspace.offer.returnToReview'),customStyle:{width:'600px',maxWidth:'94vw'}})}catch{return}
     await post(`/contracts/${row.id}/submit`)
     ElMessage.success(t('contracts.submitted'))
     if(detailOpen.value)await openDetail(row.id)
@@ -1931,9 +1933,9 @@ async function submit(row: { id: string }) {
 
 async function sign(row: { id: string }) {
  try {
-  await ElMessageBox.confirm('确认双方已签署且签署合同已上传，开始执行后进入财务入账。采购和物流仍须等待财务确认执行条件。','开始执行',{confirmButtonText:'开始执行',cancelButtonText:'返回检查'})
+  await ElMessageBox.confirm(uiText('workflowText.confirmBothSignaturesAndUploadFinanceWill'),uiText('workflowText.startFulfillment'),{confirmButtonText:uiText('workflowText.startFulfillment'),cancelButtonText:uiText('inquiryWorkspace.offer.returnToReview')})
   await post(`/contracts/${row.id}/sign`, {})
-  ElMessage.success('合同已开始执行')
+  ElMessage.success(uiText('workflowText.fulfillmentStarted'))
   if (detailOpen.value) await openDetail(row.id)
   await load()
  } catch { /* Keep the contract open for correction or retry. */ }

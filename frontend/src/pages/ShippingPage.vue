@@ -20,9 +20,9 @@
             <div class="business-list-toolbar filters">
               <el-input v-model="filter.keyword" clearable :placeholder="t('shipping.searchPlaceholder')" @keyup.enter="search" @clear="search" />
               <el-select v-model="filter.status" :placeholder="t('shipping.allStatuses')">
-                <el-option value="ACTIVE" label="进行中" />
-                <el-option value="ARCHIVED" label="历史记录（已完成/已取消）" />
-                <el-option value="" label="全部状态" />
+                <el-option value="ACTIVE" :label="t('presets.inProgress')" />
+                <el-option value="ARCHIVED" :label="$t('workflowText.historyCompletedCanceled')" />
+                <el-option value="" :label="$t('inquiryWorkspace.allStatuses')" />
                 <el-option v-for="statusOption in SHIPPING_STATUSES" :key="statusOption" :value="statusOption" :label="t(`shipping.statuses.${statusOption}`)" />
               </el-select>
               <el-input v-model="filter.portOfLoading" clearable :placeholder="t('shipping.loadingPort')" />
@@ -32,8 +32,8 @@
               <el-button v-if="scheduleColumns.customized.value" link @click="scheduleColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
             </div>
             <div v-if="more" class="date-filters">
-              <span>预计离港（ETD）</span><el-date-picker v-model="filter.etdRange" type="daterange" value-format="YYYY-MM-DD" range-separator="—" />
-              <span>预计到港（ETA）</span><el-date-picker v-model="filter.etaRange" type="daterange" value-format="YYYY-MM-DD" range-separator="—" />
+              <span>{{ $t('shippingReminders.fields.expectedDeparture') }}</span><el-date-picker v-model="filter.etdRange" type="daterange" value-format="YYYY-MM-DD" range-separator="—" />
+              <span>{{ $t('shippingReminders.fields.expectedArrival') }}</span><el-date-picker v-model="filter.etaRange" type="daterange" value-format="YYYY-MM-DD" range-separator="—" />
             </div>
             <div class="table-scroll">
               <el-table class="business-list-table" :data="rows" v-loading="loading" @row-dblclick="detail">
@@ -46,7 +46,7 @@
                     <span v-else-if="column.key==='route'">{{ row.portOfLoading }} → {{ row.portOfDischarge }}</span>
                     <span v-else-if="column.key==='eta'">{{ row.eta || '—' }}</span>
                     <span v-else-if="column.key==='progress'">{{ row.currentProgress || '—' }}</span>
-                    <template v-else-if="column.key==='notice'"><el-tag v-if="departureNotice(row)" type="warning" class="change-tag">{{departureNotice(row)}}</el-tag><el-tag v-if="row.delayDays > 0" :type="row.delayDays >= 4 ? 'danger' : 'warning'" class="change-tag">到港延后 {{ row.delayDays }} 天</el-tag><el-tag v-if="row.hasTemporaryCall" type="warning" class="change-tag">临时挂港</el-tag><span v-if="!row.delayDays && !row.hasTemporaryCall && !departureNotice(row)">—</span></template>
+                    <template v-else-if="column.key==='notice'"><el-tag v-if="departureNotice(row)" type="warning" class="change-tag">{{departureNotice(row)}}</el-tag><el-tag v-if="row.delayDays > 0" :type="row.delayDays >= 4 ? 'danger' : 'warning'" class="change-tag">{{ $t('workflowText.arrivalDelayed') }} {{ row.delayDays }} {{ $t('inquiryWorkspace.offer.daysUnit') }}</el-tag><el-tag v-if="row.hasTemporaryCall" type="warning" class="change-tag">{{ $t('workflowText.unplannedPortCall') }}</el-tag><span v-if="!row.delayDays && !row.hasTemporaryCall && !departureNotice(row)">—</span></template>
                     <el-tag v-else-if="column.key==='status'" :type="statusTag(row.status)">{{ shippingStatusLabel(row,t) }}</el-tag>
                     <span v-else-if="column.key==='responsible'">{{ row.responsibleName || '—' }}</span>
                   </template>
@@ -73,6 +73,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -93,10 +94,10 @@ const scheduleColumnDefaults = computed<TableColumnDefinition[]>(() => [
   { key: 'scheduleNo', label: t('shipping.businessReference'), width: 255 },
   { key: 'customer', label: t('shipping.customer'), minWidth: 140, showOverflowTooltip: true },
   { key: 'vesselVoyage', label: t('shipping.vesselVoyage'), minWidth: 155, showOverflowTooltip: true },
-  { key: 'route', label: '路线', minWidth: 165, showOverflowTooltip: true },
-  { key: 'eta', label: '最新预计到港（ETA）', width: 170 },
-  { key: 'progress', label: '当前进度', minWidth: 140, showOverflowTooltip: true },
-  { key: 'notice', label: '提醒', minWidth: 170 },
+  { key: 'route', label: uiText('purchaseFulfillment.route'), minWidth: 165, showOverflowTooltip: true },
+  { key: 'eta', label: uiText('workflowText.latestETA'), width: 170 },
+  { key: 'progress', label: uiText('workflowText.currentProgress'), minWidth: 140, showOverflowTooltip: true },
+  { key: 'notice', label: uiText('todos.timing.REMINDER'), minWidth: 170 },
   { key: 'status', label: t('common.status'), width: 105 },
   { key: 'responsible', label: t('shipping.responsible'), width: 115, showOverflowTooltip: true },
 ])
@@ -113,10 +114,10 @@ const creatingHandoff = ref<ContractShippingHandoff>()
 const filter = reactive({ keyword: '', status: 'ACTIVE', portOfLoading: '', portOfDischarge: '', etdRange: [] as string[], etaRange: [] as string[] })
 const stats = ref<ShippingStatistics>({ inTransit: '0', arrivingWithin7Days: '0', delayed: '0', temporaryCall: '0' })
 const statItems = computed(() => [
-  { label: '运输中', value: stats.value.inTransit },
-  { label: '7天内到港', value: stats.value.arrivingWithin7Days },
-  { label: '已延误', value: stats.value.delayed },
-  { label: '临时挂港', value: stats.value.temporaryCall },
+  { label: uiText('purchaseFulfillment.shippingStatuses.IN_TRANSIT'), value: stats.value.inTransit },
+  { label: uiText('workflowText.arrivingWithin7Days'), value: stats.value.arrivingWithin7Days },
+  { label: uiText('purchaseFulfillment.shippingStatuses.DELAYED'), value: stats.value.delayed },
+  { label: uiText('workflowText.unplannedPortCall'), value: stats.value.temporaryCall },
 ])
 
 watch(dialogOpen, (value) => { if (!value) { editing.value = undefined; creatingHandoff.value = undefined } })
@@ -148,9 +149,9 @@ function departureNotice(row:ShippingSchedule){
   const target=new Date(`${row.etd}T00:00:00`);if(Number.isNaN(target.getTime()))return ''
   const today=new Date();today.setHours(0,0,0,0)
   const days=Math.round((target.getTime()-today.getTime())/86_400_000)
-  if(days<0)return `预计开船已过 ${-days} 天`
-  if(days===0)return '预计今天开船'
-  return days<=7?`预计 ${days} 天后开船`:''
+  if(days<0)return uiText('workflowText.departureOverdueByDays', { p0: -days })
+  if(days===0)return uiText('workflowText.departureExpectedToday')
+  return days<=7?uiText('workflowText.departureExpectedInDays', { p0: days }):''
 }
 function saved(schedule:ShippingSchedule) { void router.replace(`/shipping/${schedule.id}`) }
 async function handleRowAction(command:string,row:ShippingSchedule){

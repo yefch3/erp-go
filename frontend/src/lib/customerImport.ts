@@ -1,3 +1,4 @@
+import { importText } from './importText'
 import { COUNTRY_CODES, countryOptions } from './countries'
 
 export const CUSTOMER_TEMPLATE_HEADERS = ['客户代码','客户名称','客户简称','所属地区','通信地址','邮政编码','公司电话','传真号码','电子信箱','建档人','客户类型','客户等级','客户来源','分管人','联系人姓名','联系人邮箱','联系人电话','联系人手机']
@@ -97,16 +98,16 @@ export function autoMapCustomerHeaders(headers: string[], customFields: Customer
 export function customerImportMappingProblems(mapping: CustomerImportMapping, newFieldNames: Record<number, string> = {}): string[] {
   const selected = Object.values(mapping).filter(Boolean)
   const problems: string[] = []
-  if (!selected.includes('system:name')) problems.push('请选择一列作为“客户名称”')
+  if (!selected.includes('system:name')) problems.push(importText('customerName'))
   const duplicate = selected.find((field, index) => !field.startsWith('new:') && selected.indexOf(field) !== index)
-  if (duplicate) problems.push('同一个 ERP 字段只能对应一个 Excel 列')
+  if (duplicate) problems.push(importText('unique'))
   const newNames = new Set<string>()
   for (const [column, target] of Object.entries(mapping)) {
     if (!target.startsWith('new:')) continue
     const name = newFieldNames[Number(column)]?.trim()
-    if (!name) problems.push('新建的客户字段必须填写显示名称')
+    if (!name) problems.push(importText('required'))
     const normalized = normalizeCustomerHeader(name ?? '')
-    if (normalized && newNames.has(normalized)) problems.push('新建客户字段的显示名称不能重复')
+    if (normalized && newNames.has(normalized)) problems.push(importText('duplicate'))
     if (normalized) newNames.add(normalized)
   }
   return [...new Set(problems)]
@@ -180,7 +181,7 @@ export function customerTemplateProblems(headers: string[]): string[] {
   const original = CUSTOMER_TEMPLATE_HEADERS.filter(header => header !== '客户简称')
   const expected = clean.length === original.length ? original : CUSTOMER_TEMPLATE_HEADERS
   if (clean.length !== expected.length || clean.some((header, i) => header !== expected[i])) {
-    return ['Excel 格式与固定模板不一致，请下载模板后填写，不要新增、删除、改名或调整列顺序']
+    return [importText('customerTemplate')]
   }
   return []
 }
