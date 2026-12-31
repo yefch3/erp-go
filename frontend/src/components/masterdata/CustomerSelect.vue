@@ -16,7 +16,7 @@
     <el-option v-for="item in options" :key="item.id" :value="item.id" :label="customerOptionLabel(item)" />
     <template v-if="search.trim()" #footer>
       <SupplierNameCheck kind="customer" :name="search" selecting @choose="item => selectExisting(item.id)" />
-      <el-button v-if="auth.can('masterdata:customer:write')" link @click="startCreate">查找或新建客户</el-button>
+      <el-button v-if="auth.can('masterdata:customer:write')" link @click="startCreate">{{ $t('workflowText.findOrCreateCustomer') }}</el-button>
     </template>
   </el-select>
   <CreateCustomerDialog v-if="creating" v-model:open="creating" selecting :initial-name="initialName" :can-manage-owners="false" @created="selectExisting" />

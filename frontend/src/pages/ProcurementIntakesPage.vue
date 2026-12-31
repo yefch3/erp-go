@@ -6,7 +6,7 @@
         <h1>{{ t('procurementIntakes.title') }}</h1>
         <p>{{ t('procurementIntakes.subtitle') }}</p>
       </div>
-      <div class="head-actions"><el-button v-if="route.query.from" @click="router.back()">← 返回</el-button><el-button v-if="canWrite" type="primary" @click="openUpload">{{ t('procurementIntakes.manualUpload') }}</el-button></div>
+      <div class="head-actions"><el-button v-if="route.query.from" @click="router.back()">{{ $t('workflowText.back') }}</el-button><el-button v-if="canWrite" type="primary" @click="openUpload">{{ t('procurementIntakes.manualUpload') }}</el-button></div>
     </header>
 
     <section class="panel">
@@ -88,14 +88,14 @@
       <el-alert v-if="isSalesWithdrawn" type="warning" :closable="false" show-icon class="review-alert" :title="t('sourcing.withdraw.reviewBanner',{reason:detail?.returnReason||'—'})" />
       <div v-if="isReturned" class="resubmit-box">
         <el-alert type="error" :closable="false" show-icon>
-          <template #title>采购退回：{{ detail?.returnReason || '请根据退回要求补充资料' }}</template>
-          <div v-if="detail?.returnFields?.length" class="return-fields">需要补充：{{ detail.returnFields.join('、') }}</div>
+          <template #title>{{ $t('workflowText.returnedByProcurement') }}{{ detail?.returnReason || $t('workflowText.addTheRequestedInformation') }}</template>
+          <div v-if="detail?.returnFields?.length" class="return-fields">{{ $t('workflowText.requiredDetails') }}{{ detail.returnFields.join('、') }}</div>
         </el-alert>
         <label>
-          <span><i>*</i> 本次补充说明</span>
-          <el-input v-model="resubmitReason" type="textarea" :rows="3" maxlength="500" show-word-limit placeholder="请说明本次补充或修正了哪些内容；再次保存或提交时将写入变更记录" />
+          <span><i>*</i> {{ $t('workflowText.revisionNotes') }}</span>
+          <el-input v-model="resubmitReason" type="textarea" :rows="3" maxlength="500" show-word-limit :placeholder="$t('workflowText.describeAdditionsOrCorrectionsForTheNext')" />
         </label>
-        <small>再次提交将生成新的需求版本，采购可查看退回原因、本次补充说明和完整变更记录。</small>
+        <small>{{ $t('workflowText.resubmissionCreatesAVersionWithTheReturn') }}</small>
       </div>
       <div v-if="canWrite" class="review-toolbar">
         <span>{{ t('procurementIntakes.draftHint') }}</span>
@@ -130,7 +130,7 @@
         <el-button @click="detailOpen = false">{{ t('common.cancel') }}</el-button>
         <el-button v-if="canWrite" :loading="saving" @click="saveDraft">{{ t('procurementIntakes.saveDraft') }}</el-button>
         <el-tooltip v-if="canWrite" :disabled="canSubmitIntake" :content="submitBlockedReason" placement="top">
-          <span><el-button type="primary" :loading="saving" :disabled="!canSubmitIntake" @click="confirmIntake">提交采购寻源</el-button></span>
+          <span><el-button type="primary" :loading="saving" :disabled="!canSubmitIntake" @click="confirmIntake">{{ $t('workflowText.submitForSourcing') }}</el-button></span>
         </el-tooltip>
       </template>
     </el-dialog>
@@ -147,6 +147,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import SupplierNameCheck from "../components/masterdata/SupplierNameCheck.vue"
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -190,7 +191,7 @@ const addLineForm = reactive<Extracted>(emptyExtracted())
 const templateFields = ref<TemplateField[]>([])
 const fallbackFields = ['product', 'material_standard', 'grade', 'thickness', 'width', 'quantity', 'quantity_unit', 'delivery', 'port']
 const templateProperty: Record<string, string> = { material_standard: 'materialStandard', length_or_form: 'lengthOrForm', surface_requirement: 'surfaceRequirement', coil_weight: 'coilWeight', coil_id: 'coilId', payment_terms: 'paymentTerms', quantity_unit: 'quantityUnit' }
-const fallbackLabels: Record<string, string> = { product: '产品', material_standard: '材质/标准', grade: '牌号/等级', thickness: '厚度', width: '宽度', quantity: '数量', quantity_unit: '单位', delivery: '交期', port: '港口' }
+const fallbackLabels: Record<string, string> = { get product() { return uiText('inquiryWorkspace.offer.product') }, get material_standard() { return uiText('procurementIntakes.material') }, get grade() { return uiText('procurementIntakes.grade') }, get thickness() { return uiText('sourcing.reviewFields.thickness') }, get width() { return uiText('sourcing.reviewFields.width') }, get quantity() { return uiText('inquiryWorkspace.offer.quantity') }, get quantity_unit() { return uiText('contractRepair.unit') }, get delivery() { return uiText('inquiryWorkspace.offer.delivery') }, get port() { return uiText('shipping.port') } }
 const displayFields = computed(() => templateFields.value.length
   ? templateFields.value.filter((field) => !['unit_price', 'total_price'].includes(field.fieldKey)).sort((a, b) => Number(a.sortOrder) - Number(b.sortOrder)).map((field) => ({ key: field.fieldKey, label: field.displayName, required: field.isRequired }))
   : fallbackFields.map((key) => ({ key, label: fallbackLabels[key] ?? key, required: ['product', 'quantity', 'quantity_unit'].includes(key) })))
@@ -341,7 +342,7 @@ const submitMissingDetail = computed(() => activeReviewLines.value
 const submitBlockedReason = computed(() => {
   if (!activeReviewLines.value.length) return t('procurementIntakes.keepOne')
   if (submitMissingDetail.value) return t('procurementIntakes.dynamicRequiredMissing', { detail: submitMissingDetail.value })
-  if (isReturned.value && !resubmitReason.value.trim()) return '请填写本次补充说明后再提交采购寻源'
+  if (isReturned.value && !resubmitReason.value.trim()) return uiText('workflowText.addRevisionNotesBeforeSendingToProcurement')
   return ''
 })
 const canSubmitIntake = computed(() => !submitBlockedReason.value)
@@ -355,7 +356,7 @@ async function saveLine(line: IntakeLine) {
 
 async function saveDraft() {
   if (!detail.value) return
-  if (isReturned.value && !resubmitReason.value.trim()) { ElMessage.warning('请填写本次补充说明后再保存'); return }
+  if (isReturned.value && !resubmitReason.value.trim()) { ElMessage.warning(uiText('workflowText.addRevisionNotesBeforeSaving')); return }
   saving.value = true
   try {
     for (const line of detail.value.lines ?? []) await saveLine(line)
@@ -389,7 +390,7 @@ async function addLine() {
 
 async function confirmIntake() {
   if (!detail.value) return
-  if (isReturned.value && !resubmitReason.value.trim()) { ElMessage.warning('请填写本次补充说明后再提交采购寻源'); return }
+  if (isReturned.value && !resubmitReason.value.trim()) { ElMessage.warning(uiText('workflowText.addRevisionNotesBeforeSendingToProcurement')); return }
   const active = detail.value.lines?.filter((line) => line.decision !== 'SKIPPED') ?? []
   if (!active.length) { ElMessage.warning(t('procurementIntakes.keepOne')); return }
   const incomplete = active.filter((line) => missingFieldLabels(line).length > 0)
@@ -399,7 +400,7 @@ async function confirmIntake() {
     return
   }
   try {
-    await ElMessageBox.confirm('确认客户需求已经复核完整，并提交给采购开始寻源吗？', '提交采购寻源', { type: 'warning' })
+    await ElMessageBox.confirm(uiText('workflowText.confirmRequirementsAreCompleteAndSendTo'), uiText('workflowText.submitForSourcing'), { type: 'warning' })
   } catch (action) {
     // 用户取消或关闭确认框时停留在复核页；真正的异常仍交给上层处理。
     if (isDialogDismissed(action)) return
@@ -409,7 +410,7 @@ async function confirmIntake() {
   try {
     for (const line of detail.value.lines ?? []) await saveLine(line)
     await post(`/sourcing-cases/${detail.value.id}/confirm-lines`, { sourcingLineIds: active.map((line) => Number(line.id)), reason: resubmitReason.value.trim() })
-    ElMessage.success('客户需求已提交采购寻源'); detailOpen.value = false; await router.push(`/sales/inquiries/${detail.value.id}`)
+    ElMessage.success(uiText('workflowText.requirementsSentToProcurement')); detailOpen.value = false; await router.push(`/sales/inquiries/${detail.value.id}`)
   } finally { saving.value = false }
 }
 

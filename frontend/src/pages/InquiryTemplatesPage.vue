@@ -11,7 +11,7 @@
       <el-table class="business-list-table" v-loading="loading" :data="rows">
         <el-table-column :label="t('inquiryTemplates.colName')" min-width="200">
           <template #default="{ row }">
-            {{ row.name }}
+            {{ templateName(row) }}
             <el-tag v-if="row.isSystem" size="small" effect="plain" type="info">{{ t('inquiryTemplates.systemTag') }}</el-tag>
           </template>
         </el-table-column>
@@ -71,13 +71,13 @@
           />
         </el-form-item>
         <el-form-item :label="t('inquiryTemplates.fieldName')" required>
-          <el-input v-model="editor.name" style="width: 280px" />
+          <el-input :model-value="systemSource ? templateName(editor) : editor.name" @update:model-value="editor.name = $event" style="width: 280px" />
         </el-form-item>
         <el-form-item :label="t('inquiryTemplates.fieldDefault')">
           <el-switch v-model="editor.isDefault" :disabled="editor.wasDefault" />
         </el-form-item>
         <el-form-item :label="t('inquiryTemplates.fieldDescription')" class="description-item">
-          <el-input v-model="editor.description" style="width: 100%" maxlength="500" />
+          <el-input :model-value="systemSource ? templateDescription(editor.description) : editor.description" @update:model-value="editor.description = $event" style="width: 100%" maxlength="500" />
         </el-form-item>
       </el-form>
 
@@ -100,7 +100,7 @@
           </template>
         </el-table-column>
         <el-table-column :label="t('inquiryTemplates.colHeader')" min-width="150">
-          <template #default="{ row }"><el-input v-model="row.displayName" size="small" /></template>
+          <template #default="{ row }"><el-input :model-value="systemSource ? templateFieldLabel(row) : row.displayName" @update:model-value="row.displayName = $event" size="small" /></template>
         </el-table-column>
         <el-table-column :label="t('inquiryTemplates.colType')" width="115">
           <template #default="{ row }">
@@ -137,6 +137,7 @@
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
+import { templateName, templateDescription, templateFieldLabel } from '../lib/presetLabels'
 import { useI18n } from 'vue-i18n'
 import { useRouter } from 'vue-router'
 import { get, post, put } from '../api'
@@ -155,6 +156,12 @@ const loading = ref(false)
 const saving = ref(false)
 const rows = ref<InquiryTemplate[]>([])
 const editorOpen = ref(false)
+const systemSource = ref(false)
+
+function setSource(template: InquiryTemplate) {
+  systemSource.value = template.createdByName === 'system' &&
+    ['SYSTEM_DEFAULT', 'STEEL_DETAILED_DIMENSIONS'].includes(template.templateCode)
+}
 
 const editor = reactive({
   id: '',
@@ -184,6 +191,7 @@ function cloneFields(template: InquiryTemplate): TemplateField[] {
 
 async function openEdit(row: InquiryTemplate) {
   const data = await get<{ template: InquiryTemplate }>(`/inquiry-templates/${row.id}`)
+  setSource(data.template)
   Object.assign(editor, {
     id: data.template.id,
     wasDefault: data.template.isDefault,
@@ -200,6 +208,7 @@ async function openEdit(row: InquiryTemplate) {
 // 数量、单位、单价、总价），其余列按需添加；复制则以选中的模板为完整
 // 底稿。编码只在新建时可填，保存后不可改。
 async function openCreate(source?: InquiryTemplate) {
+  systemSource.value = false
   let base = source
   if (!base) {
     base = rows.value.find((row) => row.isSystem) ?? rows.value.find((row) => row.isDefault)
@@ -207,12 +216,13 @@ async function openCreate(source?: InquiryTemplate) {
   let fields: TemplateField[] = []
   if (base) {
     const data = await get<{ template: InquiryTemplate }>(`/inquiry-templates/${base.id}`)
+    setSource(data.template)
     fields = cloneFields(data.template)
   }
   if (!source) fields = fields.filter((field) => field.isCore)
   Object.assign(editor, {
     id: '', wasDefault: false, isDefault: false,
-    templateCode: '', name: base ? `${base.name} · ${t('inquiryTemplates.copySuffix')}` : '',
+    templateCode: '', name: base ? `${templateName(base)} · ${t('inquiryTemplates.copySuffix')}` : '',
     description: base?.description ?? '', fields,
   })
   editorOpen.value = true
@@ -276,14 +286,14 @@ async function save() {
 }
 
 async function makeDefault(row: InquiryTemplate) {
-  await ElMessageBox.confirm(t('inquiryTemplates.defaultConfirm', { name: row.name }), t('inquiryTemplates.makeDefault'), { type: 'warning' })
+  await ElMessageBox.confirm(t('inquiryTemplates.defaultConfirm', { name: templateName(row) }), t('inquiryTemplates.makeDefault'), { type: 'warning' })
   await post(`/inquiry-templates/${row.id}/default`)
   ElMessage.success(t('inquiryTemplates.defaultSet'))
   await load()
 }
 
 async function disableTemplate(row: InquiryTemplate) {
-  await ElMessageBox.confirm(t('inquiryTemplates.disableConfirm', { name: row.name }), t('inquiryTemplates.disable'), { type: 'warning' })
+  await ElMessageBox.confirm(t('inquiryTemplates.disableConfirm', { name: templateName(row) }), t('inquiryTemplates.disable'), { type: 'warning' })
   await post(`/inquiry-templates/${row.id}/status`, { status: 'DISABLED' })
   await load()
 }

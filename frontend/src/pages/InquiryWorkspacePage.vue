@@ -32,7 +32,7 @@
       <span v-else-if="column.key==='loadingPort'">{{row.body.loadingPort||'—'}}</span>
       <span v-else-if="column.key==='destinationPort'">{{row.body.destinationPort||'—'}}</span>
       <span v-else-if="column.key==='incoterm'">{{row.body.incoterm||'—'}}</span>
-      <span v-else-if="column.key==='quoteCount'" class="quote-progress">{{view==='PROCUREMENT'?`已提交 ${row.procurementCount} 份`:row.logisticsCount}}</span>
+      <span v-else-if="column.key==='quoteCount'" class="quote-progress">{{view==='PROCUREMENT'?$t('workflowText.submittedLabel', { p0: row.procurementCount }):row.logisticsCount}}</span>
       <span v-else-if="column.key==='submittedAt'">{{displayTime(row.submittedAt)}}</span>
       <el-tag v-else-if="column.key==='status'" effect="light" :type="department?personalQuotePresentation(row).type:inquiryListStatus(row).type">{{department?stateLabel(row):inquiryListStatus(row).label}}</el-tag>
      </template>
@@ -286,6 +286,7 @@
  </main>
 </template>
 <script setup lang="ts">
+import { templateName } from '../lib/presetLabels'
 import ColumnFillRegion from '../components/ColumnFillRegion.vue'
 import {freightPriceRanges} from '../lib/productFreight'
 import ClampedText from '../components/ClampedText.vue'
@@ -581,7 +582,7 @@ async function open(r:Inquiry){editor.value=null;detailTab.value=initialDetailTa
 async function openFromRow(row:Inquiry,_column:unknown,event:MouseEvent){const target=event.target instanceof Element?event.target:null;if(target?.closest('button,a,input,textarea,select,.el-checkbox,.el-select,.el-date-editor,.el-dropdown,.el-table__expanded-cell'))return;await open(row)}
 async function back(){if(editor.value||basicInfoEditable.value){await ElMessageBox.confirm(t('inquiryWorkspace.messages.backConfirm'),t('inquiryWorkspace.messages.notice'))}item.value=null;editor.value=null;await router.replace({query:{}});await loadList()}
 function templateSnapshot(template:InquiryTemplate):InquiryTemplateSnapshot{return{id:template.id,templateCode:template.templateCode,version:template.version,name:template.name,fields:(template.fields||[]).map(field=>({...field})).sort((a,b)=>a.sortOrder-b.sortOrder)}}
-function templateName(template:{templateCode:string;name:string}){if(template.templateCode==='SYSTEM_DEFAULT')return t('inquiryWorkspace.systemTemplates.default');if(template.templateCode==='STEEL_DETAILED_DIMENSIONS')return t('inquiryWorkspace.systemTemplates.steelDetailed');return template.name}
+
 function exportFieldName(field:{fieldKey:string;displayName:string}){const key=`inquiryProducts.fields.${field.fieldKey}`;return te(key)?t(key):field.displayName}
 function exportProducts(){
  if(!item.value?.body.products.length)return

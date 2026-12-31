@@ -56,7 +56,7 @@ function usedKeys(): Map<string, Set<string>> {
   const used = new Map<string, Set<string>>()
   for (const file of sourceFiles(SRC)) {
     const text = readFileSync(file, 'utf8')
-    for (const m of text.matchAll(/\bt\(\s*'([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)'/g)) {
+    for (const m of text.matchAll(/\b(?:t|uiText)\(\s*'([a-zA-Z][a-zA-Z0-9_]*(?:\.[a-zA-Z0-9_]+)+)'/g)) {
       const where = used.get(m[1]) ?? new Set<string>()
       where.add(file.slice(SRC.length + 1))
       used.set(m[1], where)
@@ -85,25 +85,26 @@ describe('三语言词条', () => {
     })
   }
 
-  it('已完成国际化的页面模板不再写死中文文案', () => {
-    const localizedTemplates = [
-      'App.vue',
-      'components/InquiryTodos.vue',
-      'components/InquiryProducts.vue',
-      'components/ShippingArrivalNotifications.vue',
-      'pages/FxPage.vue',
-      'pages/InquiryWorkspacePage.vue',
-      'pages/WarehouseArrivalsPage.vue',
-      'pages/WarehouseImportsPage.vue',
-      'pages/WarehouseReceiptsPage.vue',
-      'pages/WarehouseSettingsPage.vue',
-      'pages/WarehouseWorkbenchPage.vue',
-    ]
-    const remaining = localizedTemplates.flatMap((file) => {
-      const source = readFileSync(join(SRC, file), 'utf8')
-      const template = source.match(/<template>([\s\S]*?)<\/template>/)?.[1] ?? ''
-      return /[\u3400-\u9fff]/.test(template) ? [file] : []
-    })
-    expect(remaining, `这些已国际化页面又出现了写死中文：${remaining.join(', ')}`).toEqual([])
+  it('所有 Vue 模板中的静态文字、属性和表达式均使用语言包', () => {
+    const remaining: string[] = []
+    for (const file of sourceFiles(SRC).filter(path => path.endsWith('.vue'))) {
+      const source = readFileSync(file, 'utf8')
+      const template = (source.match(/<template\b[^>]*>([\s\S]*)<\/template>/)?.[1] ?? '').replace(/<!--[\s\S]*?-->/g, '')
+      if (/[\u3400-\u9fff]/.test(template)) remaining.push(file.slice(SRC.length + 1))
+    }
+    expect(remaining).toEqual([])
+  })
+
+  it('业务文案保留相同的插值参数', () => {
+    const variables = (text: string) => text.match(/\{\w+\}/g)?.sort() ?? []
+    for (const messages of [enMessages, esMessages]) {
+      for (const section of ['workflowText', 'presets', 'importValidation'] as const) {
+        const translated: Record<string, string> = messages[section]
+        for (const [key, text] of Object.entries(zhMessages[section])) {
+          expect(variables(translated[key]), key).toEqual(variables(text))
+          expect(translated[key], key).not.toMatch(/[\u3400-\u9fff]/)
+        }
+      }
+    }
   })
 })

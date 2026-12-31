@@ -11,7 +11,7 @@
           <el-radio-button value="travel">{{ t('supplierRecon.travelTab') }}</el-radio-button>
         </el-radio-group>
         <el-radio-group v-if="!isReimbursement" :model-value="isContractReview ? 'contracts' : isDone ? 'done' : 'open'" :aria-label="t('supplierRecon.supplierPaymentsTab')" size="small" @update:model-value="switchTab">
-          <el-radio-button v-if="canReviewContracts" value="contracts">待合同核验</el-radio-button>
+          <el-radio-button v-if="canReviewContracts" value="contracts">{{ $t('workflowText.pendingContractReview') }}</el-radio-button>
           <el-radio-button value="open">{{ t('supplierRecon.tabOpen') }}</el-radio-button>
           <el-radio-button value="done">{{ t('supplierRecon.tabDone') }}</el-radio-button>
         </el-radio-group>
@@ -26,12 +26,12 @@
 
     <el-dialog v-model="manualOpen" :title="t('supplierRecon.addManual')" width="min(640px, 96vw)" top="4vh" class="finance-manual-dialog" :close-on-click-modal="false" destroy-on-close>
       <el-form label-position="top" size="small">
-        <el-form-item label="业务类型"><el-radio-group v-model="manualBusinessType" @change="resetManualSource"><el-radio-button value="MANUAL">其他付款</el-radio-button><el-radio-button value="LOGISTICS">历史物流付款</el-radio-button></el-radio-group></el-form-item>
-        <el-form-item v-if="manualBusinessType==='LOGISTICS'" label="关联历史物流订单" required>
-          <el-select v-model="manualSourceId" filterable clearable :loading="historyOptionsLoading" placeholder="搜索或选择历史物流订单" style="width:100%" @change="applyHistoryOrder"><el-option v-for="item in historyOptions" :key="item.id" :value="item.id" :label="`${item.orderNo} · ${item.supplierName||'货代待补齐'}${item.contractNo?' · '+item.contractNo:''}`" /></el-select>
+        <el-form-item :label="$t('supplierRecon.businessType')"><el-radio-group v-model="manualBusinessType" @change="resetManualSource"><el-radio-button value="MANUAL">{{ $t('workflowText.otherPayments') }}</el-radio-button><el-radio-button value="LOGISTICS">{{ $t('workflowText.historicalShippingPayment') }}</el-radio-button></el-radio-group></el-form-item>
+        <el-form-item v-if="manualBusinessType==='LOGISTICS'" :label="$t('workflowText.linkHistoricalShippingOrder')" required>
+          <el-select v-model="manualSourceId" filterable clearable :loading="historyOptionsLoading" :placeholder="$t('workflowText.searchOrSelectHistoricalShippingOrder')" style="width:100%" @change="applyHistoryOrder"><el-option v-for="item in historyOptions" :key="item.id" :value="item.id" :label="`${item.orderNo} · ${item.supplierName||$t('workflowText.forwarderMissing')}${item.contractNo?' · '+item.contractNo:''}`" /></el-select>
         </el-form-item>
-        <p v-if="manualBusinessType==='LOGISTICS'" class="manual-source-hint">关联后按物流订单建账，同一订单只建一次；已有账目请直接登记付款。缺失资料可在此补齐。</p>
-        <el-form-item :label="manualBusinessType==='LOGISTICS'?'货代 / 收款方':t('supplierRecon.manualSupplier')" required>
+        <p v-if="manualBusinessType==='LOGISTICS'" class="manual-source-hint">{{ $t('workflowText.oneAccountPerOrderRecordPaymentsDirectly') }}</p>
+        <el-form-item :label="manualBusinessType==='LOGISTICS'?$t('workflowText.forwarderPayee'):t('supplierRecon.manualSupplier')" required>
           <el-select v-model="manualForm.supplierName" :disabled="manualBusinessType==='LOGISTICS' && !!selectedHistory?.supplierName" filterable allow-create default-first-option clearable :placeholder="t('supplierRecon.manualPickOrEnter')" style="width: 100%">
             <el-option v-for="name in manualSupplierOptions" :key="name" :label="name" :value="name" />
           </el-select>
@@ -42,7 +42,7 @@
           </el-select>
         </el-form-item>
         <div class="manual-grid">
-          <el-form-item :label="manualBusinessType==='LOGISTICS'?'物流总费用':t('supplierRecon.manualTotal')" required><el-input v-model="manualForm.totalAmount" :readonly="manualBusinessType==='LOGISTICS' && !!selectedHistory && !selectedHistory.amountMissing"><template #prepend><el-select v-model="manualForm.currency" :disabled="manualBusinessType==='LOGISTICS'" filterable allow-create default-first-option :placeholder="t('supplierRecon.manualCurrencyHint')" style="width: 110px"><el-option v-for="c in ['CNY','USD','EUR','GBP','JPY','CAD','AUD','HKD']" :key="c" :value="c" /></el-select></template></el-input></el-form-item>
+          <el-form-item :label="manualBusinessType==='LOGISTICS'?$t('workflowText.totalShippingCost'):t('supplierRecon.manualTotal')" required><el-input v-model="manualForm.totalAmount" :readonly="manualBusinessType==='LOGISTICS' && !!selectedHistory && !selectedHistory.amountMissing"><template #prepend><el-select v-model="manualForm.currency" :disabled="manualBusinessType==='LOGISTICS'" filterable allow-create default-first-option :placeholder="t('supplierRecon.manualCurrencyHint')" style="width: 110px"><el-option v-for="c in ['CNY','USD','EUR','GBP','JPY','CAD','AUD','HKD']" :key="c" :value="c" /></el-select></template></el-input></el-form-item>
           <el-form-item :label="t('supplierRecon.manualPaid')"><el-input v-model="manualForm.paidAmount" /></el-form-item>
         </div>
         <div class="manual-grid">
@@ -160,7 +160,7 @@
             <!-- 只有真打得开采购订单页的人才给链接。本页的主要使用者是财务，
                  而财务没有 procurement:order:read——给所有人挂链接等于每一行
                  都放了一个点下去必然 403 的入口。 -->
-            <template v-if="row.businessType==='LOGISTICS'"><span class="po-no">{{row.businessDocumentNo?t('shipping.logisticsContractNo'):'物流订单'}}：{{row.businessDocumentNo||row.poNo}}</span> <el-tag v-if="row.businessDocumentNoGenerated" size="small" type="info">{{t('shipping.systemGenerated')}}</el-tag><div v-if="row.businessDocumentNo && row.businessDocumentNo!==row.poNo" class="sub">{{t('shipping.payableReference')}}：{{row.poNo}}</div></template>
+            <template v-if="row.businessType==='LOGISTICS'"><span class="po-no">{{row.businessDocumentNo?t('shipping.logisticsContractNo'):$t('workflowText.shippingOrder')}}：{{row.businessDocumentNo||row.poNo}}</span> <el-tag v-if="row.businessDocumentNoGenerated" size="small" type="info">{{t('shipping.systemGenerated')}}</el-tag><div v-if="row.businessDocumentNo && row.businessDocumentNo!==row.poNo" class="sub">{{t('shipping.payableReference')}}：{{row.poNo}}</div></template>
             <router-link v-else-if="canOpenOrders" :to="`/purchase-orders?keyword=${row.poNo}`" class="doc-link">{{ row.poNo }}</router-link>
             <span v-else class="po-no">{{ row.poNo }}</span>
             <div class="sub">{{ row.supplierName }}</div>
@@ -273,7 +273,7 @@
 
     <el-dialog v-model="detailOpen" :title="t('supplierRecon.detailTitle')" width="min(860px, 96vw)">
       <template v-if="detailRow">
-        <p class="close-target">{{ detailRow.poNo }} · {{ detailRow.supplierName }} <el-button v-if="detailRow.businessType==='LOGISTICS' && Number(detailRow.sourceBusinessId)>0 && auth.can('shipping:schedule:read')" link type="primary" @click="openLinkedLogistics(detailRow)">查看关联物流订单</el-button></p>
+        <p class="close-target">{{ detailRow.poNo }} · {{ detailRow.supplierName }} <el-button v-if="detailRow.businessType==='LOGISTICS' && Number(detailRow.sourceBusinessId)>0 && auth.can('shipping:schedule:read')" link type="primary" @click="openLinkedLogistics(detailRow)">{{ $t('workflowText.viewLinkedShippingOrder') }}</el-button></p>
         <el-descriptions :column="3" border class="detail-summary">
           <el-descriptions-item :label="t('supplierRecon.manualTotal')">{{ detailRow.currency }} {{ detailRow.orderedAmount }}</el-descriptions-item>
           <el-descriptions-item :label="t('supplierRecon.manualPaid')">{{ detailRow.paidAmount }}</el-descriptions-item>
@@ -411,6 +411,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -452,7 +453,7 @@ async function openLinkedLogistics(row:Row){
  else await router.push({path:'/shipping/orders',query:{handoff:row.sourceBusinessId}})
 }
 async function saveManual() {
-  if(manualBusinessType.value==='LOGISTICS'&&!manualSourceId.value){ElMessage.warning('请选择关联的历史物流订单');return}
+  if(manualBusinessType.value==='LOGISTICS'&&!manualSourceId.value){ElMessage.warning(uiText('workflowText.selectHistoricalShippingOrder'));return}
   if (!manualForm.supplierName.trim() || !manualForm.orderNo.trim() || !manualForm.totalAmount.trim()) {
     ElMessage.warning(t('supplierRecon.manualRequired')); return
   }

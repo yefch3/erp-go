@@ -31,17 +31,17 @@
          逾期额单独一栏并染红——总额里混着还没到期的，那个数字安慰人，
          逾期额才是要打电话的理由。 -->
     <section v-if="canWrite" class="panel finance-release-panel">
-      <div class="release-heading"><strong>待财务放行（{{filteredFinanceQueue.length}}）</strong><el-button text @click="loadFinanceQueue()">刷新待办</el-button></div>
-      <p class="sub">客户签回后，请先核对执行条件。确认放行后，系统才向采购和物流交接实单任务。</p>
-      <el-alert v-if="financeQueueError" title="财务放行待办加载失败，请刷新重试" type="warning" :closable="false"/>
+      <div class="release-heading"><strong>{{ $t('workflowText.pendingFinancialClearance') }}{{filteredFinanceQueue.length}}）</strong><el-button text @click="loadFinanceQueue()">{{ $t('workflowText.refreshTasks') }}</el-button></div>
+      <p class="sub">{{ $t('workflowText.verifyFulfillmentTermsAfterTheCustomerSigns') }}</p>
+      <el-alert v-if="financeQueueError" :title="$t('workflowText.couldNotLoadClearanceTasksRefreshAnd')" type="warning" :closable="false"/>
       <el-table v-else-if="filteredFinanceQueue.length" :data="filteredFinanceQueue" size="small">
-        <el-table-column prop="contractNo" label="合同号" min-width="180"/>
-        <el-table-column prop="customerName" label="客户" min-width="190" show-overflow-tooltip/>
-        <el-table-column label="合同金额" width="170" align="right"><template #default="{row}">{{row.currency}} {{money(row.totalAmount)}}</template></el-table-column>
-        <el-table-column label="状态" width="140"><template #default><el-tag type="warning">待财务放行</el-tag></template></el-table-column>
-        <el-table-column label="操作" width="160"><template #default="{row}"><el-button type="primary" size="small" @click="openCondition({contractId:row.id,contractNo:row.contractNo,customerName:row.customerName})">确认执行条件</el-button></template></el-table-column>
+        <el-table-column prop="contractNo" :label="$t('receivableDue.manualContract')" min-width="180"/>
+        <el-table-column prop="customerName" :label="$t('inquiryWorkspace.customer')" min-width="190" show-overflow-tooltip/>
+        <el-table-column :label="$t('receivableDue.manualTotal')" width="170" align="right"><template #default="{row}">{{row.currency}} {{money(row.totalAmount)}}</template></el-table-column>
+        <el-table-column :label="$t('purchaseFulfillment.status')" width="140"><template #default><el-tag type="warning">{{ $t('workflowText.pendingFinancialClearanceLabel') }}</el-tag></template></el-table-column>
+        <el-table-column :label="$t('dailyPrice.actions')" width="160"><template #default="{row}"><el-button type="primary" size="small" @click="openCondition({contractId:row.id,contractNo:row.contractNo,customerName:row.customerName})">{{ $t('receivableDue.confirmExecution') }}</el-button></template></el-table-column>
       </el-table>
-      <p v-else class="sub">暂无匹配的待财务放行合同</p>
+      <p v-else class="sub">{{ $t('workflowText.noMatchingContractsAwaitingClearance') }}</p>
     </section>
     <section class="metrics">
       <div class="metric" :class="{ 'is-alarm': overdueCount > 0 }">
@@ -159,7 +159,7 @@
               <el-tag type="success" effect="light">{{ t('receivableDue.executionReady') }}</el-tag>
               <div class="sub">{{ conditionLabel(row.executionConditionType) }}</div>
             </div>
-            <div v-else class="condition-ready"><el-tag type="warning" effect="plain">待财务放行</el-tag><el-button v-if="canWrite && !row.manuallyEntered" link type="primary" @click="openCondition(row)">{{ t('receivableDue.confirmExecution') }}</el-button></div>
+            <div v-else class="condition-ready"><el-tag type="warning" effect="plain">{{ $t('workflowText.pendingFinancialClearanceLabel') }}</el-tag><el-button v-if="canWrite && !row.manuallyEntered" link type="primary" @click="openCondition(row)">{{ t('receivableDue.confirmExecution') }}</el-button></div>
           </template>
         </el-table-column>
         <el-table-column :label="t('receivableDue.owner')" min-width="100" show-overflow-tooltip>

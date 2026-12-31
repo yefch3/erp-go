@@ -236,7 +236,7 @@
                         <div class="muted">{{ approvalBizLabel(row.instance.bizType) }}</div>
                       </template>
                     </el-table-column>
-                    <el-table-column :label="t('employees.approvalNode')" prop="task.nodeName" min-width="150" />
+                    <el-table-column :label="t('employees.approvalNode')" prop="task.nodeName" min-width="150"><template #default="{ row }">{{ approvalStep(row.task.nodeName) }}</template></el-table-column>
                     <el-table-column :label="t('employees.submittedBy')" prop="instance.submitterName" min-width="120" />
                     <el-table-column :label="t('employees.waitingSince')" min-width="150">
                       <template #default="{ row }">{{ formatTime(row.task.createdAt) }}</template>
@@ -289,6 +289,7 @@
 
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue'
+import { approvalStep } from '../lib/presetLabels'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
 import { InfoFilled } from '@element-plus/icons-vue'

@@ -16,13 +16,13 @@
           <path d="M3.8 12h16.4M12 3.5c2.2 2.3 3.3 5.1 3.3 8.5S14.2 18.2 12 20.5M12 3.5C9.8 5.8 8.7 8.6 8.7 12s1.1 6.2 3.3 8.5" />
         </svg>
         <span class="lang-copy">
-          <small>Language</small>
+          <small>{{ t('presets.language') }}</small>
           <strong>{{ LOCALE_LABELS[locale as Locale] }}</strong>
         </span>
       </button>
     </template>
-    <nav class="language-flyout" aria-label="Language">
-      <div class="language-flyout-title">Language</div>
+    <nav class="language-flyout" :aria-label="t('presets.language')">
+      <div class="language-flyout-title">{{ t('presets.language') }}</div>
       <button
         v-for="(label, key) in LOCALE_LABELS"
         :key="key"
@@ -55,7 +55,7 @@ import { useI18n } from 'vue-i18n'
 import { LOCALE_LABELS, setLocale, type Locale } from '../i18n'
 
 defineProps<{ light?: boolean; sidebar?: boolean; collapsed?: boolean }>()
-const { locale } = useI18n()
+const { locale, t } = useI18n()
 const sidebarOpen = ref(false)
 
 function chooseLocale(next: Locale) {

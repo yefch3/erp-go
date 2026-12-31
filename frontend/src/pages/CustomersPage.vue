@@ -54,10 +54,10 @@
       </div>
 
       <div v-if="canManageOwners && selectedCustomers.length" class="bulk-owner-bar">
-        <span>已选择 <strong>{{ selectedCustomers.length }}</strong> 条</span>
-        <el-button type="primary" @click="openBulkOwners('ADD')">批量添加负责人</el-button>
-        <el-button @click="openBulkOwners('REMOVE')">批量移除负责人</el-button>
-        <el-button link @click="clearSelection">取消选择</el-button>
+        <span>{{ $t('workflowText.selected') }} <strong>{{ selectedCustomers.length }}</strong> {{ $t('workflowText.records') }}</span>
+        <el-button type="primary" @click="openBulkOwners('ADD')">{{ $t('workflowText.assignOwnersInBulk') }}</el-button>
+        <el-button @click="openBulkOwners('REMOVE')">{{ $t('workflowText.removeOwnersInBulk') }}</el-button>
+        <el-button link @click="clearSelection">{{ $t('masterDelete.clear') }}</el-button>
       </div>
 
       <el-table ref="customerTable" class="business-list-table customer-table" :data="customers" v-loading="loading" @selection-change="selectedCustomers=$event" @row-click="handleCustomerRowClick">
@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import MasterDataBulkDelete from '../components/MasterDataBulkDelete.vue'
 import ReorderableTableHeader from "../components/ReorderableTableHeader.vue"
 import { useTableColumnOrder } from "../composables/useTableColumnOrder"
@@ -320,7 +321,7 @@ async function deleteCustomer(row: Customer) {
       type: 'warning',
     })
   } catch { return }
-  await del(`/customers/${row.id}`, { reason: '删除客户' })
+  await del(`/customers/${row.id}`, { reason: uiText('customers.deleteTitle') })
   ElMessage.success(t('customers.deleted'))
   changeScope()
 }

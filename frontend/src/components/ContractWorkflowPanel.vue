@@ -1,39 +1,40 @@
 <template>
  <section class="workflow-panel" :class="{compact,managed:contract.entrySource!=='EXISTING_CONTRACT'}" v-loading="loading">
-  <div v-if="contract.entrySource==='EXISTING_CONTRACT'" class="workflow-heading"><strong>合同操作与记录</strong><el-button link @click="load">刷新</el-button></div>
-  <el-alert v-if="contract.status==='TERMINATING'" title="终止申请待上级确认，暂停新增履约。已发生业务继续处理善后。" type="warning" :closable="false"/>
-  <el-alert v-if="contract.status==='TERMINATED'" title="合同已终止。关联采购、运输和账款不会自动作废，请完成善后后结案。" type="warning" :closable="false"/>
-  <div v-if="contract.entrySource==='EXISTING_CONTRACT'" class="history-progress"><strong>历史接续 · {{workflow?.history.takeoverDate||'未记录接续日期'}}</strong><p>由各部门分别补录并核对历史业务。未核对完成不等于尚未采购或发运，不自动生成剩余需求。</p></div>
-  <div v-if="contract.entrySource==='EXISTING_CONTRACT'" class="operation-list"><ContractOperationButton v-for="o in contractOperations" :key="o.action" :label="o.label" :description="o.description" :disabled="!canEdit||!!unavailable(o.action)" :unavailable="!canEdit?'只有负责销售可以操作':unavailable(o.action)" :type="o.action==='terminate'||o.action==='void'?'warning':undefined" @click="perform(o.action)"/></div>
+  <div v-if="contract.entrySource==='EXISTING_CONTRACT'" class="workflow-heading"><strong>{{ $t('workflowText.contractActionsAndHistory') }}</strong><el-button link @click="load">{{ $t('platform.dlRefresh') }}</el-button></div>
+  <el-alert v-if="contract.status==='TERMINATING'" :title="$t('workflowText.terminationPendingSupervisorApprovalNewFulfillmentIs')" type="warning" :closable="false"/>
+  <el-alert v-if="contract.status==='TERMINATED'" :title="$t('workflowText.contractTerminatedRelatedPurchasesShipmentsAndBalances')" type="warning" :closable="false"/>
+  <div v-if="contract.entrySource==='EXISTING_CONTRACT'" class="history-progress"><strong>{{ $t('workflowText.historicalRecords') }} {{workflow?.history.takeoverDate||$t('workflowText.noTransitionDateRecorded')}}</strong><p>{{ $t('workflowText.eachDepartmentRecordsAndVerifiesPastTransactions') }}</p></div>
+  <div v-if="contract.entrySource==='EXISTING_CONTRACT'" class="operation-list"><ContractOperationButton v-for="o in contractOperations" :key="o.action" :label="o.label" :description="o.description" :disabled="!canEdit||!!unavailable(o.action)" :unavailable="!canEdit?$t('workflowText.onlyTheSalesOwnerCanDoThis'):unavailable(o.action)" :type="o.action==='terminate'||o.action==='void'?'warning':undefined" @click="perform(o.action)"/></div>
   <div v-else class="operation-list integrated-actions">
    <slot name="primary"/>
-   <ContractOperationButton v-for="o in (hasPrimary?[]:primaryOperations)" :key="o.action" :label="o.label" :description="o.description" type="primary" :disabled="loading || !canEdit" :unavailable="!canEdit?'只有负责销售可以操作':''" @click="perform(o.action)"/>
+   <ContractOperationButton v-for="o in (hasPrimary?[]:primaryOperations)" :key="o.action" :label="o.label" :description="o.description" type="primary" :disabled="loading || !canEdit" :unavailable="!canEdit?$t('workflowText.onlyTheSalesOwnerCanDoThis'):''" @click="perform(o.action)"/>
    <el-dropdown v-if="moreOperations.length || endOperations.length" trigger="click" placement="bottom-end" popper-class="contract-management-menu" @command="handleMore">
-    <el-button class="manage-contract-trigger" :disabled="loading">管理合同 ▾</el-button>
+    <el-button class="manage-contract-trigger" :disabled="loading">{{ $t('workflowText.manageContract') }}</el-button>
     <template #dropdown><el-dropdown-menu>
-     <li class="management-group" role="presentation">资料维护</li>
+     <li class="management-group" role="presentation">{{ $t('workflowText.editInformation') }}</li>
      <slot name="management"/>
-     <li class="management-group" role="presentation">流程处理</li>
+     <li class="management-group" role="presentation">{{ $t('workflowText.workflow') }}</li>
      <el-dropdown-item v-for="o in moreOperations" :key="o.action" :command="o.action" :disabled="!!disabledReason(o.action)"><span class="management-icon" aria-hidden="true">{{operationIcons[o.action]}}</span><div class="menu-operation"><span class="management-label">{{o.label}}</span><small v-if="disabledReason(o.action)">{{disabledReason(o.action)}}</small></div></el-dropdown-item>
-     <el-dropdown-item v-if="endOperations.length" command="end"><span class="management-icon" aria-hidden="true">✓</span><div class="menu-operation"><span class="management-label">结束合同</span><small>正常结案或提前终止</small></div><span class="management-arrow" aria-hidden="true">›</span></el-dropdown-item>
-     <li class="management-group danger-group" role="presentation">危险操作</li>
-     <el-dropdown-item command="delete" class="management-danger" :disabled="!!disabledReason('delete')"><span class="management-icon" aria-hidden="true">×</span><div class="menu-operation"><span class="management-label">删除草稿</span><small>{{disabledReason('delete')||'删除后无法恢复'}}</small></div></el-dropdown-item>
+     <el-dropdown-item v-if="endOperations.length" command="end"><span class="management-icon" aria-hidden="true">✓</span><div class="menu-operation"><span class="management-label">{{ $t('workflowText.endContract') }}</span><small>{{ $t('workflowText.closeOrTerminateEarly') }}</small></div><span class="management-arrow" aria-hidden="true">›</span></el-dropdown-item>
+     <li class="management-group danger-group" role="presentation">{{ $t('workflowText.destructiveActions') }}</li>
+     <el-dropdown-item command="delete" class="management-danger" :disabled="!!disabledReason('delete')"><span class="management-icon" aria-hidden="true">×</span><div class="menu-operation"><span class="management-label">{{ $t('workflowText.deleteDraft') }}</span><small>{{disabledReason('delete')||$t('workflowText.deletionIsPermanent')}}</small></div></el-dropdown-item>
     </el-dropdown-menu></template>
    </el-dropdown>
   </div>
-  <el-dialog v-model="endOpen" title="结束合同" width="min(540px,94vw)" append-to-body>
-   <p>请选择结束方式。合同及已发生的业务记录会保留。</p>
+  <el-dialog v-model="endOpen" :title="$t('workflowText.endContract')" width="min(540px,94vw)" append-to-body>
+   <p>{{ $t('workflowText.chooseHowToEndTheContractThe') }}</p>
    <div v-for="o in endOperations" :key="o.action" class="end-option">
-    <el-button :type="o.action==='terminate'?'warning':'primary'" :disabled="!!disabledReason(o.action)" @click="chooseEnd(o.action)">{{o.action==='complete'?'正常结案':'提前终止'}}</el-button>
+    <el-button :type="o.action==='terminate'?'warning':'primary'" :disabled="!!disabledReason(o.action)" @click="chooseEnd(o.action)">{{o.action==='complete'?$t('workflowText.closeNormally'):$t('workflowText.terminateEarly')}}</el-button>
     <p>{{o.description}}</p><p v-if="disabledReason(o.action)" class="unavailable-reason">{{disabledReason(o.action)}}</p>
    </div>
-   <template #footer><el-button @click="endOpen=false">返回</el-button></template>
+   <template #footer><el-button @click="endOpen=false">{{ $t('common.back') }}</el-button></template>
   </el-dialog>
-  <el-table v-if="contract.entrySource==='EXISTING_CONTRACT' && showRecords!==false && workflow?.actions.length" :data="workflow.actions" size="small" max-height="280"><el-table-column label="操作" width="140"><template #default="{row}">{{actionLabel(row.action)}}</template></el-table-column><el-table-column prop="reason" label="原因／核对说明" min-width="200"/><el-table-column prop="actor" label="操作人" width="110"/><el-table-column prop="at" label="时间" width="200"/></el-table>
-  <el-dialog v-model="closeOpen" title="合同结案核对" width="min(540px,94vw)" append-to-body><p>合同 {{contract.contractNo}} 结案后停止新增履约。请核对以下事项：</p><div v-for="d in departments" :key="d.key"><el-checkbox v-model="checks[d.key]">{{d.close}}</el-checkbox></div><el-input v-model="closeReason" type="textarea" :rows="3" placeholder="填写结案核对说明，包括差额、退款或无需处理的事项"/><template #footer><el-button @click="closeOpen=false">返回检查</el-button><el-button type="primary" :disabled="!checks.procurement||!checks.logistics||!checks.finance||!closeReason.trim()" :loading="loading" @click="closeContract">确认结案</el-button></template></el-dialog>
+  <el-table v-if="contract.entrySource==='EXISTING_CONTRACT' && showRecords!==false && workflow?.actions.length" :data="workflow.actions" size="small" max-height="280"><el-table-column :label="$t('dailyPrice.actions')" width="140"><template #default="{row}">{{actionLabel(row.action)}}</template></el-table-column><el-table-column prop="reason" :label="$t('workflowText.reasonReviewNotes')" min-width="200"/><el-table-column prop="actor" :label="$t('receivableDue.entryBy')" width="110"/><el-table-column prop="at" :label="$t('counterpartyMail.time')" width="200"/></el-table>
+  <el-dialog v-model="closeOpen" :title="$t('workflowText.contractClosureReview')" width="min(540px,94vw)" append-to-body><p>{{ $t('outbounds.contract') }} {{contract.contractNo}} {{ $t('workflowText.closingStopsNewFulfillmentCheckTheFollowing') }}</p><div v-for="d in departments" :key="d.key"><el-checkbox v-model="checks[d.key]">{{d.close}}</el-checkbox></div><el-input v-model="closeReason" type="textarea" :rows="3" :placeholder="$t('workflowText.explainDiscrepanciesRefundsAndItemsRequiringNo')"/><template #footer><el-button @click="closeOpen=false">{{ $t('inquiryWorkspace.offer.returnToReview') }}</el-button><el-button type="primary" :disabled="!checks.procurement||!checks.logistics||!checks.finance||!closeReason.trim()" :loading="loading" @click="closeContract">{{ $t('workflowText.confirmClosure') }}</el-button></template></el-dialog>
  </section>
 </template>
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import {computed,ref,reactive,watch} from 'vue'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import {get,post} from '../api'
@@ -43,7 +44,7 @@ const props=defineProps<{contract:{id:string;contractNo:string;status:string;ent
 const emit=defineEmits<{changed:[];change:[];deleted:[];records:[rows:{label:string;reason:string;actor:string;at:string}[]]}>()
 type Workflow={revision:number;history:{takeoverDate?:string};actions:{action:string;reason:string;actor:string;at:string}[]}
 const workflow=ref<Workflow>(),loading=ref(false),closeOpen=ref(false),closeReason=ref(''),checks=reactive<Record<string,boolean>>({procurement:false,logistics:false,finance:false})
-const departments=[{key:'procurement',label:'采购',close:'采购订单及取消、退货等事项已处理完毕'},{key:'logistics',label:'物流',close:'运输、在途货物及取消安排已处理完毕'},{key:'finance',label:'财务',close:'应收应付、收付款及退款等事项已核对处理完毕'}]
+const departments=[{key:'procurement',get label() { return uiText('execution.stageProcurement') },get close() { return uiText('workflowText.purchaseOrdersCancellationsAndReturnsResolved') }},{key:'logistics',get label() { return uiText('menu.logistics') },get close() { return uiText('workflowText.shipmentsGoodsInTransitAndCancellationsResolved') }},{key:'finance',get label() { return uiText('customerArchive.ownerRoles.FINANCE') },get close() { return uiText('workflowText.receivablesPayablesPaymentsAndRefundsReconciled') }}]
 const unavailable=(a:ContractAction)=>contractActionUnavailable(a,{...props.contract,versionStatus:props.versionStatus})
 const endOpen=ref(false)
 const operationIcons:Record<string,string>={withdraw:'↶',void:'⊘',pause:'Ⅱ',resume:'▷',change:'✎'}
@@ -51,13 +52,13 @@ const availableOperations=computed(()=>contractOperations.filter(o=>!unavailable
 const primaryOperations=computed(()=>availableOperations.value.filter(o=>['resume','change'].includes(o.action)))
 const moreOperations=computed(()=>contractOperations.filter(o=>!['complete','terminate','delete'].includes(o.action)))
 const endOperations=contractOperations.filter(o=>['complete','terminate'].includes(o.action)).reverse()
-const disabledReason=(action:ContractAction)=>!props.canEdit?'只有负责销售可以操作':action==='terminate'&&props.contract.status==='TERMINATING'?'终止申请已提交，等待上级确认':unavailable(action)
+const disabledReason=(action:ContractAction)=>!props.canEdit?uiText('workflowText.onlyTheSalesOwnerCanDoThis'):action==='terminate'&&props.contract.status==='TERMINATING'?uiText('workflowText.terminationSubmittedForSupervisorApproval'):unavailable(action)
 function handleMore(command:string){if(!command)return;if(command==='end'){endOpen.value=true;return}void perform(command as ContractAction)}
 function chooseEnd(action:ContractAction){endOpen.value=false;void perform(action)}
-function actionLabel(action:string){return contractOperations.find(o=>o.action===action)?.label||({delegate_draft_save:'代销售保存草稿',delegate_draft_submit:'代销售提交审批',handoff_save:'保存运输分批',termination_approved:'终止已同意',termination_returned:'终止已退回',termination_rejected:'终止已退回'} as Record<string,string>)[action]||action}
+function actionLabel(action:string){return contractOperations.find(o=>o.action===action)?.label||({delegate_draft_save:uiText('workflowText.saveDraftForSales'),delegate_draft_submit:uiText('workflowText.submitForSales'),handoff_save:uiText('workflowText.saveShipmentBatches'),termination_approved:uiText('workflowText.terminationApproved'),termination_returned:uiText('workflowText.terminationReturned'),termination_rejected:uiText('workflowText.terminationReturned')} as Record<string,string>)[action]||action}
 async function load(){workflow.value=await get(`/contracts/${props.contract.id}/workflow`);emit('records',workflow.value!.actions.map(a=>({...a,label:actionLabel(a.action)})))}
-async function send(action:string,reason:string,data?:unknown){if(loading.value)return;loading.value=true;try{workflow.value=await post(`/contracts/${props.contract.id}/workflow`,{action,reason,data,revision:workflow.value?.revision||1});ElMessage.success('合同操作已保存');if(action==='delete')emit('deleted');else emit('changed')}finally{loading.value=false;await load();emit('changed')}}
-async function perform(action:ContractAction){if(loading.value||disabledReason(action))return;if(action==='change'){emit('change');return}if(action==='complete'){checks.procurement=false;checks.logistics=false;checks.finance=false;closeReason.value='';closeOpen.value=true;return}const o=contractOperations.find(o=>o.action===action)!;try{const r=await ElMessageBox.prompt(`${props.contract.contractNo}：${o.description} 请填写原因。`,o.label,{inputType:'textarea',inputValidator:v=>!!v?.trim()||'请填写原因',confirmButtonText:o.label,cancelButtonText:'返回检查',type:'warning'});await send(action,r.value.trim())}catch(e){if(e!=='cancel'&&e!=='close')throw e}}
+async function send(action:string,reason:string,data?:unknown){if(loading.value)return;loading.value=true;try{workflow.value=await post(`/contracts/${props.contract.id}/workflow`,{action,reason,data,revision:workflow.value?.revision||1});ElMessage.success(uiText('workflowText.contractActionSaved'));if(action==='delete')emit('deleted');else emit('changed')}finally{loading.value=false;await load();emit('changed')}}
+async function perform(action:ContractAction){if(loading.value||disabledReason(action))return;if(action==='change'){emit('change');return}if(action==='complete'){checks.procurement=false;checks.logistics=false;checks.finance=false;closeReason.value='';closeOpen.value=true;return}const o=contractOperations.find(o=>o.action===action)!;try{const r=await ElMessageBox.prompt(uiText('workflowText.enterAReason', { p0: props.contract.contractNo, p1: o.description }),o.label,{inputType:'textarea',inputValidator:v=>!!v?.trim()||uiText('shipping.reasonRequired'),confirmButtonText:o.label,cancelButtonText:uiText('inquiryWorkspace.offer.returnToReview'),type:'warning'});await send(action,r.value.trim())}catch(e){if(e!=='cancel'&&e!=='close')throw e}}
 async function closeContract(){await send('complete',closeReason.value,checks);closeOpen.value=false}
 watch(()=>[props.contract.id,props.contract.status,props.versionStatus],load,{immediate:true})
 </script>

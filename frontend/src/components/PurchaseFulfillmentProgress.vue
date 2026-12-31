@@ -1,39 +1,39 @@
 <template>
  <div class="fulfillment-progress">
-  <section class="fulfillment-overview" aria-label="整体进度">
+  <section class="fulfillment-overview" :aria-label="$t('workflowText.overallProgress')">
    <span v-for="metric in metrics" :key="metric.key" class="progress-metric">
     {{ metric.label }} <b>{{ totals.map(row => number(row[metric.key]) + ' ' + row.unit).join(' / ') || '—' }}</b>
    </span>
-   <span class="progress-quality" role="status">质检状态：{{ quality.loading ? '加载中' : quality.failed ? '加载失败' : quality.status }}<span v-if="nextAction"> · {{ nextAction }}</span></span>
-   <el-button link type="primary" size="small" :loading="loading" :title="updated ? '更新于 ' + updated + ' · 15秒自动刷新' : undefined" @click="refreshAll">刷新进度</el-button>
+   <span class="progress-quality" role="status">{{ $t('workflowText.inspectionStatus') }}{{ quality.loading ? $t('workflowText.loadingLabel') : quality.failed ? $t('workflowText.loadFailed') : quality.status }}<span v-if="nextAction"> · {{ nextAction }}</span></span>
+   <el-button link type="primary" size="small" :loading="loading" :title="updated ? $t('workflowText.updated') + updated + $t('workflowText.refreshesEvery15S') : undefined" @click="refreshAll">{{ $t('purchaseFulfillment.refresh') }}</el-button>
   </section>
   <slot name="supplier" />
   <PurchaseQualityPanel compact ref="qualityPanel" :order-id="orderId" :can-request="canRequest" :request-hint="requestHint" :auto-refresh="false" :show-refresh="false" @state-change="quality=$event" @request="emit('request')"/>
   <section class="progress-section delivery-section">
    <div class="delivery-heading">
-    <h3>{{isWarehouse?'实际入库':'实际交货'}}</h3>
+    <h3>{{isWarehouse?$t('workflowText.received'):$t('workflowText.delivered')}}</h3>
     <span v-if="!deliveryError">{{deliveryStateLabel}}</span>
-    <el-button v-if="canManageDelivery&&deliveryState!=='fullyDelivered'" size="small" type="primary" :disabled="!quality.passed||quality.failed||quality.loading" @click="deliveryOpen=true">登记交货</el-button>
+    <el-button v-if="canManageDelivery&&deliveryState!=='fullyDelivered'" size="small" type="primary" :disabled="!quality.passed||quality.failed||quality.loading" @click="deliveryOpen=true">{{ $t('workflowText.recordDelivery') }}</el-button>
    </div>
-   <el-alert v-if="deliveryError" title="交货进度加载失败，请刷新重试" type="error" :closable="false"/>
+   <el-alert v-if="deliveryError" :title="$t('purchaseFulfillment.deliveryError')" type="error" :closable="false"/>
    <template v-else>
     <details v-if="goods.length" class="delivery-lines">
-     <summary>{{ isWarehouse ? '入库明细' : '交货明细' }}（{{goods.length}}）</summary>
+     <summary>{{ isWarehouse ? $t('workflowText.receiptDetails') : $t('workflowText.deliveryDetails') }}（{{goods.length}}）</summary>
     <el-table :data="goods" size="small">
-     <el-table-column prop="productName" label="产品" min-width="230" show-overflow-tooltip/><el-table-column prop="spec" label="规格" min-width="140" show-overflow-tooltip/>
-     <el-table-column label="采购数量" width="125" align="right"><template #default="{row}">{{number(row.qty)}} {{row.uomCode}}</template></el-table-column>
-     <el-table-column :label="isWarehouse?'已入库':'已交货'" width="125" align="right"><template #default="{row}">{{number(row.receivedQty)}} {{row.uomCode}}</template></el-table-column>
-     <el-table-column :label="isWarehouse?'待入库':'待交货'" width="125" align="right"><template #default="{row}">{{number(Math.max(0,Number(row.qty)-Number(row.receivedQty)))}} {{row.uomCode}}</template></el-table-column>
+     <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="230" show-overflow-tooltip/><el-table-column prop="spec" :label="$t('quality.sourceSpec')" min-width="140" show-overflow-tooltip/>
+     <el-table-column :label="$t('purchaseFulfillment.quantity')" width="125" align="right"><template #default="{row}">{{number(row.qty)}} {{row.uomCode}}</template></el-table-column>
+     <el-table-column :label="isWarehouse?$t('purchaseFulfillment.completeWarehouse'):$t('purchaseFulfillment.completeDelivery')" width="125" align="right"><template #default="{row}">{{number(row.receivedQty)}} {{row.uomCode}}</template></el-table-column>
+     <el-table-column :label="isWarehouse?$t('purchaseFulfillment.warehousePending'):$t('purchaseFulfillment.remaining')" width="125" align="right"><template #default="{row}">{{number(Math.max(0,Number(row.qty)-Number(row.receivedQty)))}} {{row.uomCode}}</template></el-table-column>
     </el-table>
     </details>
-    <div v-if="receipts.length" class="records-title">{{isWarehouse?'入库批次':'交货批次'}} <span>{{receipts.length}} 笔</span></div>
-    <el-table v-if="receipts.length" :data="receipts" size="small" empty-text="尚未登记交货" class="receipt-history">
-     <el-table-column prop="receiptNo" label="交货记录" min-width="175" show-overflow-tooltip/><el-table-column label="实际日期" width="115"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt?.slice(0,10)||'—'}}</template></el-table-column>
-     <el-table-column label="数量" width="130" align="right"><template #default="{row}">{{number(row.totalQty)}} {{totals.length===1?totals[0].unit:'（多单位合计）'}}</template></el-table-column>
-     <el-table-column prop="operatorName" label="登记人" min-width="130" show-overflow-tooltip/><el-table-column prop="remark" label="交接说明" min-width="150" show-overflow-tooltip/>
-     <el-table-column label="凭据" min-width="150"><template #default="{row}"><el-button v-for="file in row.proofFiles" :key="file.id" link type="primary" class="proof-link" @click="previewProof(file)">{{file.fileName}}</el-button><span v-if="!row.proofFiles?.length">—</span></template></el-table-column>
+    <div v-if="receipts.length" class="records-title">{{isWarehouse?$t('workflowText.receiptBatch'):$t('workflowText.deliveryBatch')}} <span>{{receipts.length}} {{ $t('workflowText.transactions') }}</span></div>
+    <el-table v-if="receipts.length" :data="receipts" size="small" :empty-text="$t('purchaseFulfillment.noReceipts')" class="receipt-history">
+     <el-table-column prop="receiptNo" :label="$t('purchaseFulfillment.receiptNo')" min-width="175" show-overflow-tooltip/><el-table-column :label="$t('orders.actualDate')" width="115"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt?.slice(0,10)||'—'}}</template></el-table-column>
+     <el-table-column :label="$t('inquiryWorkspace.offer.quantity')" width="130" align="right"><template #default="{row}">{{number(row.totalQty)}} {{totals.length===1?totals[0].unit:$t('workflowText.multipleUnits')}}</template></el-table-column>
+     <el-table-column prop="operatorName" :label="$t('purchaseFulfillment.reportedBy')" min-width="130" show-overflow-tooltip/><el-table-column prop="remark" :label="$t('workflowText.handoverNotesLabel')" min-width="150" show-overflow-tooltip/>
+     <el-table-column :label="$t('workflowText.supportingDocuments')" min-width="150"><template #default="{row}"><el-button v-for="file in row.proofFiles" :key="file.id" link type="primary" class="proof-link" @click="previewProof(file)">{{file.fileName}}</el-button><span v-if="!row.proofFiles?.length">—</span></template></el-table-column>
     </el-table>
-    <p v-if="isWarehouse" class="progress-hint">由仓库实际收货记录更新。</p>
+    <p v-if="isWarehouse" class="progress-hint">{{ $t('workflowText.updatedFromWarehouseReceipts') }}</p>
    </template>
   </section>
   <PurchaseDeliveryDialog v-model="deliveryOpen" :order-id="orderId" @saved="deliverySaved"/>
@@ -41,6 +41,7 @@
  </div>
 </template>
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import {computed,onUnmounted,ref,watch} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {ElMessage} from 'element-plus'
@@ -59,26 +60,26 @@ type Proof={id:string;fileName:string}
 type Receipt={receiptNo:string;receivedAt:string;actualDeliveryDate:string;totalQty:string;operatorName:string;remark:string;proofFiles:Proof[]}
 const goods=ref<Goods[]>([]),receipts=ref<Receipt[]>([])
 const loading=ref(false),deliveryError=ref(false),updated=ref('')
-const qualityPanel=ref<InstanceType<typeof PurchaseQualityPanel>|null>(null),quality=ref({passed:false,status:'加载中',failed:false,loading:true})
+const qualityPanel=ref<InstanceType<typeof PurchaseQualityPanel>|null>(null),quality=ref({passed:false,status:uiText('workflowText.loadingLabel'),failed:false,loading:true})
 const totals=computed(()=>deliveryError.value?[]:fulfillmentTotals(goods.value))
 const isWarehouse=ref(false),deliveryOpen=ref(false),orderStatus=ref(''),closedAt=ref('')
-const metrics=computed(()=>[{key:'ordered',label:'采购总量'},{key:'delivered',label:isWarehouse.value?'已入库':'已交货'},{key:'remaining',label:isWarehouse.value?'待入库':'待交货'}] as const)
+const metrics=computed(()=>[{key:'ordered',label:uiText('workflowText.totalPurchased')},{key:'delivered',label:isWarehouse.value?uiText('purchaseFulfillment.completeWarehouse'):uiText('purchaseFulfillment.completeDelivery')},{key:'remaining',label:isWarehouse.value?uiText('purchaseFulfillment.warehousePending'):uiText('purchaseFulfillment.remaining')}] as const)
 let generation=0,alive=true
 const deliveryState=computed(()=>goods.value.length&&goods.value.every(row=>Number(row.qty)>0&&Number(row.receivedQty)>=Number(row.qty))?'fullyDelivered':goods.value.some(row=>Number(row.receivedQty)>0)?'partiallyDelivered':'undelivered')
 const canManageDelivery=computed(()=>!deliveryError.value&&!isWarehouse.value&&auth.can('procurement:order:write')&&!closedAt.value&&['ORDERED','PARTIALLY_RECEIVED','RECEIVED'].includes(orderStatus.value))
 const nextAction=computed(()=>{
- if(loading.value||quality.value.loading)return '正在核对采购、质检和交货进度…'
- if(deliveryError.value||quality.value.failed)return '部分进度加载失败，请刷新核对后继续。'
- if(closedAt.value||orderStatus.value==='CLOSED')return '采购单已结案，以下为履约记录。'
- if(orderStatus.value==='CANCELLED')return '采购单已取消，以下为历史记录。'
- if(!goods.value.length)return '暂无采购明细。'
- if(!quality.value.passed)return isWarehouse.value?'合格后可入库':'合格后可登记交货'
+ if(loading.value||quality.value.loading)return uiText('workflowText.checkingProcurementInspectionAndDelivery')
+ if(deliveryError.value||quality.value.failed)return uiText('workflowText.progressIncompleteRefreshBeforeContinuing')
+ if(closedAt.value||orderStatus.value==='CLOSED')return uiText('workflowText.orderClosedFulfillmentHistoryBelow')
+ if(orderStatus.value==='CANCELLED')return uiText('workflowText.orderCanceledHistoryBelow')
+ if(!goods.value.length)return uiText('workflowText.noPurchaseLines')
+ if(!quality.value.passed)return isWarehouse.value?uiText('workflowText.warehouseReceiptAfterApproval'):uiText('workflowText.recordDeliveryAfterApproval')
  return ''
 })
 const deliveryStateLabel=computed(()=>deliveryState.value==='undelivered'?t('purchaseFulfillment.undelivered'):t(deliveryStatusKey({status:deliveryState.value==='fullyDelivered'?'RECEIVED':'PARTIALLY_RECEIVED',fulfillmentMode:isWarehouse.value?'WAREHOUSE':'DIRECT_SHIP'})))
 async function deliverySaved(){await refreshAll();emit('delivery-saved')}
 const previewOpen=ref(false),previewBlob=ref<Blob|null>(null),previewName=ref('')
-async function previewProof(file:Proof){try{const result=await download(`/purchase-orders/${props.orderId}/receipt-proofs/${file.id}/download`);previewName.value=file.fileName;previewBlob.value=result.blob;previewOpen.value=true}catch{ElMessage.error('交货凭据读取失败，请重试')}}
+async function previewProof(file:Proof){try{const result=await download(`/purchase-orders/${props.orderId}/receipt-proofs/${file.id}/download`);previewName.value=file.fileName;previewBlob.value=result.blob;previewOpen.value=true}catch{ElMessage.error(uiText('workflowText.couldNotLoadProofOfDeliveryRetry'))}}
 async function refreshAll(){await Promise.all([load(),qualityPanel.value?.refresh()])}
 async function load(){
  const id=props.orderId,request=++generation;loading.value=true
@@ -95,7 +96,7 @@ async function load(){
   if(alive&&request===generation){updated.value=new Date().toLocaleTimeString('zh-CN',{hour12:false});loading.value=false}
  }
 }
-watch(()=>props.orderId,()=>{goods.value=[];receipts.value=[];updated.value='';quality.value={passed:false,status:'加载中',failed:false,loading:true};previewOpen.value=false;void load()},{immediate:true})
+watch(()=>props.orderId,()=>{goods.value=[];receipts.value=[];updated.value='';quality.value={passed:false,status:uiText('workflowText.loadingLabel'),failed:false,loading:true};previewOpen.value=false;void load()},{immediate:true})
 const timer=setInterval(()=>{if(!loading.value)void refreshAll()},15000)
 onUnmounted(()=>{alive=false;generation++;clearInterval(timer)})
 </script>

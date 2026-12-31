@@ -54,9 +54,9 @@
             v-for="template in excelTemplates"
             :key="template.id"
             :value="template.id"
-            :label="`${template.name} (v${template.version})`"
+            :label="`${templateName(template)} (v${template.version})`"
           >
-            <span>{{ template.name }} (v{{ template.version }})</span>
+            <span>{{ templateName(template) }} (v{{ template.version }})</span>
             <el-tag v-if="template.isDefault" size="small" type="success" effect="plain" style="margin-left: 8px">
               {{ t('emails.defaultTemplate') }}
             </el-tag>
@@ -92,7 +92,7 @@
         <div class="excel-model">
           <template v-if="excelResult.model">{{ t('emails.generatedBy', { model: excelResult.model }) }}</template>
           <template v-else>{{ t('emails.excelDirectNote') }}</template>
-          <span v-if="excelResult.model && selectedExcelTemplate"> · {{ t('emails.excelTemplateUsed', { name: selectedExcelTemplate.name, version: selectedExcelTemplate.version }) }}</span>
+          <span v-if="excelResult.model && selectedExcelTemplate"> · {{ t('emails.excelTemplateUsed', { name: templateName(selectedExcelTemplate), version: selectedExcelTemplate.version }) }}</span>
         </div>
         <el-alert
           v-if="missingQuantityRowsForTransfer.length"
@@ -177,6 +177,7 @@ import {
   serverMessageOf,
   type ExcelResult,
 } from '../lib/excelJobResult'
+import { templateName } from '../lib/presetLabels'
 import type { InquiryTemplate } from '../lib/inquiryTemplates'
 import { useAuthStore } from '../stores/auth'
 

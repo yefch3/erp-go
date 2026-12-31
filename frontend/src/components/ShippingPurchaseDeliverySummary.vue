@@ -1,16 +1,16 @@
 <template>
   <section v-if="!hideEmpty || items.length || failed || loading" class="purchase-delivery-summary" v-loading="loading">
-    <div class="summary-heading"><h3>工厂交货情况</h3><el-button size="small" :loading="loading" @click="load">刷新交货情况</el-button></div>
-    <p>由采购确认后同步，只读展示相关采购单累计交货数量，不代表本批装船数量。</p>
-    <el-alert v-if="failed" title="工厂交货情况加载失败，请重试" type="error" :closable="false"/>
-    <el-table v-else :data="items" size="small" empty-text="暂无关联的直发采购单">
-      <el-table-column prop="poNo" label="采购单" min-width="155"/>
+    <div class="summary-heading"><h3>{{ $t('workflowText.factoryDeliveries') }}</h3><el-button size="small" :loading="loading" @click="load">{{ $t('workflowText.refreshDeliveries') }}</el-button></div>
+    <p>{{ $t('workflowText.readOnlyTotalsConfirmedByProcurementAcross') }}</p>
+    <el-alert v-if="failed" :title="$t('workflowText.couldNotLoadFactoryDeliveriesRetry')" type="error" :closable="false"/>
+    <el-table v-else :data="items" size="small" :empty-text="$t('workflowText.noLinkedDirectShipmentOrders')">
+      <el-table-column prop="poNo" :label="$t('menu.purchaseOrders')" min-width="155"/>
       <el-table-column prop="supplierName" :label="t('purchaseOrderContext.supplier')" min-width="155"/>
-      <el-table-column prop="productName" label="产品" min-width="190" show-overflow-tooltip/>
-      <el-table-column label="采购数量" width="115" align="right"><template #default="{row}">{{row.qty}} {{row.uomCode}}</template></el-table-column>
-      <el-table-column label="工厂已交" width="115" align="right"><template #default="{row}">{{row.deliveredQty}} {{row.uomCode}}</template></el-table-column>
-      <el-table-column label="剩余" width="110" align="right"><template #default="{row}">{{Math.max(0,Number(row.qty)-Number(row.deliveredQty))}} {{row.uomCode}}</template></el-table-column>
-      <el-table-column label="操作" width="110"><template #default="{row}"><el-button link type="primary" @click="selectedId=row.orderId;opened=true">查看交货记录</el-button></template></el-table-column>
+      <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="190" show-overflow-tooltip/>
+      <el-table-column :label="$t('purchaseFulfillment.quantity')" width="115" align="right"><template #default="{row}">{{row.qty}} {{row.uomCode}}</template></el-table-column>
+      <el-table-column :label="$t('workflowText.deliveredByFactory')" width="115" align="right"><template #default="{row}">{{row.deliveredQty}} {{row.uomCode}}</template></el-table-column>
+      <el-table-column :label="$t('contracts.remaining')" width="110" align="right"><template #default="{row}">{{Math.max(0,Number(row.qty)-Number(row.deliveredQty))}} {{row.uomCode}}</template></el-table-column>
+      <el-table-column :label="$t('dailyPrice.actions')" width="110"><template #default="{row}"><el-button link type="primary" @click="selectedId=row.orderId;opened=true">{{ $t('workflowText.viewDeliveryHistory') }}</el-button></template></el-table-column>
     </el-table>
     <PurchaseDeliveryDialog v-model="opened" :order-id="selectedId" read-only/>
   </section>

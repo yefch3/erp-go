@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, nextTick, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useRouter } from 'vue-router'
@@ -285,7 +286,7 @@ async function save() {
       const name = fields.nameZh.trim() || fields.nameEn.trim()
       for (const fullName of checkedNames.value) {
         const match=await get<{exists:boolean}>('/suppliers/name-match',{name:fullName})
-        if(match.exists){error.value='该公司已建档，请在公司名称下方打开档案或申请共同负责';jump('profile');return}
+        if(match.exists){error.value=uiText('workflowText.companyRegisteredOpenItsRecordOrRequest');jump('profile');return}
       }
       const { candidates } = await get<{ candidates?: DuplicateCandidate[] }>('/suppliers/duplicates', { name, tax_id: fields.taxId })
       try { await confirmPossibleDuplicates(candidates || [], t) } catch { return }

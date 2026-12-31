@@ -19,7 +19,7 @@
     />
     <template #footer v-if="search.trim() && !disabled">
       <SupplierNameCheck :name="search" selecting @choose="choose"/>
-      <el-button v-if="auth.can('masterdata:supplier:write')" link @click="startCreate">查找或新建供应商</el-button>
+      <el-button v-if="auth.can('masterdata:supplier:write')" link @click="startCreate">{{ $t('workflowText.findOrCreateSupplier') }}</el-button>
     </template>
   </el-select>
   <CreateSupplierDialog v-if="createOpen" v-model:open="createOpen" selecting :initial-name="initialName"

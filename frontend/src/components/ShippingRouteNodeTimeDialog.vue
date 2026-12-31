@@ -1,23 +1,23 @@
 <template>
   <el-dialog v-model="open" :title="`${dialogTitle} · ${node.portName}`" width="640px" destroy-on-close>
     <el-alert
-      :title="`以下时间均按 ${node.timezone || '港口当地时区'} 填写；原始预计时间和每次修改会自动保留。`"
+      :title="$t('workflowText.enterTimesInOriginalEstimatesAndAll', { p0: node.timezone || $t('workflowText.localPortTime') })"
       type="info"
       :closable="false"
       show-icon
       class="hint"
     />
     <el-form :model="form" label-width="180px">
-      <el-form-item v-if="showArrival" label="原始预计到港（ETA）">
+      <el-form-item v-if="showArrival" :label="$t('workflowText.originalETA')">
         <span class="original-time">{{ formatTime(node.originalEtaAt) }}</span>
       </el-form-item>
-      <el-form-item v-if="showArrival" label="最新预计到港（ETA）">
+      <el-form-item v-if="showArrival" :label="$t('workflowText.latestETA')">
         <el-date-picker v-model="form.latestEtaAt" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DD HH:mm" clearable style="width:100%" />
       </el-form-item>
-      <el-form-item v-if="showDeparture" label="原始预计离港（ETD）">
+      <el-form-item v-if="showDeparture" :label="$t('workflowText.originalETD')">
         <span class="original-time">{{ formatTime(node.originalEtdAt) }}</span>
       </el-form-item>
-      <el-form-item v-if="showDeparture" label="最新预计离港（ETD）">
+      <el-form-item v-if="showDeparture" :label="$t('workflowText.latestETD')">
         <el-date-picker v-model="form.latestEtdAt" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DD HH:mm" clearable style="width:100%" />
       </el-form-item>
       <el-divider content-position="left">{{ actualSectionTitle }}</el-divider>
@@ -27,24 +27,25 @@
         :closable="false"
         class="hint"
       />
-      <el-form-item v-if="showArrival" label="实际到港（ATA）">
+      <el-form-item v-if="showArrival" :label="$t('workflowText.actualArrivalATA')">
         <el-date-picker v-model="form.actualArrivalAt" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DD HH:mm" clearable style="width:100%" />
       </el-form-item>
-      <el-form-item v-if="showDeparture" label="实际离港（ATD）">
+      <el-form-item v-if="showDeparture" :label="$t('workflowText.actualDepartureATDLabel')">
         <el-date-picker v-model="form.actualDepartureAt" type="datetime" format="YYYY-MM-DD HH:mm" value-format="YYYY-MM-DD HH:mm" clearable style="width:100%" />
       </el-form-item>
-      <el-form-item label="备注">
+      <el-form-item :label="$t('customerArchive.remark')">
         <el-input v-model="form.note" type="textarea" :rows="2" />
       </el-form-item>
     </el-form>
     <template #footer>
-      <el-button @click="open=false">取消</el-button>
-      <el-button type="primary" :loading="saving" @click="save">保存时间</el-button>
+      <el-button @click="open=false">{{ $t('masterDelete.close') }}</el-button>
+      <el-button type="primary" :loading="saving" @click="save">{{ $t('emails.savedAt') }}</el-button>
     </template>
   </el-dialog>
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, reactive, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { post } from '../api'
@@ -62,13 +63,13 @@ const open = computed({ get: () => props.modelValue, set: value => emit('update:
 const saving = ref(false)
 const showArrival = computed(() => true)
 const showDeparture = computed(() => props.node.nodeType !== 'DESTINATION')
-const dialogTitle = computed(() => props.node.nodeType === 'ORIGIN' ? '编辑起运港时间' : props.node.nodeType === 'DESTINATION' ? '编辑目的港到港时间' : '编辑中转港时间')
-const actualSectionTitle = computed(() => props.node.nodeType === 'DESTINATION' ? '实际到港' : '实际到港与离港')
+const dialogTitle = computed(() => props.node.nodeType === 'ORIGIN' ? uiText('workflowText.editOriginTimes') : props.node.nodeType === 'DESTINATION' ? uiText('workflowText.editDestinationArrival') : uiText('workflowText.editTransshipmentTimes'))
+const actualSectionTitle = computed(() => props.node.nodeType === 'DESTINATION' ? uiText('purchaseFulfillment.ata') : uiText('workflowText.actualArrivalAndDeparture'))
 const actualHint = computed(() => props.node.nodeType === 'ORIGIN'
-  ? '记录船舶抵达起运港和离开起运港的时间；填写实际离港后，船期将进入运输中。'
+  ? uiText('workflowText.recordArrivalAndDepartureAtOriginActual')
   : props.node.nodeType === 'DESTINATION'
-    ? '填写实际到港时间后，船期将标记为已到港；清空后系统会重新计算进度。'
-    : '填写中转港实际到港和离港时间；系统会据此重新计算当前进度。')
+    ? uiText('workflowText.actualArrivalMarksTheShipmentAsArrived')
+    : uiText('workflowText.enterActualArrivalAndDepartureAtTransshipment'))
 const form = reactive({ latestEtaAt: '', latestEtdAt: '', actualArrivalAt: '', actualDepartureAt: '', note: '' })
 
 function formatTime(value: string) {
@@ -111,10 +112,10 @@ async function save() {
       latestEtdAt: showDeparture.value ? toInstant(form.latestEtdAt) : props.node.latestEtdAt,
       actualArrivalAt: showArrival.value ? toInstant(form.actualArrivalAt) : props.node.actualArrivalAt,
       actualDepartureAt: showDeparture.value ? toInstant(form.actualDepartureAt) : props.node.actualDepartureAt,
-      reason: `${dialogTitle.value}（系统记录）`,
+      reason: uiText('workflowText.systemRecord', { p0: dialogTitle.value }),
       note: form.note,
     })
-    ElMessage.success('港口时间已更新，变更记录已保存')
+    ElMessage.success(uiText('workflowText.portTimesUpdatedAndChangesSaved'))
     open.value = false
     emit('saved')
   } finally {

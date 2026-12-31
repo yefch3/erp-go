@@ -1,55 +1,56 @@
 <template>
-  <el-dialog :model-value="modelValue" :title="orderId ? '补齐历史采购单' : '补录历史采购单'" width="min(1100px, 96vw)" top="5vh" class="historical-order-dialog" :close-on-click-modal="false" @update:model-value="emit('update:modelValue', $event)">
-    <el-alert :closable="false" type="info" title="补录以前已下达、仍需继续执行的采购单。供应商可留空，建单后可在“补齐资料 / 价格”中补填。确认后进入已下单；不会自动登记收货或付款。采购员默认是你自己，也可以选真正负责这张单的同事，保存后这张单就归对方。" />
+  <el-dialog :model-value="modelValue" :title="orderId ? $t('workflowText.completeHistoricalPurchaseOrder') : $t('workflowText.recordHistoricalPurchaseOrder')" width="min(1100px, 96vw)" top="5vh" class="historical-order-dialog" :close-on-click-modal="false" @update:model-value="emit('update:modelValue', $event)">
+    <el-alert :closable="false" type="info" :title="$t('workflowText.recordAPreviousPurchaseOrderThatIs')" />
     <el-form label-position="top" size="small" class="history-form" v-loading="loading">
-      <el-form-item label="原采购单号"><el-input v-model="form.poNo" :disabled="!!savedId" maxlength="50" placeholder="留空自动生成" /></el-form-item>
-      <el-form-item label="供应商（选填）">
+      <el-form-item :label="$t('historicalShipping.poNo')"><el-input v-model="form.poNo" :disabled="!!savedId" maxlength="50" :placeholder="$t('orders.autoCode')" /></el-form-item>
+      <el-form-item :label="$t('workflowText.supplierOptional')">
         <SupplierSelect
           v-if="props.modelValue"
           :model-value="form.supplierId"
           :pinned-option="pinnedSupplier"
           :disabled="loading || !canReadSuppliers || (confirmed && !!savedSupplierId)"
-          placeholder="可留空，建单后补填"
-          aria-label="供应商（选填）"
+          :placeholder="$t('workflowText.canBeAddedLater')"
+          :aria-label="$t('workflowText.supplierOptional')"
           @update:model-value="form.supplierId = String($event || '')"
         />
       </el-form-item>
-      <el-form-item label="工厂合同号（选填）"><el-input v-model="form.factoryContractNo" clearable /></el-form-item>
-      <el-form-item label="原下单日期" required><el-date-picker v-model="form.originalDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
-      <el-form-item label="币种"><el-select v-model="form.currency" filterable allow-create style="width:100%"><el-option v-for="c in ['CNY','USD','EUR','GBP','JPY']" :key="c" :value="c" /></el-select></el-form-item>
-      <el-form-item label="预计到货日期"><el-date-picker v-model="form.expectedDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
-      <el-form-item label="采购员"><el-select v-if="buyerChoices.length" v-model="buyerId" filterable :disabled="saving" style="width:100%"><el-option v-for="o in buyerChoices" :key="o.value" :value="o.value" :label="o.label" /></el-select><el-input v-else :model-value="buyerName" disabled /></el-form-item>
-      <el-form-item label="总金额"><el-input :model-value="totalAmount" disabled /></el-form-item>
+      <el-form-item :label="$t('workflowText.factoryContractNoOptional')"><el-input v-model="form.factoryContractNo" clearable /></el-form-item>
+      <el-form-item :label="$t('workflowText.originalOrderDate')" required><el-date-picker v-model="form.originalDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
+      <el-form-item :label="$t('bankTransactions.currency')"><el-select v-model="form.currency" filterable allow-create style="width:100%"><el-option v-for="c in ['CNY','USD','EUR','GBP','JPY']" :key="c" :value="c" /></el-select></el-form-item>
+      <el-form-item :label="$t('workflowText.expectedArrival')"><el-date-picker v-model="form.expectedDate" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item>
+      <el-form-item :label="$t('supplierRecon.buyer')"><el-select v-if="buyerChoices.length" v-model="buyerId" filterable :disabled="saving" style="width:100%"><el-option v-for="o in buyerChoices" :key="o.value" :value="o.value" :label="o.label" /></el-select><el-input v-else :model-value="buyerName" disabled /></el-form-item>
+      <el-form-item :label="$t('workflowText.totalAmount')"><el-input :model-value="totalAmount" disabled /></el-form-item>
       <el-form-item :label="t('historicalShipping.optionalContract')" class="history-trade-field"><el-input v-model="form.exportContractNo" maxlength="50" :placeholder="t('historicalShipping.contractPlaceholder')" /></el-form-item>
       <el-form-item :label="t('historicalShipping.optionalPort')" class="history-trade-field"><el-input v-model="form.destinationPort" maxlength="200" :placeholder="t('historicalShipping.portPlaceholder')" /></el-form-item>
     </el-form>
     <div v-if="!confirmed" class="history-tools">
-      <el-button size="small" :disabled="saving || importing" @click="downloadTemplate">下载 Excel 模板</el-button>
-      <el-button size="small" :loading="importing" :disabled="saving || loading" @click="excelInput?.click()">导入 Excel</el-button>
+      <el-button size="small" :disabled="saving || importing" @click="downloadTemplate">{{ $t('workflowText.downloadExcelTemplate') }}</el-button>
+      <el-button size="small" :loading="importing" :disabled="saving || loading" @click="excelInput?.click()">{{ $t('workflowText.importExcel') }}</el-button>
       <input ref="excelInput" type="file" accept=".xlsx,.xls" hidden @change="importExcel" />
-      <span>导入产品明细，追加到当前表单；检查后再保存。</span>
+      <span>{{ $t('workflowText.importedLinesWillBeAppendedReviewBefore') }}</span>
     </div>
     <el-alert v-if="importMessage" :title="importMessage" :type="importErrors.length ? 'warning' : 'success'" :closable="true" @close="importMessage=''" />
-    <details v-if="importMessage && importErrors.length" class="history-tools"><summary>查看未导入的行（{{importErrors.length}}）</summary><div><div v-for="error in importErrors" :key="error">{{error}}</div></div></details>
+    <details v-if="importMessage && importErrors.length" class="history-tools"><summary>{{ $t('workflowText.viewSkippedRows') }}{{importErrors.length}}）</summary><div><div v-for="error in importErrors" :key="error">{{error}}</div></div></details>
     <ColumnFillRegion :rows="form.lines" :fields="[{key:'spec',column:1},{key:'qty',column:2},{key:'uom',column:3},{key:'unitPrice',column:4}]" :editable="!confirmed">
     <el-table :data="form.lines" class="history-lines" size="small" max-height="380">
-      <el-table-column label="产品名称 *" min-width="165"><template #default="{row}"><el-select  :model-value="row.productId !== '0' ? row.productId : row.productName" filterable allow-create default-first-option :disabled="confirmed" size="small" placeholder="选择产品或输入历史名称" @change="(value:string)=>chooseProduct(row,value)"><el-option v-if="row.productId!=='0' && !products.some(p=>p.id===row.productId)" :value="row.productId" :label="row.productName" /><el-option v-for="p in products" :key="p.id" :value="p.id" :label="`${p.code} · ${p.name}`" /></el-select></template></el-table-column>
-      <el-table-column label="规格" min-width="170"><template #default="{row}"><el-input v-model="row.spec" :disabled="confirmed" size="small" maxlength="300" /></template></el-table-column>
-      <el-table-column label="本次下单 *" width="110"><template #default="{row}"><el-input v-model="row.qty" :disabled="confirmed" size="small" /></template></el-table-column>
-      <el-table-column label="单位 *" width="95"><template #default="{row}"><el-input v-model="row.uom" :disabled="confirmed" size="small" maxlength="32" placeholder="MT/PCS" /></template></el-table-column>
-      <el-table-column label="单价" width="120"><template #default="{row}"><el-input v-model="row.unitPrice" size="small" placeholder="未填写" /></template></el-table-column>
-      <el-table-column label="金额" width="120"><template #default="{row}">{{ amount(row) }}</template></el-table-column>
-      <el-table-column v-if="!confirmed" width="65"><template #default="{$index}"><el-button link type="danger" @click="form.lines.splice($index,1)">移除</el-button></template></el-table-column>
+      <el-table-column :label="$t('workflowText.productNameLabel')" min-width="165"><template #default="{row}"><el-select  :model-value="row.productId !== '0' ? row.productId : row.productName" filterable allow-create default-first-option :disabled="confirmed" size="small" :placeholder="$t('workflowText.selectAProductOrEnterItsFormer')" @change="(value:string)=>chooseProduct(row,value)"><el-option v-if="row.productId!=='0' && !products.some(p=>p.id===row.productId)" :value="row.productId" :label="row.productName" /><el-option v-for="p in products" :key="p.id" :value="p.id" :label="`${p.code} · ${p.name}`" /></el-select></template></el-table-column>
+      <el-table-column :label="$t('quality.sourceSpec')" min-width="170"><template #default="{row}"><el-input v-model="row.spec" :disabled="confirmed" size="small" maxlength="300" /></template></el-table-column>
+      <el-table-column :label="$t('workflowText.orderQuantity')" width="110"><template #default="{row}"><el-input v-model="row.qty" :disabled="confirmed" size="small" /></template></el-table-column>
+      <el-table-column :label="$t('workflowText.unit')" width="95"><template #default="{row}"><el-input v-model="row.uom" :disabled="confirmed" size="small" maxlength="32" placeholder="MT/PCS" /></template></el-table-column>
+      <el-table-column :label="$t('inquiryWorkspace.quotes.bulkFillRate')" width="120"><template #default="{row}"><el-input v-model="row.unitPrice" size="small" :placeholder="$t('shipping.unfilledTerm')" /></template></el-table-column>
+      <el-table-column :label="$t('supplierRecon.entryAmount')" width="120"><template #default="{row}">{{ amount(row) }}</template></el-table-column>
+      <el-table-column v-if="!confirmed" width="65"><template #default="{$index}"><el-button link type="danger" @click="form.lines.splice($index,1)">{{ $t('quality.removeFile') }}</el-button></template></el-table-column>
     </el-table>
     </ColumnFillRegion>
-    <div class="history-tools"><el-button v-if="!confirmed" size="small" @click="form.lines.push(blankLine())">添加产品</el-button><span>供应商和价格可后补，补齐前不能登记到货或付款。</span></div>
-    <el-input v-model="form.remark" type="textarea" :rows="2" placeholder="备注（选填）" />
-    <div class="history-tools"><label>原合同 / 订单附件（单个不超过 10 MB） <input type="file" multiple @change="selectFiles" /></label></div>
-    <div v-for="f in files" :key="f.id" class="history-file">{{f.fileName}} <el-button link type="primary" @click="downloadFile(f)">下载</el-button></div>
-    <template #footer><el-button :disabled="saving" @click="emit('update:modelValue',false)">取消</el-button><el-button v-if="!confirmed" :loading="saving" @click="save(false)">保存草稿</el-button><el-button type="primary" :loading="saving" :disabled="loading" @click="save(true)">{{ confirmed ? '保存资料' : '确认补录' }}</el-button></template>
+    <div class="history-tools"><el-button v-if="!confirmed" size="small" @click="form.lines.push(blankLine())">{{ $t('inquiryWorkspace.detail.addProduct') }}</el-button><span>{{ $t('workflowText.addTheSupplierAndPricesBeforeRecording') }}</span></div>
+    <el-input v-model="form.remark" type="textarea" :rows="2" :placeholder="$t('receivableDue.closeNote')" />
+    <div class="history-tools"><label>{{ $t('workflowText.originalContractOrderFilesUpTo10') }} <input type="file" multiple @change="selectFiles" /></label></div>
+    <div v-for="f in files" :key="f.id" class="history-file">{{f.fileName}} <el-button link type="primary" @click="downloadFile(f)">{{ $t('quality.downloadFile') }}</el-button></div>
+    <template #footer><el-button :disabled="saving" @click="emit('update:modelValue',false)">{{ $t('masterDelete.close') }}</el-button><el-button v-if="!confirmed" :loading="saving" @click="save(false)">{{ $t('inquiryWorkspace.detail.saveDraft') }}</el-button><el-button type="primary" :loading="saving" :disabled="loading" @click="save(true)">{{ confirmed ? $t('workflowText.saveDetails') : $t('workflowText.confirmEntry') }}</el-button></template>
   </el-dialog>
 </template>
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -91,29 +92,29 @@ watch(()=>props.modelValue,async open=>{if(!open)return;importMessage.value='';i
  }finally{loading.value=false}})
 function chooseProduct(l:Line,value:string){const p=products.value.find(p=>p.id===value);l.productId=p?.id||'0';l.productName=p?.name||value;if(p?.baseUomCode)l.uom=p.baseUomCode}
 const totalAmount=computed(()=>form.lines.some(l=>l.unitPrice.trim()===""||!Number.isFinite(Number(l.qty)*Number(l.unitPrice)))?"":form.currency+" "+form.lines.reduce((sum,l)=>sum+Number(l.qty)*Number(l.unitPrice),0).toFixed(2))
-function amount(l:Line){return l.unitPrice.trim()===''||!Number.isFinite(Number(l.qty)*Number(l.unitPrice))?'未填写':(Number(l.qty)*Number(l.unitPrice)).toFixed(2)}
-function selectFiles(e:Event){const selected=Array.from((e.target as HTMLInputElement).files||[]);if(selected.some(f=>f.size>10*1024*1024)){ElMessage.warning('单个附件不能超过 10 MB');return}pendingFiles.value=selected}
+function amount(l:Line){return l.unitPrice.trim()===''||!Number.isFinite(Number(l.qty)*Number(l.unitPrice))?uiText('shipping.unfilledTerm'):(Number(l.qty)*Number(l.unitPrice)).toFixed(2)}
+function selectFiles(e:Event){const selected=Array.from((e.target as HTMLInputElement).files||[]);if(selected.some(f=>f.size>10*1024*1024)){ElMessage.warning(uiText('workflowText.maximum10MBPerFile'));return}pendingFiles.value=selected}
 async function downloadFile(f:{id:string;fileName:string}){const r=await download(`/purchase-orders/${savedId.value}/draft-files/${f.id}/download`);saveBlob(r.blob,r.fileName||f.fileName)}
 async function base64(f:File){const bytes=new Uint8Array(await f.arrayBuffer());let text='';for(let i=0;i<bytes.length;i+=8192)text+=String.fromCharCode(...bytes.subarray(i,i+8192));return btoa(text)}
 async function downloadTemplate(){
  const XLSX=await import('xlsx')
  const sheet=XLSX.utils.aoa_to_sheet([historicalLineHeaders])
  sheet['!cols']=[{wch:22},{wch:25},{wch:35},{wch:18},{wch:12},{wch:18}]
- const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,'产品明细')
- saveBlob(new Blob([XLSX.write(book,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),'历史采购单产品明细模板.xlsx')
+ const book=XLSX.utils.book_new();XLSX.utils.book_append_sheet(book,sheet,uiText('inquiryWorkspace.list.productDetails'))
+ saveBlob(new Blob([XLSX.write(book,{type:'array',bookType:'xlsx'})],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'}),uiText('workflowText.historicalPurchaseLinesXlsx'))
 }
 async function importExcel(e:Event){
  const input=e.target as HTMLInputElement,file=input.files?.[0];input.value=''
  if(!file||confirmed.value||saving.value)return
- if(!/\.(xlsx|xls)$/i.test(file.name)||file.size>10*1024*1024){ElMessage.warning('请选择不超过 10 MB 的 Excel 文件');return}
+ if(!/\.(xlsx|xls)$/i.test(file.name)||file.size>10*1024*1024){ElMessage.warning(uiText('workflowText.selectAnExcelFileUpTo10'));return}
  importing.value=true;importErrors.value=[];importMessage.value=''
  try{
  const XLSX=await import('xlsx'),book=XLSX.read(await file.arrayBuffer(),{type:'array',sheetRows:502})
- const sheet=book.Sheets[book.SheetNames[0]];if(!sheet)throw new Error('Excel 没有可读取的工作表')
+ const sheet=book.Sheets[book.SheetNames[0]];if(!sheet)throw new Error(uiText('workflowText.noReadableWorksheets'))
  const result=parseHistoricalLines(XLSX.utils.sheet_to_json<unknown[]>(sheet,{header:1,defval:'',raw:true}))
  const existing=form.lines.filter(l=>l.productName.trim()||l.spec.trim()||l.qty.trim()||l.uom.trim()||l.unitPrice.trim())
  const range=sheet['!fullref']||sheet['!ref']||'A1'
- if(XLSX.utils.decode_range(range).e.r>500||existing.length+result.lines.length>500)throw new Error('一张采购单最多 500 条明细，请拆分文件后导入。')
+ if(XLSX.utils.decode_range(range).e.r>500||existing.length+result.lines.length>500)throw new Error(uiText('workflowText.limitOf500LinesPerOrderSplit'))
  const added:Line[]=[]
  result.lines.forEach(l=>{
  const matches=products.value.filter(p=>l.productCode?p.code===l.productCode:p.name===l.productName)
@@ -123,13 +124,13 @@ async function importExcel(e:Event){
  })
  if(added.length)form.lines=[...existing,...added]
  importErrors.value=result.errors
- importMessage.value=`已导入 ${added.length} 行${result.errors.length ? `，${result.errors.length} 行未导入` : ''}。请检查后保存。`
- }catch(error){ElMessage.error(error instanceof Error?error.message:'Excel 读取失败，请检查文件格式')}finally{importing.value=false}
+ importMessage.value=uiText('workflowText.importedRowsReviewAndSave', { p0: added.length, p1: result.errors.length ? uiText('workflowText.skipped', { p0: result.errors.length }) : '' })
+ }catch(error){ElMessage.error(error instanceof Error?error.message:uiText('workflowText.cannotReadExcelCheckTheFormat'))}finally{importing.value=false}
 }
 async function save(confirm:boolean){
  if(importing.value)return
- if(!form.originalDate||!form.lines.length||form.lines.some(l=>!l.productName.trim()||!l.uom.trim()||!(Number(l.qty)>0))){ElMessage.warning('请填写原下单日期及产品名称、数量和单位');return}
- if(confirm&&!confirmed.value){try{await ElMessageBox.confirm('确认这是以前已经下达的采购单？补录后将进入已下单。','确认补录',{type:'warning'})}catch{return}}
+ if(!form.originalDate||!form.lines.length||form.lines.some(l=>!l.productName.trim()||!l.uom.trim()||!(Number(l.qty)>0))){ElMessage.warning(uiText('workflowText.enterOriginalOrderDateProductQuantityAnd'));return}
+ if(confirm&&!confirmed.value){try{await ElMessageBox.confirm(uiText('workflowText.confirmThisPriorOrderAndMarkIt'),uiText('workflowText.confirmEntry'),{type:'warning'})}catch{return}}
  saving.value=true
  try{
  // Save first so failed uploads can be retried against this same draft.
@@ -142,7 +143,7 @@ async function save(confirm:boolean){
  let handedTo='',handoverFailed=false
  if(isBuyerChange(buyerId.value,savedBuyerId.value)){try{handedTo=(await put<{buyerName:string}>(`/purchase-orders/${r.id}/buyer`,{buyerId:buyerId.value},quietErrors)).buyerName;savedBuyerId.value=buyerId.value}catch(err){handoverFailed=true;ElMessage.warning({message:t('orderBuyer.assignFailed',{reason:buyerChangeFailure(err,t('orderBuyer.failed'))}),duration:9000})}}
  // 草稿交出去之后，录入人多半就看不到它了：提示里明说「之后由对方继续补录」，免得回头找不到自己的草稿。
- if(!handoverFailed)ElMessage.success(handedTo?t(r.status==='DRAFT'?'orderBuyer.draftAssignedAfterSave':'orderBuyer.assignedAfterSave',{name:handedTo}):(confirm?'采购单已保存':'草稿已保存'))
+ if(!handoverFailed)ElMessage.success(handedTo?t(r.status==='DRAFT'?'orderBuyer.draftAssignedAfterSave':'orderBuyer.assignedAfterSave',{name:handedTo}):(confirm?uiText('workflowText.purchaseOrderSaved'):uiText('emails.draftSaved')))
  emit('saved',r.status);emit('update:modelValue',false)
  }finally{saving.value=false}
 }

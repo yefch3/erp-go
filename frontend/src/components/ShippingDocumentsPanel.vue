@@ -2,52 +2,52 @@
   <div class="documents-panel">
     <div class="documents-head">
       <div>
-        <strong>合同与单证附件</strong>
-        <span class="hint">文件保存在私有存储中；新版本不会覆盖旧版本</span>
+        <strong>{{ $t('workflowText.contractsAndShippingDocuments') }}</strong>
+        <span class="hint">{{ $t('workflowText.filesArePrivateAllVersionsAreRetained') }}</span>
       </div>
-      <el-button v-if="canUpload" type="primary" @click="openUpload()">上传单证</el-button>
+      <el-button v-if="canUpload" type="primary" @click="openUpload()">{{ $t('workflowText.uploadDocument') }}</el-button>
     </div>
 
-    <el-alert v-if="!canView" type="warning" :closable="false" title="当前账号没有查看船期单证的权限" />
-    <el-table v-else v-loading="loading" :data="documents" empty-text="暂无单证附件">
-      <el-table-column label="分类" width="150">
+    <el-alert v-if="!canView" type="warning" :closable="false" :title="$t('workflowText.youCannotViewShippingDocuments')" />
+    <el-table v-else v-loading="loading" :data="documents" :empty-text="$t('workflowText.noShippingDocuments')">
+      <el-table-column :label="$t('products.category')" width="150">
         <template #default="{ row }">{{ categoryText(row.category) }}</template>
       </el-table-column>
-      <el-table-column prop="fileName" label="文件名" min-width="220" />
-      <el-table-column label="版本" width="75">
+      <el-table-column prop="fileName" :label="$t('quality.fileName')" min-width="220" />
+      <el-table-column :label="$t('inquiryWorkspace.offer.version')" width="75">
         <template #default="{ row }">v{{ row.version }}</template>
       </el-table-column>
-      <el-table-column label="大小" width="90">
+      <el-table-column :label="$t('products.fileSize')" width="90">
         <template #default="{ row }">{{ formatSize(row.fileSize) }}</template>
       </el-table-column>
-      <el-table-column label="上传信息" width="190">
+      <el-table-column :label="$t('workflowText.uploadDetails')" width="190">
         <template #default="{ row }">
           <div>{{ row.uploadedByName || '—' }}</div>
           <small class="hint">{{ formatTime(row.uploadedAt) }}</small>
         </template>
       </el-table-column>
-      <el-table-column prop="remark" label="备注" min-width="150" show-overflow-tooltip />
-      <el-table-column label="状态" width="90">
+      <el-table-column prop="remark" :label="$t('customerArchive.remark')" min-width="150" show-overflow-tooltip />
+      <el-table-column :label="$t('purchaseFulfillment.status')" width="90">
         <template #default="{ row }">
-          <el-tooltip v-if="row.status === 'VOIDED'" :content="`原因：${row.voidReason || '—'}`">
-            <el-tag type="info">已作废</el-tag>
+          <el-tooltip v-if="row.status === 'VOIDED'" :content="$t('workflowText.reason', { p0: row.voidReason || '—' })">
+            <el-tag type="info">{{ $t('orders.statuses.CANCELLED') }}</el-tag>
           </el-tooltip>
-          <el-tag v-else type="success">有效</el-tag>
+          <el-tag v-else type="success">{{ $t('suppliers.certificateStatus.VALID') }}</el-tag>
         </template>
       </el-table-column>
-      <el-table-column label="操作" width="285" fixed="right">
+      <el-table-column :label="$t('dailyPrice.actions')" width="285" fixed="right">
         <template #default="{ row }">
-          <el-button v-if="canPreview(row)" link type="primary" @click="access(row, 'preview')">预览</el-button>
-          <el-button v-if="canDownload" link type="primary" @click="access(row, 'download')">下载</el-button>
-          <el-button v-if="canUpload" link type="primary" @click="openUpload(row)">上传新版本</el-button>
-          <el-button v-if="canInvalidate && row.status === 'ACTIVE'" link type="danger" @click="invalidate(row)">作废</el-button>
+          <el-button v-if="canPreview(row)" link type="primary" @click="access(row, 'preview')">{{ $t('quality.previewFile') }}</el-button>
+          <el-button v-if="canDownload" link type="primary" @click="access(row, 'download')">{{ $t('quality.downloadFile') }}</el-button>
+          <el-button v-if="canUpload" link type="primary" @click="openUpload(row)">{{ $t('workflowText.uploadNewVersion') }}</el-button>
+          <el-button v-if="canInvalidate && row.status === 'ACTIVE'" link type="danger" @click="invalidate(row)">{{ $t('contracts.cancel') }}</el-button>
         </template>
       </el-table-column>
     </el-table>
 
     <el-dialog
       v-model="uploadOpen"
-      :title="form.replacesDocumentId ? '上传单证新版本' : '上传新单证'"
+      :title="form.replacesDocumentId ? $t('workflowText.uploadNewDocumentVersion') : $t('workflowText.uploadNewDocument')"
       width="min(560px, 94vw)"
       :close-on-click-modal="!uploading"
       :close-on-press-escape="!uploading"
@@ -55,24 +55,24 @@
       destroy-on-close
     >
       <el-form label-width="100px" :disabled="uploading || !!uploadedKey">
-		<el-alert v-if="form.replacesDocumentId" type="info" :closable="false" show-icon title="新文件将成为下一版本，原版本仍会保留" style="margin-bottom:16px" />
-        <el-form-item label="文件分类" required>
+		<el-alert v-if="form.replacesDocumentId" type="info" :closable="false" show-icon :title="$t('workflowText.theNewFileBecomesTheNextVersion')" style="margin-bottom:16px" />
+        <el-form-item :label="$t('workflowText.fileCategory')" required>
           <el-select v-model="form.category" style="width:100%">
             <el-option v-for="item in categories" :key="item.value" :label="item.label" :value="item.value" />
           </el-select>
         </el-form-item>
-        <el-form-item label="选择文件" required>
+        <el-form-item :label="$t('partyDocuments.chooseFile')" required>
           <input type="file" accept=".pdf,.doc,.docx,.xls,.xlsx,.png,.jpg,.jpeg" :disabled="uploading || !!uploadedKey" @change="selectFile" />
         </el-form-item>
-        <el-form-item label="备注">
+        <el-form-item :label="$t('customerArchive.remark')">
           <el-input v-model="form.remark" type="textarea" :rows="3" maxlength="500" show-word-limit />
         </el-form-item>
       </el-form>
       <el-alert v-if="uploadError" :title="uploadError" type="error" :closable="false" show-icon />
       <template #footer>
-        <el-button :disabled="uploading" @click="uploadOpen=false">取消</el-button>
+        <el-button :disabled="uploading" @click="uploadOpen=false">{{ $t('masterDelete.close') }}</el-button>
         <el-button type="primary" :loading="uploading" @click="upload">
-          {{ stage ? uploadStageLabels[stage] : uploadedKey ? '重试登记' : '上传' }}
+          {{ stage ? uploadStageLabels[stage] : uploadedKey ? $t('workflowText.retryRegistration') : $t('workflowText.upload') }}
         </el-button>
       </template>
     </el-dialog>
@@ -80,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import { uiText } from '../i18n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, post, quietErrors } from '../api'
@@ -92,9 +93,9 @@ const emit = defineEmits<{ changed: [] }>()
 const auth = useAuthStore()
 const loading = ref(false)
 const uploadStageLabels = {
-  presign: '正在获取上传地址',
-  transfer: '正在传输文件',
-  register: '正在登记单证',
+  get presign() { return uiText('workflowText.gettingUploadURL') },
+  get transfer() { return uiText('workflowText.transferringFile') },
+  get register() { return uiText('workflowText.registeringDocument') },
 }
 const stage = ref<keyof typeof uploadStageLabels>()
 const uploading = computed(() => stage.value !== undefined)
@@ -112,12 +113,12 @@ const canDownload = computed(() => auth.can('shipping:document:download'))
 const canUpload = computed(() => auth.can('shipping:document:upload'))
 const canInvalidate = computed(() => auth.can('shipping:document:invalidate'))
 
-const categories = [
-  ['EXPORT_CONTRACT', '外销合同'], ['BOOKING_CONFIRMATION', '订舱确认书'],
-  ['COMMERCIAL_INVOICE', '商业发票'], ['PACKING_LIST', '装箱单'],
-  ['CUSTOMS_DOCUMENT', '报关资料'], ['BILL_OF_LADING_DRAFT', '提单草稿'],
-  ['BILL_OF_LADING_FINAL', '正式提单'], ['ARRIVAL_NOTICE', '到港通知'], ['OTHER', '其他附件'],
-].map(([value, label]) => ({ value, label }))
+const categories = computed(() => [
+  ['EXPORT_CONTRACT', uiText('menu.contracts')], ['BOOKING_CONFIRMATION', uiText('workflowText.bookingConfirmation')],
+  ['COMMERCIAL_INVOICE', uiText('workflowText.commercialInvoice')], ['PACKING_LIST', uiText('workflowText.packingList')],
+  ['CUSTOMS_DOCUMENT', uiText('workflowText.customsDocuments')], ['BILL_OF_LADING_DRAFT', uiText('workflowText.draftBillOfLading')],
+  ['BILL_OF_LADING_FINAL', uiText('workflowText.finalBillOfLading')], ['ARRIVAL_NOTICE', uiText('workflowText.arrivalNotice')], ['OTHER', uiText('contracts.fileKinds.OTHER')],
+].map(([value, label]) => ({ value, label })))
 
 async function load() {
   if (!canView.value) return
@@ -157,9 +158,9 @@ const rejectedUploadCodes = new Set([
 async function upload() {
   if (uploading.value) return
   const file = selectedFile.value
-  if (!file) return ElMessage.warning('请选择要上传的文件')
+  if (!file) return ElMessage.warning(uiText('workflowText.selectAFileToUpload'))
   if (file.size <= 0 || file.size > maxDocumentMB * 1024 * 1024) {
-    return ElMessage.warning('文件不能为空，且不能超过 ' + maxDocumentMB + ' MB')
+    return ElMessage.warning(uiText('workflowText.fileMustBeNonemptyAndNoLarger') + maxDocumentMB + ' MB')
   }
 
   const endpoint = '/shipping/schedules/' + props.scheduleId + '/documents'
@@ -179,17 +180,17 @@ async function upload() {
       ...(replacesDocumentId ? { replacesDocumentId } : {}),
     }, { ...quietErrors, timeout: registrationTimeoutMS })
   } catch (error) {
-    const reason = relayTimedOut(error) ? '请求超时，请稍后重试' : relayFailureReason(error) || '请稍后重试'
+    const reason = relayTimedOut(error) ? uiText('workflowText.requestTimedOutRetryLater') : relayFailureReason(error) || uiText('workflowText.tryAgainLater')
     if (stage.value === 'presign') {
-      uploadError.value = '获取上传地址失败：' + reason
+      uploadError.value = uiText('workflowText.couldNotGetUploadURL') + reason
     } else if (stage.value === 'transfer') {
-      uploadError.value = '文件传输失败：' + reason
+      uploadError.value = uiText('workflowText.transferFailed') + reason
     } else {
       const code = (error as { code?: string } | null)?.code ?? ''
       if (rejectedUploadCodes.has(code)) uploadedKey.value = ''
       uploadError.value = uploadedKey.value
-        ? '文件已上传，单证登记失败：' + reason
-        : '单证登记失败：' + reason
+        ? uiText('workflowText.fileUploadedButRegistrationFailed') + reason
+        : uiText('workflowText.documentRegistrationFailed') + reason
     }
     return
   } finally {
@@ -197,7 +198,7 @@ async function upload() {
   }
 
   uploadedKey.value = ''
-  ElMessage.success(replacesDocumentId ? '单证新版本已上传，旧版本已保留' : '单证已上传')
+  ElMessage.success(replacesDocumentId ? uiText('workflowText.newVersionUploadedPreviousVersionRetained') : uiText('workflowText.documentUploaded'))
   uploadOpen.value = false
   await load()
   emit('changed')
@@ -237,20 +238,20 @@ async function access(row: ShippingDocument, mode: 'preview' | 'download') {
 async function invalidate(row: ShippingDocument) {
   let reason = ''
   try {
-    ({ value: reason } = await ElMessageBox.prompt(`作废后仍保留“${row.fileName}”及其历史版本。请输入原因。`, '作废单证', {
-      type: 'warning', confirmButtonText: '确认作废', inputValidator: value => !!value.trim() || '作废原因必填',
+    ({ value: reason } = await ElMessageBox.prompt(uiText('workflowText.voidingRetainsAndItsHistoryEnterA', { p0: row.fileName }), uiText('workflowText.voidDocument'), {
+      type: 'warning', confirmButtonText: uiText('workflowText.confirmVoid'), inputValidator: value => !!value.trim() || uiText('workflowText.reasonRequired'),
     }))
   } catch (action) {
     if (action === 'cancel' || action === 'close') return
     throw action
   }
   await post(`/shipping/schedules/${props.scheduleId}/documents/${row.id}/invalidate`, { reason })
-  ElMessage.success('单证已作废，历史记录仍然保留')
+  ElMessage.success(uiText('workflowText.documentVoidedHistoryRetained'))
   await load()
   emit('changed')
 }
 
-function categoryText(value: string) { return categories.find(item => item.value === value)?.label ?? value }
+function categoryText(value: string) { return categories.value.find(item => item.value === value)?.label ?? value }
 function formatTime(value: string) { return value ? new Date(value).toLocaleString() : '—' }
 function formatSize(value: string) {
   const size = Number(value)

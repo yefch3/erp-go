@@ -1,3 +1,4 @@
+import { importText } from './importText'
 import { parseCustomerImportWorkbook } from './customerImportWorkbook'
 
 export const supplierImportHeaders = [
@@ -14,10 +15,10 @@ const keys = [
 
 export async function parseSupplierImportWorkbook(name: string, data: ArrayBuffer): Promise<Record<string, unknown>[]> {
   const workbook = await parseCustomerImportWorkbook(name, data)
-  if (workbook.sheets.length !== 1) throw new Error('只允许一个工作表')
+  if (workbook.sheets.length !== 1) throw new Error(importText('oneSheet'))
   const sheet = workbook.sheets[0]
   if (sheet.columns.length !== supplierImportHeaders.length || sheet.columns.some((value, index) => value.trim() !== supplierImportHeaders[index])) {
-    throw new Error('请使用系统下载的固定供应商模板，不能修改列名或顺序')
+    throw new Error(importText('supplierTemplate'))
   }
   return sheet.rows
     .map((cells, index) => ({ cells, rowNumber: index + 2 }))
