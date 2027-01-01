@@ -1618,6 +1618,7 @@ type TravelReimbursement struct {
 	ExpenseType        string
 	ExpenseDate        pgtype.Date
 	DeletedAt          pgtype.Timestamptz
+	ExpenseLines       []byte
 }
 
 type TravelReimbursementFile struct {
@@ -1631,6 +1632,7 @@ type TravelReimbursementFile struct {
 	UploadedByName  string
 	UploadedAt      pgtype.Timestamptz
 	RemovedAt       pgtype.Timestamptz
+	LineKey         string
 }
 
 type TravelReimbursementHistory struct {
