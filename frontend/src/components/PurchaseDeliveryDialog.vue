@@ -7,11 +7,11 @@
         <el-descriptions v-if="selected.historical" :column="2"><el-descriptions-item :label="t('historicalShipping.contract')">{{selected.exportContractNo || '—'}}</el-descriptions-item><el-descriptions-item :label="t('historicalShipping.port')">{{selected.destinationPort || '—'}}</el-descriptions-item></el-descriptions>
         <PurchaseQualityPanel v-if="opened" :order-id="selected.id" :allow-handling="false" @release-change="passed=$event"/>
         <el-alert v-if="!passed" :title="$t('workflowText.readOnlyUntilTheEntireOrderPasses')" type="warning" :closable="false"/>
-        <el-table :data="items" size="small">
-          <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="220"/>
-          <el-table-column prop="spec" :label="$t('quality.sourceSpec')" min-width="150"/>
-          <el-table-column :label="$t('purchaseFulfillment.quantity')" width="120" align="right"><template #default="{row}">{{row.qty}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column :label="$t('purchaseFulfillment.completeDelivery')" width="120" align="right"><template #default="{row}">{{row.receivedQty}} {{row.uomCode}}</template></el-table-column>
+        <el-table :data="listSort.rows(items)" @sort-change="listSort.change" size="small">
+          <el-table-column sortable="custom" prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="220"/>
+          <el-table-column sortable="custom" prop="spec" :label="$t('quality.sourceSpec')" min-width="150"/>
+          <el-table-column sortable="custom" prop="qty" :label="$t('purchaseFulfillment.quantity')" width="120" align="right"><template #default="{row}">{{row.qty}} {{row.uomCode}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="receivedQty" :label="$t('purchaseFulfillment.completeDelivery')" width="120" align="right"><template #default="{row}">{{row.receivedQty}} {{row.uomCode}}</template></el-table-column>
           <el-table-column v-if="canRegister" :label="$t('workflowText.thisDelivery')" width="150"><template #default="{row}"><el-input v-model="quantities[row.id]" :aria-label="$t('workflowText.deliveryQuantity', { p0: row.productName })" :disabled="!passed||saving||remaining(row)<=0"/></template></el-table-column>
         </el-table>
         <template v-if="canRegister">
@@ -20,8 +20,8 @@
           <el-button type="primary" :loading="saving" :disabled="!passed" @click="save">{{ $t('workflowText.confirmFactoryDelivery') }}</el-button>
         </template>
         <h3>{{ $t('workflowText.factoryDeliveryHistory') }}</h3>
-        <el-table :data="receipts" size="small" :empty-text="$t('workflowText.noDeliveriesYet')">
-          <el-table-column prop="receiptNo" :label="$t('purchaseFulfillment.receiptNo')" min-width="180"/><el-table-column :label="$t('workflowText.actualDeliveryDate')" width="140"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt?.slice(0,10)||'—'}}</template></el-table-column><el-table-column prop="totalQty" :label="$t('inquiryWorkspace.offer.quantity')" width="95"/><el-table-column prop="operatorName" :label="$t('purchaseFulfillment.reportedBy')" width="140"/><el-table-column prop="remark" :label="$t('workflowText.handoverNotesLabel')" min-width="180"/><el-table-column :label="$t('workflowText.supportingDocuments')" min-width="180"><template #default="{row}"><el-button v-for="file in row.proofFiles" :key="file.id" link type="primary" @click="previewProof(file)">{{file.fileName}}</el-button></template></el-table-column>
+        <el-table :data="receiptsSort.rows(receipts, { actualDeliveryDate: row => row.actualDeliveryDate || row.receivedAt })" @sort-change="receiptsSort.change" size="small" :empty-text="$t('workflowText.noDeliveriesYet')">
+          <el-table-column sortable="custom" prop="receiptNo" :label="$t('purchaseFulfillment.receiptNo')" min-width="180"/><el-table-column sortable="custom" prop="actualDeliveryDate" :label="$t('workflowText.actualDeliveryDate')" width="140"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt?.slice(0,10)||'—'}}</template></el-table-column><el-table-column sortable="custom" prop="totalQty" :label="$t('inquiryWorkspace.offer.quantity')" width="95"/><el-table-column sortable="custom" prop="operatorName" :label="$t('purchaseFulfillment.reportedBy')" width="140"/><el-table-column sortable="custom" prop="remark" :label="$t('workflowText.handoverNotesLabel')" min-width="180"/><el-table-column :label="$t('workflowText.supportingDocuments')" min-width="180"><template #default="{row}"><el-button v-for="file in row.proofFiles" :key="file.id" link type="primary" @click="previewProof(file)">{{file.fileName}}</el-button></template></el-table-column>
         </el-table>
       </template>
     </el-dialog>
@@ -29,6 +29,7 @@
   </div>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import {computed,reactive,ref,watch} from 'vue'
 import {useI18n} from 'vue-i18n'
@@ -40,6 +41,9 @@ import {deliveryDestination} from '../lib/purchaseDelivery'
 import PurchaseQualityPanel from './PurchaseQualityPanel.vue'
 import PurchaseOrderRemark from './PurchaseOrderRemark.vue'
 import FilePreviewDialog from './FilePreviewDialog.vue'
+const listSort = useTableSort()
+const receiptsSort = useTableSort()
+
 const props=defineProps<{modelValue:boolean;orderId:string;readOnly?:boolean}>()
 const emit=defineEmits<{(event:'update:modelValue',value:boolean):void;(event:'saved'):void}>()
 const opened=computed({get:()=>props.modelValue,set:value=>emit('update:modelValue',value)})

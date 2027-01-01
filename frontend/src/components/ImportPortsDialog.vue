@@ -20,9 +20,9 @@
       <el-descriptions-item :label="t('ports.toSkip')">{{ preview.skipCount }}</el-descriptions-item>
       <el-descriptions-item :label="t('ports.errors')">{{ preview.issues?.length??0 }}</el-descriptions-item>
     </el-descriptions>
-    <el-table v-if="preview?.issues?.length" :data="preview.issues" size="small" max-height="220">
-      <el-table-column prop="rowNumber" :label="t('ports.row')" width="70" />
-      <el-table-column prop="message" :label="t('ports.errorMessage')" />
+    <el-table v-if="preview?.issues?.length" :data="listSort.rows(preview.issues)" @sort-change="listSort.change" size="small" max-height="220">
+      <el-table-column sortable="custom" prop="rowNumber" :label="t('ports.row')" width="88" />
+      <el-table-column sortable="custom" prop="message" :label="t('ports.errorMessage')" />
     </el-table>
     <template #footer>
       <el-button @click="open=false">{{ t('common.cancel') }}</el-button>
@@ -33,11 +33,14 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import { computed, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { post } from '../api'
+
+const listSort = useTableSort()
 
 interface Row { rowNumber:number; unlocode:string; nameZh:string; nameEn:string; countryCode:string; city:string; timezone:string; aliases:string[]; remark:string; portType:string; adminArea:string; latitude:number; longitude:number; hasCoordinates:boolean; isFavorite:boolean; profileFieldsPresent:boolean }
 interface Result { createCount:number; updateCount:number; skipCount:number; issues:{rowNumber:number;code:string;message:string}[] }

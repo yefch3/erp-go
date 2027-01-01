@@ -8,25 +8,25 @@
     </WorkflowPageHeader>
 
     <section class="business-list-panel panel">
-      <el-table class="business-list-table" v-loading="loading" :data="rows">
-        <el-table-column :label="t('inquiryTemplates.colName')" min-width="200">
+      <el-table class="business-list-table" v-loading="loading" :data="listSort.rows(rows, { name: templateName })" @sort-change="listSort.change">
+        <el-table-column sortable="custom" prop="name" :label="t('inquiryTemplates.colName')" min-width="200">
           <template #default="{ row }">
             {{ templateName(row) }}
             <el-tag v-if="row.isSystem" size="small" effect="plain" type="info">{{ t('inquiryTemplates.systemTag') }}</el-tag>
           </template>
         </el-table-column>
-        <el-table-column prop="templateCode" :label="t('inquiryTemplates.colCode')" min-width="150" />
-        <el-table-column :label="t('inquiryTemplates.colVersion')" width="80" align="center">
+        <el-table-column sortable="custom" prop="templateCode" :label="t('inquiryTemplates.colCode')" min-width="150" />
+        <el-table-column sortable="custom" prop="version" :label="t('inquiryTemplates.colVersion')" width="98" align="center">
           <template #default="{ row }">v{{ row.version }}</template>
         </el-table-column>
-        <el-table-column prop="fieldCount" :label="t('inquiryTemplates.colFields')" width="80" align="center" />
-        <el-table-column :label="t('inquiryTemplates.colDefault')" width="110" align="center">
+        <el-table-column sortable="custom" prop="fieldCount" :label="t('inquiryTemplates.colFields')" width="98" align="center" />
+        <el-table-column sortable="custom" prop="isDefault" :label="t('inquiryTemplates.colDefault')" width="110" align="center">
           <template #default="{ row }">
             <el-tag v-if="row.isDefault" type="success" effect="plain">{{ t('inquiryTemplates.inUse') }}</el-tag>
             <span v-else>—</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('inquiryTemplates.colStatus')" width="100" align="center">
+        <el-table-column sortable="custom" prop="status" :label="t('inquiryTemplates.colStatus')" width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ACTIVE' ? 'primary' : 'warning'" effect="plain">
               {{ t(`inquiryTemplates.statuses.${row.status}`) }}
@@ -133,6 +133,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
@@ -145,6 +146,8 @@ import {
   moveField, nextCustomFieldKey, requiredFieldKeys, validateTemplateFields,
   type InquiryTemplate, type TemplateField,
 } from '../lib/inquiryTemplates'
+
+const listSort = useTableSort()
 
 const { t } = useI18n()
 const router = useRouter()

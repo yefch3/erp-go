@@ -112,10 +112,41 @@ func (s *Server) getShippingStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) listShippingSchedules(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	resp, err := s.Shipping.ListSchedules(r.Context(), &shippingv1.ListSchedulesRequest{
+	req := &shippingv1.ListSchedulesRequest{
 		Keyword: q.Get("keyword"), Status: q.Get("status"), PortOfLoading: q.Get("port_of_loading"), PortOfDischarge: q.Get("port_of_discharge"),
 		EtdFrom: q.Get("etd_from"), EtdTo: q.Get("etd_to"), EtaFrom: q.Get("eta_from"), EtaTo: q.Get("eta_to"), Page: pageFromQuery(r),
-	})
+	}
+	order := queryOrder(r)
+	requestedPage, requestedSize := req.Page.Page, req.Page.PageSize
+	resp, err := sortedList(order, requestedPage, requestedSize, orderFields[*shippingv1.Schedule]{
+		"scheduleNo": func(x *shippingv1.Schedule) sortValue {
+			return labelValue(firstLabel(x.ManualOrderNo, x.ContractNo, x.ScheduleNo) + " " + strconv.FormatInt(int64(x.TransportBatchNo), 10))
+		},
+		"customer":     func(x *shippingv1.Schedule) sortValue { return labelValue(x.CustomerName) },
+		"vesselVoyage": func(x *shippingv1.Schedule) sortValue { return labelValue(x.VesselName + " " + x.VoyageNo) },
+		"route":        func(x *shippingv1.Schedule) sortValue { return labelValue(x.PortOfLoading + " " + x.PortOfDischarge) },
+		"eta":          func(x *shippingv1.Schedule) sortValue { return dateValue(x.Eta) },
+		"progress":     func(x *shippingv1.Schedule) sortValue { return labelValue(x.CurrentProgress) },
+		"status": func(x *shippingv1.Schedule) sortValue {
+			return workflowValue(x.Status, "PLANNED SAILED IN_TRANSIT ARRIVED COMPLETED DELAYED CANCELLED")
+		},
+		"responsible": func(x *shippingv1.Schedule) sortValue { return labelValue(x.ResponsibleName) },
+	}, func(p, n int32) (*shippingv1.ListSchedulesResponse, error) {
+		req.Page.Page, req.Page.PageSize = p, n
+		return s.Shipping.ListSchedules(r.Context(), req)
+	}, func(out *shippingv1.ListSchedulesResponse) ([]*shippingv1.Schedule, int64) {
+		return out.Schedules, out.GetMeta().GetTotal()
+	},
+		func(out *shippingv1.ListSchedulesResponse, items []*shippingv1.Schedule) {
+			out.Schedules = items
+			if out.Meta != nil {
+				out.Meta.Page = max(requestedPage, 1)
+				out.Meta.PageSize = requestedSize
+				if requestedSize < 1 {
+					out.Meta.PageSize = 100
+				}
+			}
+		})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

@@ -2,12 +2,12 @@
   <section v-if="error && visible" role="alert">{{ error }} <el-button link @click="reload">{{ $t('counterpartyMail.retry') }}</el-button></section>
   <section v-if="visible && rows.length">
     <h3>{{ label }}{{ $t('workflowText.sharedOwnershipRequest') }}</h3>
-    <el-table :data="rows" size="small">
-      <el-table-column prop="name" :label="$t('workflowText.companyName')"/>
-      <el-table-column prop="applicant" :label="$t('quality.requestedBy')"/>
-      <el-table-column v-if="rows.some(row=>row.reason)" prop="reason" :label="$t('workflowText.requestReason')"/>
-      <el-table-column :label="$t('workflowText.requestedOn')"><template #default="{row}">{{ new Date(row.createdAt).toLocaleString() }}</template></el-table-column>
-      <el-table-column :label="$t('orders.resolution')"><template #default="{row}">
+    <el-table :data="listSort.rows(rows)" @sort-change="listSort.change" size="small">
+      <el-table-column sortable="custom" prop="name" :label="$t('workflowText.companyName')"/>
+      <el-table-column sortable="custom" prop="applicant" :label="$t('quality.requestedBy')"/>
+      <el-table-column sortable="custom" v-if="rows.some(row=>row.reason)" prop="reason" :label="$t('workflowText.requestReason')"/>
+      <el-table-column sortable="custom" prop="createdAt" :label="$t('workflowText.requestedOn')"><template #default="{row}">{{ new Date(row.createdAt).toLocaleString() }}</template></el-table-column>
+      <el-table-column sortable="custom" prop="status" :label="$t('orders.resolution')"><template #default="{row}">
         {{ labels[row.status] }} {{ row.decisionReason }}
         <router-link v-if="row.status==='APPROVED' && Number(selectedId(row))>0" :to="`/basic/${kind}s/${selectedId(row)}`">{{ $t('workflowText.open') }}{{ label }}</router-link>
       </template></el-table-column>
@@ -34,10 +34,13 @@
   </el-dialog>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../../lib/tableSort'
 import { uiText } from '../../i18n'
 import { computed,onMounted,onUnmounted,ref,watch } from 'vue'
 import { get,post,quietErrors } from '../../api'
 import { useAuthStore } from '../../stores/auth'
+const listSort = useTableSort()
+
 interface Candidate {id:string;code:string;name:string;country:string;status:string;owners?:string}
 interface Item {requestId:string;name:string;applicant:string;reason:string;status:string;decisionReason:string;createdAt:string;selectedCustomerId?:string;selectedSupplierId?:string;candidates?:Candidate[]}
 const props=withDefaults(defineProps<{kind?:'customer'|'supplier';tab:string;version:number;keyword:string;moduleFilter:string;statusFilter:string}>(), {kind:"supplier"})

@@ -3,11 +3,11 @@
     <h3>{{t('shipping.inquirySupportTitle')}}</h3>
     <div v-if="detail.sourceSalesRemark?.trim()" class="sales-note"><strong>{{t('inquiryWorkspace.detail.salesRemark')}}</strong><p>{{detail.sourceSalesRemark}}</p></div>
     <div class="cargo-heading"><strong>{{t('shipping.inquiryCargo')}}</strong><span>{{t('shipping.inquiryCargoCount',{n:detail.cargoItems?.length||0})}}</span></div>
-    <el-table :data="detail.cargoItems||[]" size="small" class="batch-cargo" :empty-text="t('shipping.noCargoDetails')">
-      <el-table-column :label="t('shipping.cargoProduct')" min-width="280" show-overflow-tooltip><template #default="{row}"><strong>{{row.productName}}</strong><div v-if="row.productCode" class="sub">{{row.productCode}}</div></template></el-table-column>
-      <el-table-column prop="specification" :label="t('shipping.cargoSpecification')" width="180" show-overflow-tooltip><template #default="{row}">{{row.specification||'—'}}</template></el-table-column>
-      <el-table-column :label="t('shipping.cargoQuantity')" width="130" align="right"><template #default="{row}">{{number(row.quantity)}} {{row.uomCode}}</template></el-table-column>
-      <el-table-column prop="remark" :label="t('shipping.contractRemark')" min-width="260" show-overflow-tooltip><template #default="{row}">{{row.remark||'—'}}</template></el-table-column>
+    <el-table :data="listSort.rows(detail.cargoItems||[])" @sort-change="listSort.change" size="small" class="batch-cargo" :empty-text="t('shipping.noCargoDetails')">
+      <el-table-column sortable="custom" prop="productName" :label="t('shipping.cargoProduct')" min-width="280" show-overflow-tooltip><template #default="{row}"><strong>{{row.productName}}</strong><div v-if="row.productCode" class="sub">{{row.productCode}}</div></template></el-table-column>
+      <el-table-column sortable="custom" prop="specification" :label="t('shipping.cargoSpecification')" width="180" show-overflow-tooltip><template #default="{row}">{{row.specification||'—'}}</template></el-table-column>
+      <el-table-column sortable="custom" prop="quantity" :label="t('shipping.cargoQuantity')" width="130" align="right"><template #default="{row}">{{number(row.quantity)}} {{row.uomCode}}</template></el-table-column>
+      <el-table-column sortable="custom" prop="remark" :label="t('shipping.contractRemark')" min-width="260" show-overflow-tooltip><template #default="{row}">{{row.remark||'—'}}</template></el-table-column>
     </el-table>
     <el-collapse class="reference-collapse">
       <el-collapse-item name="presale">
@@ -25,11 +25,14 @@
   </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import {computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import PresaleReference from './PresaleReference.vue'
 import {fulfillmentNumber as number} from '../lib/fulfillmentOverview'
 import {presaleReferenceCount} from '../lib/shippingInquiryView'
+const listSort = useTableSort()
+
 const props=defineProps<{detail:{sourceSalesRemark:string;presaleReferencesJson?:string;manualOrderNo?:string;carrierForwarder:string;serviceOptionName:string;currency:string;freightAmount:string;estimatedDeparture:string;estimatedArrival:string;cargoItems:{productName:string;productCode:string;specification:string;quantity:string;uomCode:string;remark:string}[]}}>()
 const {t}=useI18n()
 const hasLegacyReference=computed(()=>!props.detail.manualOrderNo&&(props.detail.carrierForwarder||props.detail.serviceOptionName||Number(props.detail.freightAmount)>0||props.detail.estimatedDeparture||props.detail.estimatedArrival))

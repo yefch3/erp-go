@@ -25,26 +25,26 @@
         <el-checkbox v-model="showInactive" @change="reload">{{ t('products.showInactive') }}</el-checkbox>
       </div>
 
-      <el-table class="business-list-table" :data="products" v-loading="loading">
-        <el-table-column prop="code" :label="t('products.code')" width="110" />
-        <el-table-column :label="t('products.name')" min-width="200">
+      <el-table class="business-list-table" :data="products" @sort-change="listSort.change" v-loading="loading">
+        <el-table-column sortable="custom" prop="code" :label="t('products.code')" width="110" />
+        <el-table-column sortable="custom" prop="name" :label="t('products.name')" min-width="200">
           <template #default="{ row }">
             <div>{{ productName(row) }}</div>
             <div v-if="locale === 'zh' && row.nameEn" class="sub">{{ row.nameEn }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="categoryName" :formatter="productCategory" :label="t('products.category')" min-width="135" show-overflow-tooltip />
-        <el-table-column :label="t('products.price')" width="120" align="right">
+        <el-table-column sortable="custom" prop="categoryName" :formatter="productCategory" :label="t('products.category')" min-width="135" show-overflow-tooltip />
+        <el-table-column sortable="custom" prop="price" :label="t('products.price')" width="120" align="right">
           <template #default="{ row }">
             <span v-if="row.referencePrice">{{ row.referencePrice }} {{ row.referenceCurrency }}</span>
             <span v-else class="sub">—</span>
           </template>
         </el-table-column>
-        <el-table-column prop="baseUomCode" :label="t('products.uom')" width="70" />
-        <el-table-column :label="t('products.hsCode')" width="120">
+        <el-table-column sortable="custom" prop="baseUomCode" :label="t('products.uom')" width="88" />
+        <el-table-column sortable="custom" prop="hsCode" :label="t('products.hsCode')" width="120">
           <template #default="{ row }">{{ row.hsCode || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('common.status')" width="90">
+        <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
               {{ row.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}
@@ -163,10 +163,10 @@
             {{ t('products.skus') }}
             <span class="hint">{{ t('products.skusHint') }}</span>
           </el-divider>
-          <el-table :data="skus" size="small" class="sub-table">
-            <el-table-column prop="code" :label="t('products.skuCode')" width="160" />
-            <el-table-column prop="spec" :label="t('products.skuSpec')" min-width="180" />
-            <el-table-column :label="t('common.status')" width="80">
+          <el-table :data="skusSort.rows(skus)" @sort-change="skusSort.change" size="small" class="sub-table">
+            <el-table-column sortable="custom" prop="code" :label="t('products.skuCode')" width="160" />
+            <el-table-column sortable="custom" prop="spec" :label="t('products.skuSpec')" min-width="180" />
+            <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="98">
               <template #default="{ row }">{{ row.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}</template>
             </el-table-column>
             <el-table-column width="140">
@@ -189,16 +189,16 @@
             {{ t('products.files') }}
             <span class="hint">{{ t('products.filesHint') }}</span>
           </el-divider>
-          <el-table :data="attachments" size="small" class="sub-table">
-            <el-table-column :label="t('products.fileName')" min-width="220">
+          <el-table :data="attachmentsSort.rows(attachments)" @sort-change="attachmentsSort.change" size="small" class="sub-table">
+            <el-table-column sortable="custom" prop="fileName" :label="t('products.fileName')" min-width="220">
               <template #default="{ row }">
                 <a :href="row.downloadUrl" target="_blank" rel="noopener">{{ row.fileName }}</a>
               </template>
             </el-table-column>
-            <el-table-column :label="t('products.fileSize')" width="100" align="right">
+            <el-table-column sortable="custom" prop="fileSize" :label="t('products.fileSize')" width="100" align="right">
               <template #default="{ row }">{{ formatSize(row.fileSize) }}</template>
             </el-table-column>
-            <el-table-column :label="t('products.uploadedAt')" width="140">
+            <el-table-column sortable="custom" prop="uploadedAt" :label="t('products.uploadedAt')" width="140">
               <template #default="{ row }">{{ formatTime(row.uploadedAt) }}</template>
             </el-table-column>
             <el-table-column width="70">
@@ -226,9 +226,9 @@
 
     <!-- ------------------------------------------------ category dialog -->
     <el-dialog v-model="categoryDialog" :title="t('products.categories')" width="520px">
-      <el-table :data="categories" size="small">
-        <el-table-column prop="code" :label="t('products.categoryCode')" width="140" />
-        <el-table-column prop="name" :formatter="categoryName" :label="t('products.categoryName')" min-width="160" />
+      <el-table :data="categoriesSort.rows(categories, { name: categoryName })" @sort-change="categoriesSort.change" size="small">
+        <el-table-column sortable="custom" prop="code" :label="t('products.categoryCode')" width="140" />
+        <el-table-column sortable="custom" prop="name" :formatter="categoryName" :label="t('products.categoryName')" min-width="160" />
         <el-table-column width="160">
           <template #default="{ row }">
             <el-button link type="primary" @click="openTemplate(row)">{{ t('attrs.template') }}</el-button>
@@ -269,6 +269,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { categoryName, unitName } from '../lib/presetLabels'
@@ -277,6 +278,11 @@ import { del, get, post, put } from '../api'
 import { useAuthStore } from '../stores/auth'
 import AttributeTemplateEditor from '../components/AttributeTemplateEditor.vue'
 import AttributeValueForm from '../components/AttributeValueForm.vue'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const skusSort = useTableSort()
+const attachmentsSort = useTableSort()
+const categoriesSort = useTableSort()
 
 interface Category { id: string; code: string; name: string; status: string }
 interface Uom { id: string; code: string; name: string }
@@ -370,17 +376,21 @@ const skuAttrEditing = ref<Sku | null>(null)
 const skuAttrValues = ref<Record<string, unknown>>({})
 const skuAttrSpec = ref('')
 
+let listGeneration = 0
 async function load() {
+  const generation = ++listGeneration
+
   loading.value = true
   try {
     const data = await get<{ products: Product[]; meta: { total: string } }>('/products', {
-      page: page.value, page_size: pageSize, keyword: keyword.value,
+      ...listSort.params(), page: page.value, page_size: pageSize, keyword: keyword.value,
       category_id: categoryId.value, status: showInactive.value ? 'ALL' : '',
     })
+    if (generation !== listGeneration) return;
     products.value = data.products ?? []
     total.value = Number(data.meta.total)
   } finally {
-    loading.value = false
+    if (generation === listGeneration) loading.value = false
   }
 }
 

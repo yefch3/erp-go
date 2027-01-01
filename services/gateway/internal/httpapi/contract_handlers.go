@@ -14,12 +14,43 @@ import (
 func (s *Server) listContracts(w http.ResponseWriter, r *http.Request) {
 	ownerID, _ := strconv.ParseInt(r.URL.Query().Get("sales_employee_id"), 10, 64)
 	customerID, _ := strconv.ParseInt(r.URL.Query().Get("customer_id"), 10, 64)
-	resp, err := s.Contracts.ListContracts(r.Context(), &exv1.ListContractsRequest{
+	req := &exv1.ListContractsRequest{
 		Page:            pageFromQuery(r),
 		Keyword:         r.URL.Query().Get("keyword"),
 		SalesEmployeeId: ownerID, CustomerId: customerID,
 		Status: r.URL.Query().Get("status"),
-	})
+	}
+	order := queryOrder(r)
+	customerLabel := s.customerSortLabel(r, order.field == "customer", "masterdata:customer:read", 50)
+	requestedPage, requestedSize := req.Page.Page, req.Page.PageSize
+	resp, err := sortedList(order, requestedPage, requestedSize, orderFields[*exv1.Contract]{
+		"contractNo": func(x *exv1.Contract) sortValue { return labelValue(x.ContractNo) },
+		"externalNo": func(x *exv1.Contract) sortValue { return labelValue(x.ExternalContractNo) },
+		"customer": func(x *exv1.Contract) sortValue {
+			return labelValue(customerLabel(strconv.FormatInt(x.CustomerId, 10), x.CustomerName))
+		},
+		"amount": func(x *exv1.Contract) sortValue { return amountValue(x.TotalAmount) },
+		"owner":  func(x *exv1.Contract) sortValue { return labelValue(x.SalesEmployee) },
+		"status": func(x *exv1.Contract) sortValue {
+			return workflowValue(x.Status, "DRAFT PENDING_APPROVAL APPROVED SIGNED EXECUTING COMPLETED CLOSED REJECTED CANCELLED")
+		},
+		"updatedAt": func(x *exv1.Contract) sortValue { return dateValue(x.UpdatedAt) },
+	}, func(p, n int32) (*exv1.ListContractsResponse, error) {
+		req.Page.Page, req.Page.PageSize = p, n
+		return s.Contracts.ListContracts(r.Context(), req)
+	}, func(out *exv1.ListContractsResponse) ([]*exv1.Contract, int64) {
+		return out.Contracts, out.GetMeta().GetTotal()
+	},
+		func(out *exv1.ListContractsResponse, items []*exv1.Contract) {
+			out.Contracts = items
+			if out.Meta != nil {
+				out.Meta.Page = max(requestedPage, 1)
+				out.Meta.PageSize = requestedSize
+				if requestedSize < 1 {
+					out.Meta.PageSize = 100
+				}
+			}
+		})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

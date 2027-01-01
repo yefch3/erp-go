@@ -111,7 +111,7 @@ func idFromPath(r *http.Request) int64 {
 }
 
 func (s *Server) listCustomers(w http.ResponseWriter, r *http.Request) {
-	resp, err := s.Customers.ListCustomers(r.Context(), &mdv1.ListCustomersRequest{
+	req := &mdv1.ListCustomersRequest{
 		Page:            pageFromQuery(r),
 		Keyword:         r.URL.Query().Get("keyword"),
 		Status:          r.URL.Query().Get("status"),
@@ -120,7 +120,37 @@ func (s *Server) listCustomers(w http.ResponseWriter, r *http.Request) {
 		BusinessStatus:  r.URL.Query().Get("business_status"),
 		Tag:             r.URL.Query().Get("tag"),
 		OwnerEmployeeId: int64FromQuery(r, "owner_employee_id"),
-	})
+	}
+	order := queryOrder(r)
+	requestedPage, requestedSize := req.Page.Page, req.Page.PageSize
+	resp, err := sortedList(order, requestedPage, requestedSize, orderFields[*mdv1.Customer]{
+		"name":    func(x *mdv1.Customer) sortValue { return labelValue(firstLabel(x.ShortName, x.Name)) },
+		"country": func(x *mdv1.Customer) sortValue { return labelValue(firstLabel(x.CountryCode, x.Country)) },
+		"type":    func(x *mdv1.Customer) sortValue { return labelValue(firstLabel(x.CustomerType, x.BusinessStatus)) },
+		"contact": func(x *mdv1.Customer) sortValue { return labelValue(x.PrimaryContactName) },
+		"owners": func(x *mdv1.Customer) sortValue {
+			if len(x.Owners) == 0 {
+				return sortValue{}
+			}
+			return labelValue(x.Owners[0].EmployeeName)
+		},
+		"status": func(x *mdv1.Customer) sortValue { return workflowValue(x.Status, "ACTIVE INACTIVE") },
+	}, func(p, n int32) (*mdv1.ListCustomersResponse, error) {
+		req.Page.Page, req.Page.PageSize = p, n
+		return s.Customers.ListCustomers(r.Context(), req)
+	}, func(out *mdv1.ListCustomersResponse) ([]*mdv1.Customer, int64) {
+		return out.Customers, out.GetMeta().GetTotal()
+	},
+		func(out *mdv1.ListCustomersResponse, items []*mdv1.Customer) {
+			out.Customers = items
+			if out.Meta != nil {
+				out.Meta.Page = max(requestedPage, 1)
+				out.Meta.PageSize = requestedSize
+				if requestedSize < 1 {
+					out.Meta.PageSize = 100
+				}
+			}
+		})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return
@@ -192,13 +222,42 @@ func (s *Server) deactivateCustomer(w http.ResponseWriter, r *http.Request) {
 // ---------------------------------------------------------------- suppliers
 
 func (s *Server) listSuppliers(w http.ResponseWriter, r *http.Request) {
-	resp, err := s.Suppliers.ListSuppliers(r.Context(), &mdv1.ListSuppliersRequest{
+	req := &mdv1.ListSuppliersRequest{
 		Page:         pageFromQuery(r),
 		Keyword:      r.URL.Query().Get("keyword"),
 		Status:       r.URL.Query().Get("status"),
 		CountryCode:  r.URL.Query().Get("country_code"),
 		BusinessType: r.URL.Query().Get("business_type"),
-	})
+	}
+	order := queryOrder(r)
+	requestedPage, requestedSize := req.Page.Page, req.Page.PageSize
+	resp, err := sortedList(order, requestedPage, requestedSize, orderFields[*mdv1.Supplier]{
+		"name": func(x *mdv1.Supplier) sortValue {
+			if order.locale == "zh" {
+				return labelValue(firstLabel(x.ShortName, x.NameZh, x.NameEn, x.Name))
+			}
+			return labelValue(firstLabel(x.ShortName, x.NameEn, x.NameZh, x.Name))
+		},
+		"country":      func(x *mdv1.Supplier) sortValue { return labelValue(x.CountryCode) },
+		"businessType": func(x *mdv1.Supplier) sortValue { return labelValue(firstLabel(x.BusinessTypes...)) },
+		"ownerNames":   func(x *mdv1.Supplier) sortValue { return labelValue(x.OwnerNames) },
+		"status":       func(x *mdv1.Supplier) sortValue { return workflowValue(x.Status, "ACTIVE INACTIVE") },
+	}, func(p, n int32) (*mdv1.ListSuppliersResponse, error) {
+		req.Page.Page, req.Page.PageSize = p, n
+		return s.Suppliers.ListSuppliers(r.Context(), req)
+	}, func(out *mdv1.ListSuppliersResponse) ([]*mdv1.Supplier, int64) {
+		return out.Suppliers, out.GetMeta().GetTotal()
+	},
+		func(out *mdv1.ListSuppliersResponse, items []*mdv1.Supplier) {
+			out.Suppliers = items
+			if out.Meta != nil {
+				out.Meta.Page = max(requestedPage, 1)
+				out.Meta.PageSize = requestedSize
+				if requestedSize < 1 {
+					out.Meta.PageSize = 100
+				}
+			}
+		})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

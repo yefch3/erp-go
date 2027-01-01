@@ -37,8 +37,8 @@
               <span>{{ $t('shippingReminders.fields.expectedArrival') }}</span><el-date-picker v-model="filter.etaRange" type="daterange" value-format="YYYY-MM-DD" range-separator="—" />
             </div>
             <div class="table-scroll">
-              <el-table class="business-list-table" :data="rows" v-loading="loading" @row-dblclick="detail">
-                <el-table-column v-for="column in scheduleColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
+              <el-table class="business-list-table" :data="rows" @sort-change="listSort.change" v-loading="loading" @row-dblclick="detail">
+                <el-table-column :prop="column.key" :sortable="!['notice'].includes(column.key) ? 'custom' : false" v-for="column in scheduleColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
                   <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="scheduleColumns.canMoveLeft(column.key)" :can-move-right="scheduleColumns.canMoveRight(column.key)" @move-left="scheduleColumns.moveBy(column.key,-1)" @move-right="scheduleColumns.moveBy(column.key,1)" /></template>
                   <template #default="{ row }">
                     <div v-if="column.key==='scheduleNo'" class="business-reference"><el-link type="primary" @click="detail(row)">{{ shippingBusinessLabel(row,t) }}</el-link><small>{{ t('shipping.scheduleNo') }}：{{ row.scheduleNo }}</small></div>
@@ -74,6 +74,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -87,6 +88,8 @@ import ReorderableTableHeader from '../components/ReorderableTableHeader.vue'
 import { SHIPPING_STATUSES, shippingBusinessLabel, shippingStatusLabel, statusTag, type ShippingSchedule, type ShippingStatistics } from '../shipping'
 import { useAuthStore } from '../stores/auth'
 import { useTableColumnOrder, type TableColumnDefinition } from '../composables/useTableColumnOrder'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
 
 const { t } = useI18n()
 const router = useRouter()
@@ -124,22 +127,26 @@ const statItems = computed(() => [
 
 watch(dialogOpen, (value) => { if (!value) { editing.value = undefined; creatingHandoff.value = undefined } })
 
+let listGeneration = 0
 async function load() {
+  const generation = ++listGeneration
+
   loading.value = true
   try {
     const [data, summary] = await Promise.all([
       get<{ schedules: ShippingSchedule[]; meta: { total: string } }>('/shipping/schedules', {
-        page: page.value, page_size: pageSize.value, keyword: filter.keyword, status: filter.status,
+        ...listSort.params(), page: page.value, page_size: pageSize.value, keyword: filter.keyword, status: filter.status,
         port_of_loading: filter.portOfLoading, port_of_discharge: filter.portOfDischarge,
         etd_from: filter.etdRange?.[0] ?? '', etd_to: filter.etdRange?.[1] ?? '',
         eta_from: filter.etaRange?.[0] ?? '', eta_to: filter.etaRange?.[1] ?? '',
       }),
       get<ShippingStatistics>('/shipping/statistics'),
     ])
+    if (generation !== listGeneration) return;
     rows.value = data.schedules
     total.value = Number(data.meta.total)
     stats.value = summary
-  } finally { loading.value = false }
+  } finally { if (generation === listGeneration) loading.value = false }
 }
 
 function search() { page.value = 1; void load() }

@@ -12,12 +12,12 @@
         <el-input v-model="keyword" clearable :placeholder="t('quality.search')" @keyup.enter="reload" @clear="reload" />
         <el-button @click="reload">{{ t('common.query') }}</el-button>
       </div>
-      <el-table class="business-list-table" :data="rows" v-loading="loading">
-        <el-table-column prop="taskNo" :label="t('quality.taskNo')" min-width="180"><template #default="{ row }"><b>{{ row.taskNo }}</b><div class="sub">{{ fmt(row.requestedAt) }}</div></template></el-table-column>
-        <el-table-column prop="poNo" :label="t('quality.poNo')" min-width="160" />
-        <el-table-column prop="supplierName" :label="t('quality.factory')" min-width="180" />
-        <el-table-column prop="expectedDate" :label="t('quality.expectedDate')" width="150" />
-        <el-table-column :label="t('common.status')" width="130"><template #default="{ row }"><el-tag :type="row.status === 'COMPLETED' ? 'success' : 'warning'" effect="plain">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
+      <el-table class="business-list-table" :data="rows" @sort-change="listSort.change" v-loading="loading">
+        <el-table-column sortable="custom" prop="taskNo" :label="t('quality.taskNo')" min-width="180"><template #default="{ row }"><b>{{ row.taskNo }}</b><div class="sub">{{ fmt(row.requestedAt) }}</div></template></el-table-column>
+        <el-table-column sortable="custom" prop="poNo" :label="t('quality.poNo')" min-width="160" />
+        <el-table-column sortable="custom" prop="supplierName" :label="t('quality.factory')" min-width="180" />
+        <el-table-column sortable="custom" prop="expectedDate" :label="t('quality.expectedDate')" width="150" />
+        <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="130"><template #default="{ row }"><el-tag :type="row.status === 'COMPLETED' ? 'success' : 'warning'" effect="plain">{{ statusLabel(row.status) }}</el-tag></template></el-table-column>
         <el-table-column :label="t('common.actions')" width="160" align="center"><template #default="{ row }">
           <el-dropdown trigger="click" @command="(command:string) => handleAction(command,row)">
             <el-button plain size="small">{{ t('quality.moreActions') }} ▼</el-button>
@@ -38,10 +38,10 @@
         <el-form-item :label="t('quality.poNo')" required>
           <el-input v-model="sourceKeyword" :placeholder="t('quality.sourceSearch')" clearable @keyup.enter="searchSources" @clear="searchSources"><template #append><el-button @click="searchSources">{{ t('common.query') }}</el-button></template></el-input>
         </el-form-item>
-        <el-table :data="sourceOrders" v-loading="sourceLoading" highlight-current-row @row-click="selectSource" max-height="230">
+        <el-table :data="sourceOrders" @sort-change="sourceOrdersSort.change" v-loading="sourceLoading" highlight-current-row @row-click="selectSource" max-height="230">
           <el-table-column width="52"><template #default="{row}"><el-radio :model-value="selectedSource?.id" :value="row.id" :aria-label="row.poNo" @change="selectSource(row)"><span /></el-radio></template></el-table-column>
-          <el-table-column prop="poNo" :label="t('quality.poNo')" />
-          <el-table-column prop="supplierName" :label="t('quality.factory')" />
+          <el-table-column sortable="custom" prop="poNo" :label="t('quality.poNo')" />
+          <el-table-column sortable="custom" prop="supplierName" :label="t('quality.factory')" />
           <el-table-column width="150"><template #default="{row}"><el-button v-if="hasTask(row)" link type="primary" @click.stop="openExisting(row)">{{ t('quality.openExisting') }}</el-button></template></el-table-column>
           <template #empty>{{ t('quality.noSourceOrders') }}</template>
         </el-table>
@@ -50,11 +50,11 @@
           <template v-if="selectedSource">
             <p><b>{{ selectedSource.poNo }}</b> · {{ selectedSource.supplierName }}</p>
             <el-alert v-if="hasTask(selectedSource)" :title="t('quality.existingHint')" type="info" :closable="false" />
-            <el-table :data="selectedSource.lines || []" max-height="230">
-              <el-table-column prop="productName" :label="t('quality.product')" />
-              <el-table-column prop="spec" :label="t('quality.sourceSpec')" />
-              <el-table-column prop="qty" :label="t('quality.requestedQty')" width="120" />
-              <el-table-column prop="uomCode" :label="t('quality.sourceUnit')" width="90" />
+            <el-table :data="sourceLineSort.rows(selectedSource.lines || [])" @sort-change="sourceLineSort.change" max-height="230">
+              <el-table-column sortable="custom" prop="productName" :label="t('quality.product')" />
+              <el-table-column sortable="custom" prop="spec" :label="t('quality.sourceSpec')" />
+              <el-table-column sortable="custom" prop="qty" :label="t('quality.requestedQty')" width="120" />
+              <el-table-column sortable="custom" prop="uomCode" :label="t('quality.sourceUnit')" width="90" />
             </el-table>
             <div v-if="!hasTask(selectedSource)" class="create-fields">
               <el-form-item :label="t('quality.expectedDate')"><el-date-picker v-model="createForm.expectedDate" type="date" value-format="YYYY-MM-DD" /></el-form-item>
@@ -127,12 +127,12 @@
             <el-form-item :label="t('quality.roundRemark')"><el-input v-model="round.remark" :placeholder="t('quality.roundRemarkHint')" /></el-form-item>
           </el-form>
           <p v-if="isRoundEntry" class="round-entry-hint">{{ t('quality.roundEntryHint') }}</p>
-          <el-table :key="isRoundEntry ? 'entry' : 'progress'" :data="visibleDetailLines" size="small" :class="{ 'inspection-entry-table': isRoundEntry }" row-key="id">
-            <el-table-column :label="t('quality.product')" min-width="220">
+          <el-table :key="isRoundEntry ? 'entry' : 'progress'" :data="visibleDetailLines" @sort-change="visibleDetailLinesSort.change" size="small" :class="{ 'inspection-entry-table': isRoundEntry }" row-key="id">
+            <el-table-column sortable="custom" prop="productName" :label="t('quality.product')" min-width="220">
               <template #default="{row}"><b>{{ row.productName }}</b><div class="sub">{{ row.spec || '—' }}</div></template>
             </el-table-column>
             <template v-if="isRoundEntry">
-            <el-table-column :label="t('quality.thisBatchQty')" width="108" align="right"><template #default="{row}">{{ trim(row.unresolvedQty) }} {{ row.uomCode }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="unresolvedQty" :label="t('quality.thisBatchQty')" width="108" align="right"><template #default="{row}">{{ trim(row.unresolvedQty) }} {{ row.uomCode }}</template></el-table-column>
             <el-table-column :label="t('quality.result')" width="145"><template #default="{row}">
               <el-select v-model="roundOf[row.id].result" size="small" :disabled="saving" :aria-label="`${row.productName} ${t('quality.result')}`" @change="applyResult(row.id)">
                 <el-option value="PASS" :label="resultLabel('PASS')" /><el-option value="PARTIAL" :label="resultLabel('PARTIAL')" /><el-option value="FAIL" :label="resultLabel('FAIL')" />
@@ -152,10 +152,10 @@
             </template></el-table-column>
             </template>
             <template v-else>
-              <el-table-column :label="t('quality.requestedQty')" width="134" align="right"><template #default="{ row }">{{ trim(row.requestedQty) }} {{ row.uomCode }}</template></el-table-column>
-              <el-table-column :label="t('quality.qualifiedQty')" width="124" align="right"><template #default="{ row }">{{ trim(row.qualifiedQty) }} {{ row.uomCode }}</template></el-table-column>
-              <el-table-column :label="t('quality.unresolvedQty')" width="134" align="right"><template #default="{ row }">{{ trim(row.unresolvedQty) }} {{ row.uomCode }}</template></el-table-column>
-              <el-table-column :label="t('quality.result')" width="116" align="center">
+              <el-table-column sortable="custom" prop="requestedQty" :label="t('quality.requestedQty')" width="134" align="right"><template #default="{ row }">{{ trim(row.requestedQty) }} {{ row.uomCode }}</template></el-table-column>
+              <el-table-column sortable="custom" prop="qualifiedQty" :label="t('quality.qualifiedQty')" width="124" align="right"><template #default="{ row }">{{ trim(row.qualifiedQty) }} {{ row.uomCode }}</template></el-table-column>
+              <el-table-column sortable="custom" prop="unresolvedQty" :label="t('quality.unresolvedQty')" width="134" align="right"><template #default="{ row }">{{ trim(row.unresolvedQty) }} {{ row.uomCode }}</template></el-table-column>
+              <el-table-column sortable="custom" prop="finalResult" :label="t('quality.result')" width="116" align="center">
                 <template #default="{ row }"><el-tag size="small" effect="light" :type="inspectionResultTone(row.finalResult)">{{ resultLabel(row.finalResult) }}</el-tag></template>
               </el-table-column>
             </template>
@@ -188,22 +188,22 @@
             <div v-if="picked.length" class="staged-quality-files">
               <h4>{{ t('quality.pendingFiles') }}</h4>
               <p class="sub">{{ t('quality.selectedFiles', { n: picked.length }) }}</p>
-              <el-table :data="picked" size="small" class="pending-files-table">
-                <el-table-column prop="file.name" :label="t('quality.fileName')" min-width="250" show-overflow-tooltip/>
-                <el-table-column :label="t('quality.category')" min-width="115"><template #default="{ row }">{{ t(`quality.categories.${row.category}`) }}</template></el-table-column>
-                <el-table-column :label="t('quality.fileSize')" width="110" align="right"><template #default="{ row }">{{ formatFileSize(row.file.size) }}</template></el-table-column>
+              <el-table :data="pickedSort.rows(picked)" @sort-change="pickedSort.change" size="small" class="pending-files-table">
+                <el-table-column sortable="custom" prop="file.name" :label="t('quality.fileName')" min-width="250" show-overflow-tooltip/>
+                <el-table-column sortable="custom" prop="category" :label="t('quality.category')" min-width="115"><template #default="{ row }">{{ t(`quality.categories.${row.category}`) }}</template></el-table-column>
+                <el-table-column sortable="custom" prop="file.size" :label="t('quality.fileSize')" width="110" align="right"><template #default="{ row }">{{ formatFileSize(row.file.size) }}</template></el-table-column>
                 <el-table-column :label="t('common.actions')" width="95" align="center"><template #default="{ row }"><el-button link type="danger" :disabled="uploading" :aria-label="`${t('quality.removeFile')} ${row.file.name}`" @click="removePicked(row)">{{ t('quality.removeFile') }}</el-button></template></el-table-column>
               </el-table>
             </div>
           </template>
           <h4 v-if="picked.length && task.files?.length" class="quality-files-heading">{{ t('quality.uploadedFiles') }}</h4>
-          <el-table v-if="task.files?.length" :data="task.files" row-key="id" size="small" class="uploaded-files-table">
-            <el-table-column prop="fileName" :label="t('quality.fileName')" min-width="235" show-overflow-tooltip/>
-            <el-table-column :label="t('quality.fileSize')" width="100" align="right"><template #default="{ row }">{{ formatFileSize(Number(row.sizeBytes)) }}</template></el-table-column>
-            <el-table-column :label="t('quality.category')" width="115"><template #default="{ row }">{{ row.category ? t(`quality.categories.${row.category}`) : '—' }}</template></el-table-column>
-            <el-table-column :label="t('quality.fileRound')" width="150"><template #default="{ row }">{{ fileRoundLabel(row.roundId) }}</template></el-table-column>
-            <el-table-column prop="uploadedByName" :label="t('quality.uploader')" width="125" />
-            <el-table-column :label="t('quality.uploadedAt')" width="180"><template #default="{ row }">{{ fmt(row.uploadedAt) }}</template></el-table-column>
+          <el-table v-if="task.files?.length" :data="fileSort.rows(task.files)" @sort-change="fileSort.change" row-key="id" size="small" class="uploaded-files-table">
+            <el-table-column sortable="custom" prop="fileName" :label="t('quality.fileName')" min-width="235" show-overflow-tooltip/>
+            <el-table-column sortable="custom" prop="sizeBytes" :label="t('quality.fileSize')" width="100" align="right"><template #default="{ row }">{{ formatFileSize(Number(row.sizeBytes)) }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="category" :label="t('quality.category')" width="115"><template #default="{ row }">{{ row.category ? t(`quality.categories.${row.category}`) : '—' }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="roundId" :label="t('quality.fileRound')" width="150"><template #default="{ row }">{{ fileRoundLabel(row.roundId) }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="uploadedByName" :label="t('quality.uploader')" width="125" />
+            <el-table-column sortable="custom" prop="uploadedAt" :label="t('quality.uploadedAt')" width="180"><template #default="{ row }">{{ fmt(row.uploadedAt) }}</template></el-table-column>
             <el-table-column :label="t('common.actions')" min-width="172"><template #default="{ row }">
               <template v-if="reads.has(row.id)">
                 <span role="status">{{ reads.get(row.id)?.download ? t('quality.downloadFile') : t('quality.previewFile') }} {{ reads.get(row.id)?.progress }}</span>
@@ -232,26 +232,26 @@
               </summary>
               <div v-if="expandedHistory.has(String(r.id))" class="inspection-history-body">
                 <p v-if="r.remark">{{ r.remark }}</p>
-                <el-table :data="r.lines" size="small" row-key="taskLineId">
+                <el-table :data="historyLineSort.rows(r.lines)" @sort-change="historyLineSort.change" size="small" row-key="taskLineId">
                   <el-table-column :label="t('quality.product')" min-width="190">
                     <template #default="{ row }">
                       <b>{{ historyLine(row.taskLineId)?.productName || row.taskLineId }}</b>
                       <div v-if="historyLine(row.taskLineId)?.spec" class="sub">{{ historyLine(row.taskLineId)?.spec }}</div>
                     </template>
                   </el-table-column>
-                  <el-table-column :label="t('quality.result')" width="116" align="center">
+                  <el-table-column sortable="custom" prop="result" :label="t('quality.result')" width="116" align="center">
                     <template #default="{ row }"><el-tag size="small" effect="light" :type="inspectionResultTone(row.result)">{{ resultLabel(row.result) }}</el-tag></template>
                   </el-table-column>
-                  <el-table-column :label="t('quality.inspectedQty')" width="124" align="right">
+                  <el-table-column sortable="custom" prop="inspectedQty" :label="t('quality.inspectedQty')" width="124" align="right">
                     <template #default="{ row }">{{ historyQuantity(row.inspectedQty, row.taskLineId) }}</template>
                   </el-table-column>
-                  <el-table-column :label="t('quality.qualifiedQty')" width="112" align="right">
+                  <el-table-column sortable="custom" prop="qualifiedQty" :label="t('quality.qualifiedQty')" width="112" align="right">
                     <template #default="{ row }">{{ historyQuantity(row.qualifiedQty, row.taskLineId) }}</template>
                   </el-table-column>
-                  <el-table-column :label="t('quality.historyUnqualifiedQty')" width="115" align="right">
+                  <el-table-column sortable="custom" prop="unqualifiedQty" :label="t('quality.historyUnqualifiedQty')" width="115" align="right">
                     <template #default="{ row }">{{ historyQuantity(row.unqualifiedQty, row.taskLineId) }}</template>
                   </el-table-column>
-                  <el-table-column v-if="r.lines.some(line => line.issueDescription || line.handlingSuggestion)" :label="t('quality.issue')" min-width="175">
+                  <el-table-column sortable="custom" prop="issueDescription" v-if="r.lines.some(line => line.issueDescription || line.handlingSuggestion)" :label="t('quality.issue')" min-width="175">
                     <template #default="{ row }">
                       <div v-if="row.issueDescription" class="history-note">{{ row.issueDescription }}</div>
                       <div v-if="row.handlingSuggestion" class="history-note sub">{{ t('quality.suggestion') }} · {{ row.handlingSuggestion }}</div>
@@ -270,6 +270,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, reactive, ref, onBeforeUnmount, onMounted, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -283,6 +284,14 @@ import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
 import PurchaseOrderRemark from '../components/PurchaseOrderRemark.vue'
 import FilePreviewDialog from '../components/FilePreviewDialog.vue'
 import { RELAY_DOWNLOAD_TIMEOUT_MS, relayFailureReason, relayTimedOut, uploadViaRelay } from '../lib/storageRelay'
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const sourceOrdersSort = useTableSort(() => { sourcePage.value = 1; void loadSources() })
+const sourceLineSort = useTableSort()
+const visibleDetailLinesSort = useTableSort(() => { detailPage.value = 1 })
+const pickedSort = useTableSort()
+const fileSort = useTableSort()
+const historyLineSort = useTableSort()
+
 type QLine={id:string;productName:string;spec:string;uomCode:string;requestedQty:string;qualifiedQty:string;unresolvedQty:string;finalResult:string;approvedReleaseQty:string}
 type RoundLine={taskLineId:string;result:string;inspectedQty:string;qualifiedQty:string;unqualifiedQty:string;issueDescription:string;handlingSuggestion?:string}
 type RoundEntry = {
@@ -306,7 +315,7 @@ let sourceRequest=0, detailRequest=0
 const hasTask=(o:SourceOrder)=>!!o.existingTaskId && o.existingTaskId!=='0'
 async function openCreate(){if(uploading.value){ElMessage.info(t('quality.uploadInProgress'));return}createOpen.value=true;selectedSource.value=null;sourceDetailLoading.value=false;++detailRequest;sourceKeyword.value='';sourcePage.value=1;Object.assign(createForm,{expectedDate:'',location:'',contactName:'',contactPhone:'',remark:''});await loadSources()}
 async function searchSources(){sourcePage.value=1;await loadSources()}
-async function loadSources(){const request=++sourceRequest;sourceLoading.value=true;try{const d=await get<{orders:SourceOrder[];meta:{total:number}}>('/quality/source-orders',{keyword:sourceKeyword.value,page:sourcePage.value,page_size: 100});if(request!==sourceRequest)return;sourceOrders.value=d.orders||[];sourceTotal.value=Number(d.meta?.total||0)}finally{if(request===sourceRequest)sourceLoading.value=false}}
+async function loadSources(){const request=++sourceRequest;sourceLoading.value=true;try{const d=await get<{orders:SourceOrder[];meta:{total:number}}>('/quality/source-orders',{...sourceOrdersSort.params(),keyword:sourceKeyword.value,page:sourcePage.value,page_size: 100});if(request!==sourceRequest)return;sourceOrders.value=d.orders||[];sourceTotal.value=Number(d.meta?.total||0)}finally{if(request===sourceRequest)sourceLoading.value=false}}
 async function selectSource(row:SourceOrder){const request=++detailRequest;Object.assign(createForm,{expectedDate:'',location:'',contactName:'',contactPhone:'',remark:''});selectedSource.value=null;sourceDetailLoading.value=true;try{const d=await get<{orders:SourceOrder[]}>(`/quality/source-orders/${row.id}`);if(request===detailRequest)selectedSource.value=d.orders[0]||null}finally{if(request===detailRequest)sourceDetailLoading.value=false}}
 async function openExisting(row:SourceOrder){await openTask({id:row.existingTaskId});createOpen.value=false}
 async function createTask(){if(!selectedSource.value||creating.value)return;creating.value=true;try{const d=await post<{task:QTask}>('/quality/tasks',{po_id:Number(selectedSource.value.id),expected_date:createForm.expectedDate||'',inspection_location:createForm.location,contact_name:createForm.contactName,contact_phone:createForm.contactPhone,remark:createForm.remark});createOpen.value=false;openDetail(d.task);tab.value='PENDING';page.value=1;await load();ElMessage.success(t('quality.created'))}finally{creating.value=false}}
@@ -355,7 +364,7 @@ const filteredDetailLines = computed(() => {
 })
 const visibleDetailLines = computed(() => {
   const offset = (detailPage.value - 1) * detailPageSize.value
-  return filteredDetailLines.value.slice(offset, offset + detailPageSize.value)
+  return visibleDetailLinesSort.rows(filteredDetailLines.value).slice(offset, offset + detailPageSize.value)
 })
 const startedLines = computed(() => unresolvedLines.value.filter(line => hasStartedRoundEntry(roundOf[line.id])))
 const readyLines = computed(() => startedLines.value.filter(isRoundLineValid))
@@ -435,7 +444,11 @@ function openDetail(nextTask: QTask) {
   fileCategory.value = 'PHOTO'
   detailOpen.value = true
 }
-async function load(){loading.value=true;try{const d=await get<{tasks:QTask[];meta:{total:number}}>('/quality/tasks',{tab:tab.value,page:page.value,page_size: 100,keyword:keyword.value});rows.value=d.tasks||[];total.value=Number(d.meta?.total||0)}finally{loading.value=false}}
+let listGeneration = 0
+async function load() {
+  const generation = ++listGeneration
+  loading.value=true;try{const d=await get<{tasks:QTask[];meta:{total:number}}>('/quality/tasks',{tab:tab.value,...listSort.params(), page: page.value, page_size: 100,keyword:keyword.value});if (generation !== listGeneration) return;
+    rows.value=d.tasks||[];total.value=Number(d.meta?.total||0)}finally{if (generation === listGeneration) loading.value = false}}
 function reload(){page.value=1;void load()}
 async function openTask(row:Pick<QTask,'id'>){if(uploading.value){ElMessage.info(t('quality.uploadInProgress'));return}if(saving.value)return;const d=await get<{task:QTask}>(`/quality/tasks/${row.id}`);openDetail(d.task)}
 async function openRequestedTask(){const id=String(route.query.task||'');if(id)await openTask({id})}

@@ -4,15 +4,15 @@
       <span class="hint">{{ t('supplierDocuments.hint') }}</span>
       <el-button size="small" type="primary" plain @click="open()">{{ t('partyDocuments.uploadFile') }}</el-button>
     </div>
-    <el-table :data="current" size="small" class="file-list" :empty-text="t('supplierDocuments.empty')">
-      <el-table-column :label="t('partyDocuments.file')" min-width="240">
+    <el-table :data="listSort.rows(current, { reminderDate: reminderOn })" @sort-change="listSort.change" size="small" class="file-list" :empty-text="t('supplierDocuments.empty')">
+      <el-table-column sortable="custom" prop="fileName" :label="t('partyDocuments.file')" min-width="240">
         <template #default="{ row }">
           <el-button v-if="previewable(row)" link type="primary" class="filename" @click="preview(row)">{{ row.fileName }}</el-button>
           <span v-else>{{ row.fileName }}</span>
           <span class="size">{{ formatSize(row.sizeBytes) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('partyDocuments.reminderDate')" min-width="148">
+      <el-table-column sortable="custom" prop="reminderDate" :label="t('partyDocuments.reminderDate')" min-width="148">
         <template #default="{ row }">{{ reminderLabel(row) }}</template>
       </el-table-column>
       <el-table-column :label="t('common.actions')" width="128" align="right">
@@ -56,6 +56,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -64,6 +65,8 @@ import { del, get, http } from '../api'
 import { announceReminderChanged } from '../lib/homeReminders'
 import type { CustomerDocument } from '../lib/customerDocuments'
 import CustomerDocumentPdf from './CustomerDocumentPdf.vue'
+
+const listSort = useTableSort()
 
 const { t } = useI18n()
 const fileInput = ref<HTMLInputElement | null>(null)

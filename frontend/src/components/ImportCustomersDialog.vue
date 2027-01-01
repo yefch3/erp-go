@@ -44,11 +44,11 @@
 
     <div v-if="reviewed" class="preview">
       <div class="preview-head"><strong>{{ $t('workflowText.validationResults') }}</strong><span class="ok">{{ $t('import.rowReady') }} {{ ready }} {{ $t('import.line') }}</span><span class="blocked">{{ $t('ports.errors') }} {{ blocked }} {{ $t('import.line') }}</span></div>
-      <el-table v-if="blocked" :data="errorRows" max-height="260" size="small">
-        <el-table-column prop="line" :label="$t('import.line')" width="60" />
-        <el-table-column prop="code" :label="$t('customerArchive.code')" width="125" />
-        <el-table-column prop="name" :label="$t('customerArchive.name')" min-width="175" show-overflow-tooltip />
-        <el-table-column prop="reason" :label="$t('workflowText.errorDetails')" min-width="260" show-overflow-tooltip />
+      <el-table v-if="blocked" :data="listSort.rows(errorRows)" @sort-change="listSort.change" max-height="260" size="small">
+        <el-table-column sortable="custom" prop="line" :label="$t('import.line')" width="78" />
+        <el-table-column sortable="custom" prop="code" :label="$t('customerArchive.code')" width="125" />
+        <el-table-column sortable="custom" prop="name" :label="$t('customerArchive.name')" min-width="175" show-overflow-tooltip />
+        <el-table-column sortable="custom" prop="reason" :label="$t('workflowText.errorDetails')" min-width="260" show-overflow-tooltip />
       </el-table>
     </div>
 
@@ -61,6 +61,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import { computed, ref } from 'vue'
 import { ElMessage, type UploadFile } from 'element-plus'
@@ -74,6 +75,8 @@ import {
   type CustomerImportEmployee,
 } from '../lib/customerImport'
 import { applyCustomerImportActions, type ContactImportAction, type CustomerImportAction, type CustomerImportVerdictFlags } from '../lib/customerImportDecisions'
+
+const listSort = useTableSort()
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [value: boolean]; imported: [] }>()

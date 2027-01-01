@@ -60,9 +60,9 @@
         <el-button link @click="clearSelection">{{ $t('masterDelete.clear') }}</el-button>
       </div>
 
-      <el-table ref="customerTable" class="business-list-table customer-table" :data="customers" v-loading="loading" @selection-change="selectedCustomers=$event" @row-click="handleCustomerRowClick">
+      <el-table ref="customerTable" class="business-list-table customer-table" :data="customers" @sort-change="listSort.change" v-loading="loading" @selection-change="selectedCustomers=$event" @row-click="handleCustomerRowClick">
         <el-table-column v-if="canManageOwners" type="selection" width="48" class-name="customer-selection-column" label-class-name="customer-selection-column" />
-        <el-table-column v-for="column in columnOrder.columns.value" :key="column.key" :min-width="column.minWidth">
+        <el-table-column :prop="column.key" :sortable="!['actions'].includes(column.key) ? 'custom' : false" v-for="column in columnOrder.columns.value" :key="column.key" :min-width="column.minWidth">
 <template #header><ReorderableTableHeader :class="{ 'customer-name-heading': column.key === 'name' }" :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="!!layoutTenant && columnOrder.canMoveLeft(column.key)" :can-move-right="!!layoutTenant && columnOrder.canMoveRight(column.key)" @move-left="columnOrder.moveBy(column.key, -1)" @move-right="columnOrder.moveBy(column.key, 1)" /></template>
 <template #default="{ row }">
 <template v-if="column.key === 'name'">
@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import MasterDataBulkDelete from '../components/MasterDataBulkDelete.vue'
 import ReorderableTableHeader from "../components/ReorderableTableHeader.vue"
@@ -151,6 +152,8 @@ import { promptActivationReason } from '../lib/masterDataLifecycle'
 import CreateCustomerDialog from '../components/CreateCustomerDialog.vue'
 import ImportCustomersDialog from '../components/ImportCustomersDialog.vue'
 import BulkOwnerDialog from '../components/masterdata/BulkOwnerDialog.vue'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
 
 interface Contact {
   name: string
@@ -227,21 +230,25 @@ const displayedCountryGroups = computed(() => [...countryGroups.value].sort((a, 
   if (!b.code) return -1
   return countryName(a.code, locale.value).localeCompare(countryName(b.code, locale.value), locale.value)
 }))
+let listGeneration = 0
 async function load() {
+  const generation = ++listGeneration
+
   clearSelection()
   loading.value = true
   try {
     const data = await get<{ customers: Customer[]; meta: { total: string } }>('/customers', {
-      page: page.value, page_size: pageSize.value, keyword: keyword.value,
+      ...listSort.params(), page: page.value, page_size: pageSize.value, keyword: keyword.value,
       status: showInactive.value ? 'ALL' : '',
       country_code: selectedCountry.value,
       customer_type: customerType.value,
       business_status: businessStatus.value,
     })
+    if (generation !== listGeneration) return;
     customers.value = data.customers
     total.value = Number(data.meta.total)
   } finally {
-    loading.value = false
+    if (generation === listGeneration) loading.value = false
   }
 }
 

@@ -10,14 +10,14 @@
       <div class="business-list-toolbar filters">
         <el-input v-model="keyword" clearable :placeholder="t('departments.search')" style="width: 280px" />
       </div>
-      <el-table class="business-list-table" ref="departmentTable" v-loading="loading" :data="tree" row-key="id" :default-expand-all="Boolean(keyword)">
-        <el-table-column prop="name" :label="t('departments.name')" min-width="220" />
-        <el-table-column prop="code" :label="t('departments.code')" width="140" />
-        <el-table-column :label="t('departments.leader')" width="160">
+      <el-table class="business-list-table" ref="departmentTable" v-loading="loading" :data="tree" @sort-change="listSort.change" row-key="id" :default-expand-all="Boolean(keyword)">
+        <el-table-column sortable="custom" prop="name" :label="t('departments.name')" min-width="220" />
+        <el-table-column sortable="custom" prop="code" :label="t('departments.code')" width="140" />
+        <el-table-column sortable="custom" prop="leader" :label="t('departments.leader')" width="160">
           <template #default="{ row }">{{ leaderName(row) }}</template>
         </el-table-column>
-        <el-table-column prop="sortOrder" :label="t('departments.sortOrder')" width="90" />
-        <el-table-column :label="t('common.status')" width="90">
+        <el-table-column sortable="custom" prop="sortOrder" :label="t('departments.sortOrder')" width="90" />
+        <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="90">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'">
               {{ row.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}
@@ -84,6 +84,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, nextTick, onMounted, reactive, ref, watch } from 'vue'
 import type { TableInstance } from 'element-plus'
 import { ElMessage } from 'element-plus'
@@ -93,6 +94,8 @@ import { get, post, put } from '../api'
 import BasicDataEmployeeNav from '../components/BasicDataEmployeeNav.vue'
 import { createDepartmentBody, updateDepartmentBody } from '../lib/iamForms'
 import { useAuthStore } from '../stores/auth'
+
+const listSort = useTableSort()
 
 interface Department { id: string; code: string; name: string; parentId: string; path: string; sortOrder: number; status: string; leaderEmployeeId: string; version: number; children?: Department[] }
 interface Employee { id: string; code: string; name: string; departmentId: string; status: string }
@@ -143,7 +146,12 @@ const tree = computed(() => {
     if (parent) parent.children!.push(d)
     else roots.push(d)
   }
-  const sort = (items: Department[]) => items.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name)).forEach((d) => sort(d.children ?? []))
+  const sort = (items: Department[]) => {
+    items.sort((a, b) => a.sortOrder - b.sortOrder || a.name.localeCompare(b.name))
+    const ordered = listSort.rows(items, { leader: leaderName })
+    if (ordered !== items) items.splice(0, items.length, ...ordered)
+    items.forEach(d => sort(d.children ?? []))
+  }
   sort(roots)
   return roots
 })

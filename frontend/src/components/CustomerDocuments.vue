@@ -3,15 +3,15 @@
     <div v-if="canWrite" class="toolbar">
       <el-button size="small" type="primary" plain @click="open()">{{ t('customerArchive.attach') }}</el-button>
     </div>
-    <el-table v-if="current.length" :data="current" size="small" :empty-text="t('customerArchive.noAttachments')" class="file-list">
-      <el-table-column :label="t('partyDocuments.file')" min-width="220">
+    <el-table v-if="current.length" :data="listSort.rows(current, { reminderDate: reminderOn })" @sort-change="listSort.change" size="small" :empty-text="t('customerArchive.noAttachments')" class="file-list">
+      <el-table-column sortable="custom" prop="fileName" :label="t('partyDocuments.file')" min-width="220">
         <template #default="{row}">
           <el-button v-if="previewable(row)" size="small" link type="primary" class="filename" @click="preview(row)">{{ row.fileName }}</el-button>
           <span v-else>{{ row.fileName }}</span>
           <span class="size">{{ formatSize(row.sizeBytes) }}</span>
         </template>
       </el-table-column>
-      <el-table-column :label="t('partyDocuments.reminderDate')" min-width="154">
+      <el-table-column sortable="custom" prop="reminderDate" :label="t('partyDocuments.reminderDate')" min-width="154">
         <template #default="{row}">{{ reminderLabel(row) }}</template>
       </el-table-column>
       <el-table-column :label="t('common.actions')" width="128" align="right">
@@ -55,6 +55,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import { useI18n } from 'vue-i18n'
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
@@ -63,6 +64,8 @@ import { del, get, http } from '../api'
 import CustomerDocumentPdf from './CustomerDocumentPdf.vue'
 import { announceReminderChanged } from '../lib/homeReminders'
 import { type CustomerDocument } from '../lib/customerDocuments'
+const listSort = useTableSort()
+
 const { t } = useI18n()
 const props=defineProps<{customerId:string;canWrite:boolean}>()
 const loading=ref(false),saving=ref(false),dialog=ref(false),fileKey=ref(0)

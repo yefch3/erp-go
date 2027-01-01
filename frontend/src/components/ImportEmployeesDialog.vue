@@ -40,11 +40,11 @@
           {{ t('import.readySummary', { ready }) }}
         </template>
       </div>
-      <el-table :data="verdicts" max-height="380" size="small">
-        <el-table-column prop="line" :label="t('import.line')" width="60" />
-        <el-table-column prop="code" :label="t('employees.code')" width="110" />
-        <el-table-column prop="name" :label="t('employees.name')" width="110" />
-        <el-table-column :label="t('common.status')" min-width="300">
+      <el-table :data="listSort.rows(verdicts)" @sort-change="listSort.change" max-height="380" size="small">
+        <el-table-column sortable="custom" prop="line" :label="t('import.line')" width="78" />
+        <el-table-column sortable="custom" prop="code" :label="t('employees.code')" width="110" />
+        <el-table-column sortable="custom" prop="name" :label="t('employees.name')" width="110" />
+        <el-table-column sortable="custom" prop="ok" :label="t('common.status')" min-width="300">
           <template #default="{ row }">
             <span v-if="row.ok" class="ok">✓ {{ t('import.rowReady') }}</span>
             <span v-else class="bad-cell">{{ row.reason }}</span>
@@ -82,11 +82,14 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, ref, watch } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import { post } from '../api'
 import { parsePaste, type ImportRow } from '../lib/pasteTable'
+
+const listSort = useTableSort()
 
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ 'update:open': [boolean]; imported: [] }>()

@@ -24,23 +24,23 @@
 
         <div v-if="!group.rows.length" class="compact-empty"><span>—</span>{{ t('presalesShipping.noCargoQuote') }}</div>
         <div v-else class="table-scroll">
-          <el-table :data="group.rows" style="min-width: 1080px">
-            <el-table-column :label="t('presalesShipping.companyAndSubmitter')" min-width="205">
+          <el-table :data="listSort.rows(group.rows)" @sort-change="listSort.change" style="min-width: 1080px">
+            <el-table-column sortable="custom" prop="carrierForwarder" :label="t('presalesShipping.companyAndSubmitter')" min-width="205">
               <template #default="{ row }"><strong>{{ row.carrierForwarder }}</strong><small>{{ row.serviceOptionName || t('presalesShipping.defaultServiceOption') }} · {{ row.createdByName || '—' }}</small></template>
             </el-table-column>
-            <el-table-column :label="t('presalesShipping.unitFreight')" min-width="170">
+            <el-table-column sortable="custom" prop="unitRate" :label="t('presalesShipping.unitFreight')" min-width="170">
               <template #default="{ row }"><strong class="price">{{ row.currency }} {{ row.unitRate }}</strong><small>{{ basisLabel(row.chargeBasis) }}</small></template>
             </el-table-column>
-            <el-table-column :label="t('presalesShipping.totalFreight')" min-width="165">
+            <el-table-column sortable="custom" prop="totalFreight" :label="t('presalesShipping.totalFreight')" min-width="165">
               <template #default="{ row }"><strong class="price">{{ row.currency }} {{ row.totalFreight }}</strong><el-tag v-if="isLowest(group.rows, row)" size="small" type="success">{{ t('presalesShipping.lowestTotal') }}</el-tag></template>
             </el-table-column>
-            <el-table-column :label="t('presalesShipping.route')" min-width="190">
+            <el-table-column sortable="custom" prop="portOfLoading" :label="t('presalesShipping.route')" min-width="190">
               <template #default="{ row }">{{ row.portOfLoading || '—' }} → {{ row.portOfDischarge || '—' }}</template>
             </el-table-column>
-            <el-table-column :label="t('presalesShipping.departureArrival')" min-width="190">
+            <el-table-column sortable="custom" prop="estimatedDeparture" :label="t('presalesShipping.departureArrival')" min-width="190">
               <template #default="{ row }"><span>{{ row.estimatedDeparture || '—' }}</span><small>→ {{ row.estimatedArrival || '—' }}</small></template>
             </el-table-column>
-            <el-table-column :label="t('presalesShipping.quoteValidity')" min-width="155">
+            <el-table-column sortable="custom" prop="validUntil" :label="t('presalesShipping.quoteValidity')" min-width="155">
               <template #default="{ row }"><span>{{ row.quotedAt || '—' }}</span><small>{{ t('presalesShipping.validToShort') }} {{ row.validUntil || '—' }}</small></template>
             </el-table-column>
             <el-table-column :label="t('common.actions')" width="90" fixed="right">
@@ -52,20 +52,24 @@
     </div>
     <el-dialog v-model="historyOpen" :title="historyTitle" width="min(980px, 94vw)" append-to-body>
       <el-alert type="info" :closable="false" :title="t('presalesShipping.historyHint')" />
-      <el-table :data="historyRows" style="margin-top:14px">
-        <el-table-column :label="t('presalesShipping.quotedAt')" prop="quotedAt" width="120" />
-        <el-table-column :label="t('presalesShipping.unitFreight')" width="150"><template #default="{ row }">{{ row.currency }} {{ row.unitRate }}</template></el-table-column>
-        <el-table-column :label="t('presalesShipping.totalFreight')" width="150"><template #default="{ row }">{{ row.currency }} {{ row.totalFreight }}</template></el-table-column>
-        <el-table-column :label="t('presalesShipping.departureArrival')" min-width="190"><template #default="{ row }">{{ row.estimatedDeparture || '—' }} → {{ row.estimatedArrival || '—' }}</template></el-table-column>
-        <el-table-column :label="t('presalesShipping.submittedBy')" prop="createdByName" min-width="130" />
+      <el-table :data="historyRowsSort.rows(historyRows)" @sort-change="historyRowsSort.change" style="margin-top:14px">
+        <el-table-column sortable="custom" :label="t('presalesShipping.quotedAt')" prop="quotedAt" width="120" />
+        <el-table-column sortable="custom" prop="unitRate" :label="t('presalesShipping.unitFreight')" width="150"><template #default="{ row }">{{ row.currency }} {{ row.unitRate }}</template></el-table-column>
+        <el-table-column sortable="custom" prop="totalFreight" :label="t('presalesShipping.totalFreight')" width="150"><template #default="{ row }">{{ row.currency }} {{ row.totalFreight }}</template></el-table-column>
+        <el-table-column sortable="custom" prop="estimatedDeparture" :label="t('presalesShipping.departureArrival')" min-width="190"><template #default="{ row }">{{ row.estimatedDeparture || '—' }} → {{ row.estimatedArrival || '—' }}</template></el-table-column>
+        <el-table-column sortable="custom" :label="t('presalesShipping.submittedBy')" prop="createdByName" min-width="130" />
       </el-table>
     </el-dialog>
   </div>
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+
+const listSort = useTableSort()
+const historyRowsSort = useTableSort()
 
 const props = defineProps<{ collaboration?: Record<string, any> }>()
 const { t } = useI18n()

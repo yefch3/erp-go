@@ -87,17 +87,17 @@
         </el-select>
       </div>
 
-      <el-table v-loading="loading" :data="rows" class="business-list-table supplier-payments-table" @expand-change="onExpand">
+      <el-table v-loading="loading" :data="rows" @sort-change="listSort.change" class="business-list-table supplier-payments-table" @expand-change="onExpand">
         <!-- 展开看这张采购单付过哪几笔。明细按需加载：每行都预先拉一次，
              一页就是 20 次往返。 -->
         <el-table-column type="expand" width="44">
           <template #default="{ row }">
             <div class="entries">
-              <el-table v-if="entriesOf(row).length" :data="entriesOf(row)" size="small">
-                <el-table-column :label="t('supplierRecon.entryDate')" width="120">
+              <el-table v-if="entriesOf(row).length" :data="paymentSort.rows(entriesOf(row))" @sort-change="paymentSort.change" size="small">
+                <el-table-column sortable="custom" prop="paidAt" :label="t('supplierRecon.entryDate')" width="120">
                   <template #default="{ row: e }">{{ e.paidAt || '—' }}</template>
                 </el-table-column>
-                <el-table-column :label="t('supplierRecon.entryAmount')" width="160" align="right">
+                <el-table-column sortable="custom" prop="amount" :label="t('supplierRecon.entryAmount')" width="160" align="right">
                   <template #default="{ row: e }">
                     <span :class="{ negative: Number(e.amount) < 0 }">{{ e.currency }} {{ e.amount }}</span>
                     <div v-if="Number(e.feeAmount)" class="sub">
@@ -105,7 +105,7 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column :label="t('supplierRecon.entrySource')" width="180">
+                <el-table-column sortable="custom" prop="paymentNo" :label="t('supplierRecon.entrySource')" width="180">
                   <template #default="{ row: e }">
                     <span v-if="e.paymentNo">{{ e.paymentNo }}</span>
                     <span v-else class="sub">{{ t('supplierRecon.entryByHand') }}</span>
@@ -116,13 +116,13 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column :label="t('supplierRecon.entryNote')" min-width="180">
+                <el-table-column sortable="custom" prop="note" :label="t('supplierRecon.entryNote')" min-width="180">
                   <template #default="{ row: e }">
                     <span v-if="Number(e.reversalOf)">{{ t('supplierRecon.entryReversal') }} · {{ e.reverseReason }}</span>
                     <span v-else>{{ e.note || '—' }}</span>
                   </template>
                 </el-table-column>
-                <el-table-column :label="t('supplierRecon.entryBy')" width="160">
+                <el-table-column sortable="custom" prop="allocatedBy" :label="t('supplierRecon.entryBy')" width="160">
                   <template #default="{ row: e }">{{ e.allocatedBy }}<div class="sub">{{ e.allocatedAt }}</div></template>
                 </el-table-column>
               </el-table>
@@ -152,10 +152,10 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('supplierRecon.businessType')" width="82">
+        <el-table-column sortable="custom" prop="businessType" :label="t('supplierRecon.businessType')" width="100">
           <template #default="{ row }"><el-tag size="small" effect="plain" :type="row.businessType === 'LOGISTICS' ? 'success' : row.businessType === 'MANUAL' ? 'info' : undefined">{{ t(`supplierRecon.businessTypes.${row.businessType || 'PROCUREMENT'}`) }}</el-tag></template>
         </el-table-column>
-        <el-table-column :label="t('supplierRecon.order')" min-width="188">
+        <el-table-column sortable="custom" prop="order" :label="t('supplierRecon.order')" min-width="188">
           <template #default="{ row }">
             <!-- 只有真打得开采购订单页的人才给链接。本页的主要使用者是财务，
                  而财务没有 procurement:order:read——给所有人挂链接等于每一行
@@ -171,7 +171,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('supplierRecon.openAmount')" width="130" align="right">
+        <el-table-column sortable="custom" prop="openAmount" :label="t('supplierRecon.openAmount')" width="130" align="right">
           <template #header><span class="payment-list-amount">{{ t('supplierRecon.openAmount') }}</span></template>
           <template #default="{ row }">
             <div class="payment-list-amount">
@@ -183,7 +183,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('supplierRecon.paid')" width="122" align="right">
+        <el-table-column sortable="custom" prop="paid" :label="t('supplierRecon.paid')" width="122" align="right">
           <template #header><span class="payment-list-amount">{{ t('supplierRecon.paid') }}</span></template>
           <template #default="{ row }">
             <div class="payment-list-amount">
@@ -195,7 +195,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('supplierRecon.orderStatus')" width="110">
+        <el-table-column sortable="custom" prop="orderStatus" :label="t('supplierRecon.orderStatus')" width="110">
           <template #default="{ row }">
             <el-tag
               size="small"
@@ -208,7 +208,7 @@
             </el-tag>
           </template>
         </el-table-column>
-        <el-table-column :label="t('supplierRecon.dueDate')" width="124">
+        <el-table-column sortable="custom" prop="dueDate" :label="t('supplierRecon.dueDate')" width="124">
           <template #default="{ row }">
             <!-- 没配账期不是「今天到期」，所以给一个标签而不是一个日子。 -->
             <el-tag v-if="row.dueUnset" size="small" type="warning" effect="light">
@@ -223,11 +223,11 @@
             </template>
           </template>
         </el-table-column>
-        <el-table-column :label="t('supplierRecon.buyer')" width="86">
+        <el-table-column sortable="custom" prop="buyer" :label="t('supplierRecon.buyer')" width="86">
           <template #default="{ row }">{{ row.buyerName || '—' }}</template>
         </el-table-column>
         <!-- 已完成视图多一列：为什么算完了、谁说的。 -->
-        <el-table-column v-if="isDone" :label="t('supplierRecon.closedWhy')" min-width="180">
+        <el-table-column sortable="custom" prop="closedWhy" v-if="isDone" :label="t('supplierRecon.closedWhy')" min-width="180">
           <template #default="{ row }">
             <el-tag size="small" effect="plain">{{ t(`supplierRecon.closureCategories.${row.closedCategory || 'OTHER'}`) }}</el-tag>
             <div class="sub">{{ row.closedByName }}<template v-if="row.closedNote"> · {{ row.closedNote }}</template></div>
@@ -283,11 +283,11 @@
           <el-descriptions-item :label="t('supplierRecon.detailStatus')">{{ isDone ? t('supplierRecon.tabDone') : t('supplierRecon.tabOpen') }}</el-descriptions-item>
         </el-descriptions>
         <h3 class="detail-heading">{{ t('supplierRecon.detailHistory') }}</h3>
-        <el-table v-loading="detailLoading" :data="entriesOf(detailRow)" size="small">
-          <el-table-column :label="t('supplierRecon.entryDate')" prop="paidAt" width="120" />
-          <el-table-column :label="t('supplierRecon.entryAmount')" width="150"><template #default="{ row: e }">{{ e.currency }} {{ e.amount }}</template></el-table-column>
-          <el-table-column :label="t('supplierRecon.entryNote')" min-width="180"><template #default="{ row: e }">{{ Number(e.reversalOf) ? `${t('supplierRecon.entryReversal')} · ${e.reverseReason}` : (e.note || '—') }}</template></el-table-column>
-          <el-table-column :label="t('supplierRecon.entryBy')" min-width="180"><template #default="{ row: e }">{{ e.allocatedBy || '—' }}<div class="sub">{{ e.allocatedAt }}</div></template></el-table-column>
+        <el-table v-loading="detailLoading" :data="detailPaymentSort.rows(entriesOf(detailRow))" @sort-change="detailPaymentSort.change" size="small">
+          <el-table-column sortable="custom" :label="t('supplierRecon.entryDate')" prop="paidAt" width="120" />
+          <el-table-column sortable="custom" prop="amount" :label="t('supplierRecon.entryAmount')" width="150"><template #default="{ row: e }">{{ e.currency }} {{ e.amount }}</template></el-table-column>
+          <el-table-column sortable="custom" prop="note" :label="t('supplierRecon.entryNote')" min-width="180"><template #default="{ row: e }">{{ Number(e.reversalOf) ? `${t('supplierRecon.entryReversal')} · ${e.reverseReason}` : (e.note || '—') }}</template></el-table-column>
+          <el-table-column sortable="custom" prop="allocatedBy" :label="t('supplierRecon.entryBy')" min-width="180"><template #default="{ row: e }">{{ e.allocatedBy || '—' }}<div class="sub">{{ e.allocatedAt }}</div></template></el-table-column>
           <el-table-column v-if="canWrite && !isDone" :label="t('common.actions')" width="90">
             <template #default="{ row: e }"><el-button v-if="!Number(e.reversalOf) && !reversedIds(detailRow).has(String(e.allocationId))" link type="danger" @click="reverseEntry(detailRow, e)">{{ t('supplierRecon.entryReverse') }}</el-button></template>
           </el-table-column>
@@ -411,6 +411,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
@@ -422,6 +423,10 @@ import { useAuthStore } from '../stores/auth'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
 import TravelReimbursementPanel from '../components/TravelReimbursementPanel.vue'
 import PurchaseContractReviewPanel from '../components/PurchaseContractReviewPanel.vue'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const paymentSort = useTableSort()
+const detailPaymentSort = useTableSort()
 
 const { t } = useI18n()
 const route = useRoute()
@@ -624,7 +629,7 @@ async function load() {
   loading.value = true
   try {
     const d = await fetchPage({
-      page: page.value, page_size: pageSize,
+      ...listSort.params(), page: page.value, page_size: pageSize,
       view: isDone.value ? 'done' : '',
       overdue: !isDone.value && view.value === 'overdue' ? '1' : '',
       unset: !isDone.value && view.value === 'unset' ? '1' : '',

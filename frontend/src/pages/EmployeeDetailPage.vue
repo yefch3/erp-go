@@ -192,16 +192,16 @@
 
                 <section class="diagnostic-section">
                   <h3>{{ t('employees.effectiveScopes') }}</h3>
-                  <el-table :data="diagnostic.scopes" size="small" border>
-                    <el-table-column :label="t('employees.businessModule')" min-width="180">
+                  <el-table :data="listSort.rows(diagnostic.scopes)" @sort-change="listSort.change" size="small" border>
+                    <el-table-column sortable="custom" prop="module" :label="t('employees.businessModule')" min-width="180">
                       <template #default="{ row }">{{ scopeModuleLabel(row.module) }}</template>
                     </el-table-column>
-                    <el-table-column :label="t('employees.effectiveScope')" min-width="150">
+                    <el-table-column sortable="custom" prop="scopeType" :label="t('employees.effectiveScope')" min-width="150">
                       <template #default="{ row }">
                         <el-tag :type="row.all ? 'success' : 'info'" effect="plain">{{ scopeLabel(row.scopeType, row.module) }}</el-tag>
                       </template>
                     </el-table-column>
-                    <el-table-column :label="t('employees.scopeSource')" min-width="170">
+                    <el-table-column sortable="custom" prop="configured" :label="t('employees.scopeSource')" min-width="170">
                       <template #default="{ row }">
                         {{ row.configured ? t('employees.scopeConfigured') : t('employees.scopeDefaultSelf') }}
                       </template>
@@ -229,16 +229,16 @@
                     <h3>{{ t('employees.pendingApprovalDetails') }}</h3>
                     <span>{{ t('employees.pendingApprovalHint') }}</span>
                   </div>
-                  <el-table :data="pendingApprovals" size="small" border :empty-text="t('employees.noPendingApprovals')">
-                    <el-table-column :label="t('employees.document')" min-width="180">
+                  <el-table :data="approvalSort.rows(pendingApprovals)" @sort-change="approvalSort.change" size="small" border :empty-text="t('employees.noPendingApprovals')">
+                    <el-table-column sortable="custom" prop="instance.bizNo" :label="t('employees.document')" min-width="180">
                       <template #default="{ row }">
                         <strong>{{ row.instance.bizNo || `#${row.instance.bizId}` }}</strong>
                         <div class="muted">{{ approvalBizLabel(row.instance.bizType) }}</div>
                       </template>
                     </el-table-column>
-                    <el-table-column :label="t('employees.approvalNode')" prop="task.nodeName" min-width="150"><template #default="{ row }">{{ approvalStep(row.task.nodeName) }}</template></el-table-column>
-                    <el-table-column :label="t('employees.submittedBy')" prop="instance.submitterName" min-width="120" />
-                    <el-table-column :label="t('employees.waitingSince')" min-width="150">
+                    <el-table-column sortable="custom" :label="t('employees.approvalNode')" prop="task.nodeName" min-width="150"><template #default="{ row }">{{ approvalStep(row.task.nodeName) }}</template></el-table-column>
+                    <el-table-column sortable="custom" :label="t('employees.submittedBy')" prop="instance.submitterName" min-width="120" />
+                    <el-table-column sortable="custom" prop="task.createdAt" :label="t('employees.waitingSince')" min-width="150">
                       <template #default="{ row }">{{ formatTime(row.task.createdAt) }}</template>
                     </el-table-column>
                     <el-table-column
@@ -288,6 +288,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, onMounted, ref, watch } from 'vue'
 import { approvalStep } from '../lib/presetLabels'
 import { useI18n } from 'vue-i18n'
@@ -299,6 +300,9 @@ import { useAuthStore } from '../stores/auth'
 import MailboxCredentialsForm from '../components/MailboxCredentialsForm.vue'
 import TodoReceptionSettings from '../components/TodoReceptionSettings.vue'
 import type { VerifyResponse } from '../lib/mailUnlock'
+
+const listSort = useTableSort()
+const approvalSort = useTableSort()
 
 const { t } = useI18n()
 const common = (k: string) => t(`common.${k}`)

@@ -21,7 +21,7 @@
         <el-button v-if="requirementColumns.customized.value" link @click="requirementColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
 
-      <el-table class="business-list-table batch-hierarchy-table" :data="purchaseBatches" row-key="key" :expand-row-keys="expandedBatchKeys" v-loading="loading" @row-dblclick="openBatchReview">
+      <el-table class="business-list-table batch-hierarchy-table" :data="purchaseBatches" @sort-change="listSort.change" row-key="key" :expand-row-keys="expandedBatchKeys" v-loading="loading" @row-dblclick="openBatchReview">
         <el-table-column type="expand" width="1" class-name="hidden-native-expander">
           <template #default="{ row }">
             <div class="batch-product-hierarchy" @dblclick.stop>
@@ -36,12 +36,12 @@
                   <colgroup><col /><col class="batch-specification-quantity" /></colgroup>
                   <thead>
                     <tr class="batch-specification-header">
-                      <th scope="col">{{ t('inquiryWorkspace.list.productDetails') }}</th>
-                      <th scope="col">{{ t('inquiryWorkspace.list.quantityUnit') }}</th>
+                      <th scope="col"><TableSortButton :sort="specificationSort" :field="'productName'">{{ t('inquiryWorkspace.list.productDetails') }}</TableSortButton></th>
+                      <th scope="col"><TableSortButton :sort="specificationSort" :field="'requiredQty'">{{ t('inquiryWorkspace.list.quantityUnit') }}</TableSortButton></th>
                     </tr>
                   </thead>
                   <tbody>
-                    <tr v-for="line in group.lines" :key="line.id" class="batch-specification-row">
+                    <tr v-for="line in specificationSort.rows(group.lines, { productName: requirementProductDescription })" :key="line.id" class="batch-specification-row">
                       <td>{{ requirementProductDescription(line) }}</td>
                       <td>{{ formatQtyTwo(line.requiredQty) }} {{ line.uomCode }}</td>
                     </tr>
@@ -51,7 +51,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column v-for="column in requirementColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :class-name="column.className" :label-class-name="column.className" :show-overflow-tooltip="column.showOverflowTooltip">
+        <el-table-column :prop="column.key" sortable="custom" v-for="column in requirementColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :class-name="column.className" :label-class-name="column.className" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="requirementColumns.canMoveLeft(column.key)" :can-move-right="requirementColumns.canMoveRight(column.key)" @move-left="requirementColumns.moveBy(column.key,-1)" @move-right="requirementColumns.moveBy(column.key,1)" /></template>
           <template #default="{ row }">
             <template v-if="column.key==='batch'">
@@ -162,13 +162,13 @@
               </el-form-item>
             </div>
             <div class="batch-entry-caption"><strong>{{ $t('workflowText.productQuotes') }}</strong><span>{{ $t('workflowText.leaveUnavailableSpecificationsBlank') }}</span></div>
-            <el-table :data="quotableBatchLines" row-key="id" border stripe size="small" class="execution-quote-grid">
-              <el-table-column :label="t('inquiryWorkspace.list.productDetails')" min-width="270">
+            <el-table :data="quotableBatchLinesSort.rows(quotableBatchLines)" @sort-change="quotableBatchLinesSort.change" row-key="id" border stripe size="small" class="execution-quote-grid">
+              <el-table-column sortable="custom" prop="productName" :label="t('inquiryWorkspace.list.productDetails')" min-width="270">
                 <template #default="{row}">
                   <ComparisonSpecification :product-name="row.productName" :text="requirementProductDescription(row)" hide-name />
                 </template>
               </el-table-column>
-              <el-table-column :label="$t('workflowText.requiredQuantity')" width="125" align="right">
+              <el-table-column sortable="custom" prop="requiredQty" :label="$t('workflowText.requiredQuantity')" width="125" align="right">
                 <template #default="{row}">{{ formatQtyTwo(row.requiredQty) }} {{ row.uomCode }}</template>
               </el-table-column>
               <el-table-column :label="$t('inquiryWorkspace.quotes.quotedUnitPrice')" min-width="180">
@@ -220,7 +220,7 @@
                   v-if="tab === 'quotes'"
                   class="execution-quote-grid"
                   v-loading="loading"
-                  :data="factoryQuoteRows"
+                  :data="factoryQuoteRowsSort.rows(factoryQuoteRows)" @sort-change="factoryQuoteRowsSort.change"
                   row-key="line.id"
                   size="small"
                   border
@@ -249,13 +249,13 @@
                       </span>
                     </template>
                   </el-table-column>
-                  <el-table-column prop="line.productName" :label="t('inquiryWorkspace.list.productDetails')" min-width="250">
+                  <el-table-column sortable="custom" prop="line.productName" :label="t('inquiryWorkspace.list.productDetails')" min-width="250">
                     <template #default="{row}">
                       <ComparisonSpecification :product-name="row.line.productName" :text="requirementProductDescription(row.line)" hide-name />
                       <el-button v-if="row.line.presaleReferenceJson || row.line.supplierName || Number(row.line.sourceUnitPrice) > 0" link size="small" class="presale-reference-link" @click="presalePreview=row.line">{{ $t('workflowText.viewPresalesReference') }}</el-button>
                     </template>
                   </el-table-column>
-                  <el-table-column prop="line.requiredQty" :label="$t('workflowText.requiredQuantity')" width="142" align="right">
+                  <el-table-column sortable="custom" prop="line.requiredQty" :label="$t('workflowText.requiredQuantity')" width="142" align="right">
                     <template #default="{row}">
                       {{ formatQtyTwo(row.line.requiredQty) }} {{ row.line.uomCode }}
                       <div v-if="Number(row.line.blockingDraftQty) > 0" class="execution-order-note">
@@ -387,7 +387,7 @@
                       @click="cancelAssignments(selectedCancellations)">{{ $t('workflowText.cancelSelectedAssignments') }}{{ selectedCancellations.length }}）</el-button>
                   </div>
                   <el-table
-                    v-if="detailRows.length" :data="detailRows" row-key="key"
+                    v-if="detailRows.length" :data="detailRowsSort.rows(detailRows, { productName: row => 'draft' in row ? row.line.productName : row.task.productName, quantity: row => 'draft' in row ? row.draft.qty : row.task.quantity, supplierName: row => 'draft' in row ? row.draft.supplierName : row.task.supplierName })" @sort-change="detailRowsSort.change" row-key="key"
                     :row-class-name="negotiationRowClass"
                     @row-click="selectNegotiationRow"
                     size="small" class="execution-quote-grid negotiation-table"
@@ -414,7 +414,7 @@
                         </span>
                       </template>
                     </el-table-column>
-                    <el-table-column :label="$t('workflowText.productSpecifications')" min-width="185">
+                    <el-table-column sortable="custom" prop="productName" :label="$t('workflowText.productSpecifications')" min-width="185">
                       <template #default="{row}">
                         <button v-if="row.draft" type="button" class="negotiation-product" @click.stop="openBatchDraft(row.draft)">{{ row.line.productName }}</button>
                         <button v-else type="button" class="negotiation-product" :disabled="assignmentBusy" :aria-pressed="row.task.id === activeNegotiationId" @click.stop="openNegotiation(row.task)">
@@ -425,10 +425,10 @@
                         <div v-if="row.draft?.specificationRemark || row.task?.specificationRemark" class="quote-spec-note">{{ $t('workflowText.factoryLineNotes') }}{{ row.draft?.specificationRemark || row.task?.specificationRemark }}</div>
                       </template>
                     </el-table-column>
-                    <el-table-column :label="$t('inquiryWorkspace.list.quantityUnit')" width="98" align="right">
+                    <el-table-column sortable="custom" prop="quantity" :label="$t('inquiryWorkspace.list.quantityUnit')" width="98" align="right">
                       <template #default="{row}">{{ formatQtyTwo(row.draft ? row.draft.qty : row.task.quantity) }} {{ row.draft ? row.line.uomCode : row.task.uomCode }}</template>
                     </el-table-column>
-                    <el-table-column :label="$t('workflowText.factoryOwner')" min-width="116">
+                    <el-table-column sortable="custom" prop="supplierName" :label="$t('workflowText.factoryOwner')" min-width="116">
                       <template #default="{row}">
                         {{ row.draft ? row.draft.supplierName : row.task.supplierName }}<small class="assignment-author">{{ row.draft ? row.draft.buyerName : row.task.buyerName }}</small>
                         <div v-if="!row.draft && row.tasks.length > 1" @click.stop>
@@ -509,15 +509,15 @@
     >
       <p class="selection-review-hint">{{ $t('workflowText.eachOriginalQuoteAuthorWillNegotiateAnd') }}</p>
       <el-alert v-if="recipientCheckFailed" :title="t('todoReception.recipientCheckFailed')" type="warning" :closable="false" />
-      <el-table :data="pendingSelections" row-key="line.id" size="small" border max-height="440" class="execution-quote-grid">
-        <el-table-column :label="$t('workflowText.productSpecifications')" min-width="190">
+      <el-table :data="pendingSelectionsSort.rows(pendingSelections)" @sort-change="pendingSelectionsSort.change" row-key="line.id" size="small" border max-height="440" class="execution-quote-grid">
+        <el-table-column sortable="custom" prop="line.productName" :label="$t('workflowText.productSpecifications')" min-width="190">
           <template #default="{row}">
             <ComparisonSpecification :product-name="row.line.productName" :text="requirementProductDescription(row.line)" hide-name />
             <small v-if="row.error" class="selection-error" role="alert">{{ row.error }}</small>
           </template>
         </el-table-column>
-        <el-table-column prop="quote.supplierName" :label="$t('inquiryWorkspace.quotes.factory')" min-width="105" />
-        <el-table-column :label="$t('workflowText.assignedBuyer')" min-width="135">
+        <el-table-column sortable="custom" prop="quote.supplierName" :label="$t('inquiryWorkspace.quotes.factory')" min-width="105" />
+        <el-table-column sortable="custom" prop="quote.createdByName" :label="$t('workflowText.assignedBuyer')" min-width="135">
           <template #default="{ row }">
             {{ row.quote.createdByName }}
             <small v-if="approvalOnlyRecipients[row.quote.createdById]" class="selection-error">{{ t('todoReception.recipientApprovalsOnly') }}</small>
@@ -553,15 +553,15 @@
           </el-form-item>
         </el-form>
         <p class="draft-batch-summary">{{ $t('workflowText.processing') }} {{ draftBatchRows.length }} {{ $t('workflowText.eligibleSpecifications') }}</p>
-        <el-table :data="draftBatchRows" max-height="55vh" row-key="task.id" size="small" class="draft-batch-table">
-          <el-table-column :label="$t('workflowText.productSpecifications')" min-width="230">
+        <el-table :data="draftBatchRowsSort.rows(draftBatchRows)" @sort-change="draftBatchRowsSort.change" max-height="55vh" row-key="task.id" size="small" class="draft-batch-table">
+          <el-table-column sortable="custom" prop="task.productName" :label="$t('workflowText.productSpecifications')" min-width="230">
             <template #default="{row}">
               <ComparisonSpecification :product-name="row.task.productName" :text="row.task.specification || row.task.productName"/>
               <div v-if="row.task.specificationRemark" class="quote-spec-note">{{ $t('workflowText.factoryLineNotes') }}{{ row.task.specificationRemark }}</div>
             </template>
           </el-table-column>
-          <el-table-column prop="task.buyerName" :label="$t('workflowText.assignedBuyer')" width="108"/>
-          <el-table-column prop="task.supplierName" :label="$t('inquiryWorkspace.quotes.factory')" min-width="105"/>
+          <el-table-column sortable="custom" prop="task.buyerName" :label="$t('workflowText.assignedBuyer')" width="108"/>
+          <el-table-column sortable="custom" prop="task.supplierName" :label="$t('inquiryWorkspace.quotes.factory')" min-width="105"/>
           <el-table-column :label="$t('workflowText.negotiatedPrice')" width="135">
             <template #default="{row}"><el-input v-model="row.form.price" size="small" inputmode="decimal" :aria-label="$t('workflowText.negotiatedPrice')" :disabled="assignmentBusy"><template #prepend>{{row.task.currency}}</template></el-input></template>
           </el-table-column>
@@ -589,14 +589,14 @@
               <span>{{group.currency}} · {{group.expectedDate}} · {{group.paymentTerms}}</span>
               <el-button v-if="canReadOrder && auth.owns(group.buyerId) && Number(group.orderId)>0" link type="primary" @click="router.push({path:'/purchase-orders',query:{status:'DRAFT',order:group.orderId}})">{{ $t('workflowText.openDraft') }}</el-button>
             </header>
-            <el-table :data="group.lines" row-key="assignmentId" size="small">
-              <el-table-column :label="$t('workflowText.productSpecifications')" min-width="280">
+            <el-table :data="lineSort.rows(group.lines)" @sort-change="lineSort.change" row-key="assignmentId" size="small">
+              <el-table-column sortable="custom" prop="productName" :label="$t('workflowText.productSpecifications')" min-width="280">
                 <template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="row.specification || row.productName"/></template>
               </el-table-column>
-              <el-table-column :label="$t('inquiryWorkspace.list.quantityUnit')" width="140" align="right">
+              <el-table-column sortable="custom" prop="quantity" :label="$t('inquiryWorkspace.list.quantityUnit')" width="140" align="right">
                 <template #default="{row}">{{formatCompactDecimal(row.quantity)}} {{row.uomCode}}</template>
               </el-table-column>
-              <el-table-column :label="$t('workflowText.negotiatedPrice')" width="140" align="right">
+              <el-table-column sortable="custom" prop="negotiatedPrice" :label="$t('workflowText.negotiatedPrice')" width="140" align="right">
                 <template #default="{row}">{{group.currency}} {{formatCompactDecimal(row.negotiatedPrice)}}</template>
               </el-table-column>
             </el-table>
@@ -627,23 +627,23 @@
             </template>
           </div>
         </div>
-        <el-table :data="executionRFQExport.rows" row-key="line.requirement_id" max-height="55vh" size="small" class="rfq-export-table">
-          <el-table-column :label="$t('workflowText.productName')" width="180">
+        <el-table :data="exportPreviewSort.rows(executionRFQExport.rows)" @sort-change="exportPreviewSort.change" row-key="line.requirement_id" max-height="55vh" size="small" class="rfq-export-table">
+          <el-table-column sortable="custom" prop="line.product" :label="$t('workflowText.productName')" width="180">
             <template #default="{row}"><el-input v-model="row.line.product_name" :aria-label="$t('workflowText.productName')" :placeholder="$t('workflowText.enterProductNameLabel')" type="textarea" resize="none" :autosize="{minRows:1,maxRows:4}"/></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.columns.material_standard" :label="$t('procurementIntakes.material')" width="150">
+          <el-table-column sortable="custom" prop="line.material" v-if="executionRFQExport.columns.material_standard" :label="$t('procurementIntakes.material')" width="150">
             <template #default="{row}"><el-input v-model="row.line.material_standard" :aria-label="$t('procurementIntakes.material')" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:4}"/></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.columns.specification" :label="$t('quality.sourceSpec')" min-width="235">
+          <el-table-column sortable="custom" prop="line.specification" v-if="executionRFQExport.columns.specification" :label="$t('quality.sourceSpec')" min-width="235">
             <template #default="{row}"><el-input v-model="row.line.specification" :aria-label="$t('quality.sourceSpec')" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:6}"/></template>
           </el-table-column>
-          <el-table-column :label="$t('workflowText.requiredQuantity')" width="108" align="right">
+          <el-table-column sortable="custom" prop="line.required" :label="$t('workflowText.requiredQuantity')" width="108" align="right">
             <template #default="{row}"><span class="rfq-export-qty">{{formatCompactDecimal(row.line.required_qty)}}</span></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.hasUnit" :label="$t('contractRepair.unit')" width="66">
+          <el-table-column sortable="custom" prop="unit" v-if="executionRFQExport.hasUnit" :label="$t('contractRepair.unit')" width="84">
             <template #default="{row}"><span class="rfq-export-unit">{{row.unit}}</span></template>
           </el-table-column>
-          <el-table-column v-if="executionRFQExport.columns.technical_requirements" :label="$t('customerArchive.remark')" min-width="235">
+          <el-table-column sortable="custom" prop="line.technical" v-if="executionRFQExport.columns.technical_requirements" :label="$t('customerArchive.remark')" min-width="235">
             <template #default="{row}">
               <el-input v-model="row.line.technical_requirements" :aria-label="$t('customerArchive.remark')" placeholder="—" type="textarea" resize="none" :autosize="{minRows:1,maxRows:6}"/>
               <details v-if="row.sourceRemark" class="rfq-export-source-note">
@@ -752,8 +752,8 @@
       <!-- The question a buyer actually has in front of an outstanding line:
            is nobody buying this, or is it already on order and merely late? -->
       <div class="side-title">{{ t('requirements.coveringOrders') }}</div>
-      <el-table :data="covering" size="small">
-        <el-table-column :label="t('requirements.poNo')" min-width="150">
+      <el-table :data="coveringSort.rows(covering)" @sort-change="coveringSort.change" size="small">
+        <el-table-column sortable="custom" prop="poNo" :label="t('requirements.poNo')" min-width="150">
           <template #default="{ row }">
             <router-link :to="`/purchase-orders?keyword=${row.poNo}`" class="doc-link">
               {{ row.poNo }}
@@ -761,7 +761,7 @@
             <div class="sub">{{ row.supplierName }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('requirements.qty')" width="150" align="right">
+        <el-table-column sortable="custom" prop="qty" :label="t('requirements.qty')" width="150" align="right">
           <template #default="{ row }">
             <span class="qty">{{ trimQty(row.qty) }}</span>
             <div v-if="Number(row.receivedQty) > 0" class="sub">
@@ -769,10 +769,10 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('requirements.expected')" width="110">
+        <el-table-column sortable="custom" prop="expectedDate" :label="t('requirements.expected')" width="110">
           <template #default="{ row }">{{ row.expectedDate || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('common.status')" width="110">
+        <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="110">
           <template #default="{ row }">
             <el-tag size="small" effect="plain">{{ t(`orders.statuses.${row.status}`) }}</el-tag>
           </template>
@@ -842,12 +842,12 @@
       <input type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" @change="selectTemplateFile" />
       <template v-if="templateGroups.length">
         <div class="side-title">{{ t('requirements.templateGroups', { n: templateGroups.length }) }}</div>
-        <el-table :data="templateGroups" size="small" border>
-          <el-table-column prop="supplierName" :label="t('orders.supplier')" min-width="180" />
-          <el-table-column prop="currency" :label="t('requirements.currency')" width="90" />
-          <el-table-column prop="expectedDate" :label="t('orders.expected')" width="120" />
+        <el-table :data="templateGroupsSort.rows(templateGroups)" @sort-change="templateGroupsSort.change" size="small" border>
+          <el-table-column sortable="custom" prop="supplierName" :label="t('orders.supplier')" min-width="180" />
+          <el-table-column sortable="custom" prop="currency" :label="t('requirements.currency')" width="90" />
+          <el-table-column sortable="custom" prop="expectedDate" :label="t('orders.expected')" width="120" />
           <el-table-column :label="t('requirements.templateLines')" width="100"><template #default="{ row }">{{ row.lines.length }}</template></el-table-column>
-          <el-table-column prop="paymentTerms" :label="t('requirements.paymentTerms')" min-width="150" />
+          <el-table-column sortable="custom" prop="paymentTerms" :label="t('requirements.paymentTerms')" min-width="150" />
         </el-table>
       </template>
       <template #footer>
@@ -860,6 +860,8 @@
 </template>
 
 <script setup lang="ts">
+import TableSortButton from '../components/TableSortButton.vue'
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import SupplierNameCheck from '../components/masterdata/SupplierNameCheck.vue'
 import ComparisonSpecification from '../components/ComparisonSpecification.vue'
@@ -882,6 +884,18 @@ import { executionRFQExportRows } from '../lib/executionRFQExport'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
 import ReorderableTableHeader from '../components/ReorderableTableHeader.vue'
 import { useTableColumnOrder, type TableColumnDefinition } from '../composables/useTableColumnOrder'
+
+const specificationSort = useTableSort()
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const quotableBatchLinesSort = useTableSort()
+const factoryQuoteRowsSort = useTableSort()
+const detailRowsSort = useTableSort()
+const pendingSelectionsSort = useTableSort()
+const draftBatchRowsSort = useTableSort()
+const lineSort = useTableSort()
+const exportPreviewSort = useTableSort()
+const coveringSort = useTableSort()
+const templateGroupsSort = useTableSort()
 
 function requirementProductDescription(line:Requirement){
  return formatProductDescription(line.productName,[
@@ -1042,7 +1056,7 @@ const purchaseBatches = computed<PurchaseBatch[]>(() => {
     const key = detailBatchKey.value || purchaseBatchKey(row, true)
     grouped.set(key, [...(grouped.get(key) ?? []), row])
   }
-  return [...grouped.entries()].map(([key, lines]) => {
+  const batches = [...grouped.entries()].map(([key, lines]) => {
     const supplierNames = [...new Set(lines.map((line) => line.supplierName).filter(Boolean))]
     const productGroups = groupBatchProducts(lines)
     const label = lines[0]?.contractNo || lines[0]?.quotationNo || t('requirements.manualBatch')
@@ -1066,7 +1080,14 @@ const purchaseBatches = computed<PurchaseBatch[]>(() => {
       productGroups,
       lines,
     }
-  }).sort((a,b) => (a.requiredDate || '9999-12-31').localeCompare(b.requiredDate || '9999-12-31') || a.key.localeCompare(b.key))
+  })
+  if (listSort.current.value.order && !detailBatchKey.value) {
+    // Preserve server batch order while keeping the usual order within a batch.
+    const byKey = new Map(batches.map(batch => [batch.key, batch]))
+    const keys = new Set(rows.value.map(line => purchaseBatchKey(line, true)))
+    return [...keys].map(key => byKey.get(key)!)
+  }
+  return batches.sort((a,b) => (a.requiredDate || '9999-12-31').localeCompare(b.requiredDate || '9999-12-31') || a.key.localeCompare(b.key))
 })
 function groupBatchProducts(lines: Requirement[]): PurchaseProductGroup[] {
   const groups = new Map<string, PurchaseProductGroup>()
@@ -1481,7 +1502,7 @@ async function load() {
       meta?: { total: string | number }
     }>('/requirements', batchKey
       ? {view:'execution_batches', batch_key:batchKey}
-      : {view:'execution_batches', page:page.value, page_size:pageSize, keyword:keyword.value,
+      : {view:'execution_batches', ...listSort.params(), page: page.value, page_size:pageSize, keyword:keyword.value,
           quote_status:quoteStatusFilter.value === 'ALL' ? undefined : quoteStatusFilter.value})
     if (request !== requirementsRequest) return
     if (!batchKey) {

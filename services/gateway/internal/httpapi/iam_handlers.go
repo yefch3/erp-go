@@ -52,7 +52,7 @@ func (s *Server) updateDepartment(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 	departmentID, _ := strconv.ParseInt(r.URL.Query().Get("department_id"), 10, 64)
-	resp, err := s.Directory.ListEmployees(r.Context(), &iamv1.ListEmployeesRequest{
+	req := &iamv1.ListEmployeesRequest{
 		Page:             pageFromQuery(r),
 		DepartmentId:     departmentID,
 		Keyword:          r.URL.Query().Get("keyword"),
@@ -60,7 +60,31 @@ func (s *Server) listEmployees(w http.ResponseWriter, r *http.Request) {
 		RoleId:           int64FromQuery(r, "role_id"),
 		AccountStatus:    r.URL.Query().Get("account_status"),
 		EmploymentStatus: r.URL.Query().Get("employment_status"),
-	})
+	}
+	order := queryOrder(r)
+	requestedPage, requestedSize := req.Page.Page, req.Page.PageSize
+	resp, err := sortedList(order, requestedPage, requestedSize, orderFields[*iamv1.Employee]{
+		"name":         func(x *iamv1.Employee) sortValue { return labelValue(x.Name) },
+		"organization": func(x *iamv1.Employee) sortValue { return labelValue(x.DepartmentName) },
+		"manager":      func(x *iamv1.Employee) sortValue { return labelValue(x.ManagerName) },
+		"account":      func(x *iamv1.Employee) sortValue { return labelValue(x.Username) },
+		"status":       func(x *iamv1.Employee) sortValue { return workflowValue(x.Status, "ACTIVE INACTIVE LEFT") },
+	}, func(p, n int32) (*iamv1.ListEmployeesResponse, error) {
+		req.Page.Page, req.Page.PageSize = p, n
+		return s.Directory.ListEmployees(r.Context(), req)
+	}, func(out *iamv1.ListEmployeesResponse) ([]*iamv1.Employee, int64) {
+		return out.Employees, out.GetMeta().GetTotal()
+	},
+		func(out *iamv1.ListEmployeesResponse, items []*iamv1.Employee) {
+			out.Employees = items
+			if out.Meta != nil {
+				out.Meta.Page = max(requestedPage, 1)
+				out.Meta.PageSize = requestedSize
+				if requestedSize < 1 {
+					out.Meta.PageSize = 100
+				}
+			}
+		})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return
