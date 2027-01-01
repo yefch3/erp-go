@@ -16,6 +16,7 @@
               <div><dt>{{ $t('bankTransactions.accounts') }}</dt><dd>{{ row.paymentAccount }}</dd></div>
               <div v-if="row.note" class="detail-wide"><dt>{{ $t('customerArchive.remark') }}</dt><dd>{{ row.note }}</dd></div>
             </dl>
+            <ClaimLines v-if="row.lines?.length" :type="row.expenseType" :lines="row.lines" :files="row.files" @open="openFile" />
             <h4>{{ $t('workflowText.expenseReceipts') }}</h4>
             <div class="files">
               <a v-for="f in row.files" :key="f.id" href="#" @click.prevent="openFile(f)">{{ fileType[f.category] || f.category }} · {{ f.fileName }}</a>
@@ -33,7 +34,8 @@
       <el-table-column sortable="custom" prop="purpose" :label="t('reimbursementExpense.purpose')" min-width="250" align="left">
         <template #default="{ row }">
           <div class="claim-purpose">{{ row.purpose }}</div>
-          <div class="sub">{{ claimExpenseType(row.expenseType) === 'TRAVEL' ? row.destination : row.expenseDate }}</div>
+          <div v-if="row.lines?.length" class="sub">{{ t('reimbursementExpense.count',{n:row.lines.length}) }}</div>
+          <div v-else class="sub">{{ claimExpenseType(row.expenseType) === 'TRAVEL' ? row.destination : row.expenseDate }}</div>
         </template>
       </el-table-column>
       <el-table-column sortable="custom" prop="amount" :label="$t('supplierRecon.entryAmount')" width="100" align="right" class-name="claim-amount">
@@ -74,49 +76,46 @@
     </el-table>
   </section>
 
-  <el-dialog v-model="formOpen" :title="t(editing?'reimbursementExpense.edit':'reimbursementExpense.create')" class="expense-dialog" top="5vh" width="min(1120px, 96vw)" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
+  <el-dialog v-model="formOpen" :title="t(editing?'reimbursementExpense.edit':'reimbursementExpense.create')" class="expense-dialog" top="5vh" width="min(1200px, 95vw)" :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
     <el-form class="expense-form" label-position="left" label-width="auto" :disabled="saving">
-      <div class="expense-row" :class="{ 'travel-dates': form.expenseType === 'TRAVEL' }">
+      <div class="expense-row">
         <el-form-item :label="t('reimbursementExpense.type')" required>
           <el-select v-model="form.expenseType">
             <el-option v-for="kind in expenseTypes" :key="kind" :value="kind" :label="expenseLabel(kind)" />
           </el-select>
         </el-form-item>
-        <template v-if="form.expenseType === 'TRAVEL'">
-          <el-form-item :label="$t('workflowText.tripStart')" required><el-date-picker v-model="form.tripStart" type="date" value-format="YYYY-MM-DD" /></el-form-item>
-          <el-form-item :label="$t('workflowText.tripEnd')" required><el-date-picker v-model="form.tripEnd" type="date" value-format="YYYY-MM-DD" /></el-form-item>
-        </template>
-        <el-form-item v-else :label="t('reimbursementExpense.date')" required>
-          <el-date-picker v-model="form.expenseDate" type="date" value-format="YYYY-MM-DD" />
-        </el-form-item>
-      </div>
-      <div v-if="form.expenseType === 'TRAVEL'" class="expense-row">
-        <el-form-item :label="$t('workflowText.originLabel')" required><el-input v-model="form.origin" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
-        <el-form-item :label="$t('workflowText.destinationLabel')" required><el-input v-model="form.destination" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
-      </div>
-      <el-form-item :label="t('reimbursementExpense.purpose')" required><el-input v-model="form.purpose" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
-      <div class="expense-row">
-        <el-form-item :label="$t('workflowText.reimbursementAmount')" required>
-          <el-input v-model="form.amount">
-            <template #prepend><el-select v-model="form.currency" style="width:80px"><el-option v-for="c in currencies" :key="c" :value="c" /></el-select></template>
-          </el-input>
+        <el-form-item :label="t('reimbursementExpense.purpose')" required><el-input v-model="form.purpose" :placeholder="t('reimbursementExpense.purposeHint.'+form.expenseType)" /></el-form-item>
+        <el-form-item :label="t('reimbursementExpense.currency')" required>
+          <el-select v-model="form.currency"><el-option v-for="c in currencies" :key="c" :value="c" /></el-select>
         </el-form-item>
         <el-form-item :label="$t('bankTransactions.accounts')" required><el-input v-model="form.paymentAccount" type="textarea" :autosize="{ minRows: 1 }" :placeholder="$t('workflowText.bankCardOrCompanyAccountDetails')" /></el-form-item>
       </div>
+      <div class="line-head">
+        <strong>{{ t('reimbursementExpense.lines') }} <small>{{ t('reimbursementExpense.shortCount',{n:lines.length}) }}</small></strong>
+        <el-button type="primary" plain size="small" :disabled="lines.length>=500" @click="addLine">＋ {{ t('reimbursementExpense.add') }}</el-button>
+      </div>
+      <ClaimLines ref="editor" @duplicate="insertCopy" :type="form.expenseType" :lines="lines" editable :disabled="saving" :files="editing?.files" @remove="removeLine" />
       <el-form-item :label="$t('customerArchive.remark')"><el-input v-model="form.note" type="textarea" :autosize="{ minRows: 1 }" /></el-form-item>
       <el-form-item :label="$t('workflowText.expenseReceipts')">
         <div class="claim-files">
           <PendingUploadList v-model="picked" :categories="fileType" default-category="INVOICE" :taken-names="uploadedNames" :disabled="saving">
+            <template #assignment="{item}">
+              <select v-model="assignments[item.id]" :disabled="saving" :aria-label="item.file.name">
+                <option :value="undefined">{{ t('reimbursementExpense.common') }}</option>
+                <option v-for="(line,i) in lines" :key="line.key" :value="line.key">{{ t('reimbursementExpense.line',{n:i+1}) }} · {{ line.item || line.destination || line.date }}</option>
+              </select>
+            </template>
             <template #hint>{{ t('reimbursementExpense.hint') }} · </template>
           </PendingUploadList>
           <div v-if="editing?.files?.length" class="uploaded-files">
             <span>{{ $t('workflowText.uploaded') }} {{ editing.files.length }} {{ $t('workflowText.copies') }}</span>
-            <a v-for="f in editing.files" :key="f.id" href="#" @click.prevent="openFile(f)">{{ fileType[f.category] || f.category }} · {{ f.fileName }}</a>
+            <a v-for="f in editing.files" :key="f.id" href="#" @click.prevent="openFile(f)">{{ fileAssignment(f) }} · {{ fileType[f.category] || f.category }} · {{ f.fileName }}</a>
           </div>
         </div>
       </el-form-item>
     </el-form>
     <template #footer>
+      <span class="claim-sum">{{ t('workflowText.reimbursementAmount') }} <strong>{{ form.currency }} {{ amount }}</strong></span>
       <el-button :disabled="saving" @click="formOpen=false">{{ $t('masterDelete.close') }}</el-button>
       <el-button :loading="saving" @click="save(false)">{{ $t('inquiryWorkspace.detail.saveDraft') }}</el-button>
       <el-button v-if="!editing || ['DRAFT','REJECTED'].includes(editing.status)" type="primary" :loading="saving" @click="save(true)">{{ $t('workflowText.saveAndSubmitForApproval') }}</el-button>
@@ -125,12 +124,14 @@
   <el-dialog v-model="payOpen" :title="$t('workflowText.recordReimbursementPayment')" width="min(480px,94vw)"><el-form label-position="top"><el-form-item :label="$t('supplierRecon.manualDate')" required><el-date-picker v-model="pay.paidAt" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item><el-form-item :label="$t('workflowText.paymentAccount')" required><el-input v-model="pay.paymentAccount" /></el-form-item><el-form-item :label="$t('workflowText.paymentReference')"><el-input v-model="pay.paymentReference" /></el-form-item></el-form><template #footer><el-button @click="payOpen=false">{{ $t('masterDelete.close') }}</el-button><el-button type="primary" :loading="saving" @click="savePay">{{ $t('workflowText.confirmPayment') }}</el-button></template></el-dialog>
 </template>
 <script setup lang="ts">
+import ClaimLines from './ClaimLines.vue'
+import {duplicateLine,newLine,lineTotal,validLine,type ClaimLine} from '../lib/claimLines'
 import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
-import {computed,onMounted,onUnmounted,reactive,ref} from 'vue'
+import {nextTick,computed,onMounted,onUnmounted,reactive,ref} from 'vue'
 import { onLive } from '../live'
 import {useI18n} from 'vue-i18n'
-import {claimExpenseType,expenseTypes,expensePayload,missingExpenseFields} from '../lib/reimbursementExpense'
+import {claimExpenseType,expenseTypes} from '../lib/reimbursementExpense'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import {del,get,patch,post,quietErrors} from '../api'
 import {useAuthStore} from '../stores/auth'
@@ -196,9 +197,44 @@ const overrideFor=(row:Claim)=>Boolean(approvalOverrides.value[String(row.id)])
 const delay=(ms:number)=>new Promise(resolve=>setTimeout(resolve,ms))
 async function reloadUntilStatusChanges(id:string,previousStatus:string){for(let attempt=0;attempt<8;attempt++){await load();if(rows.value.find(item=>String(item.id)===String(id))?.status!==previousStatus)return;await delay(300)}}
 async function act(row:Claim,action:'APPROVE'|'RETURN'){let comment='';if(!overrideFor(row)&&action==='RETURN'){const answer=await ElMessageBox.prompt(uiText('workflowText.enterReasonForReturn'),uiText('workflowText.returnReimbursement')).catch(()=>({value:''}));comment=answer.value;if(!comment)return}await post(`/approvals/tasks/${taskFor(row)}/act`,{action,comment});ElMessage.success(action==='APPROVE'?uiText('sourcing.decisions.CONFIRMED'):uiText('workflowText.returnedToApplicant'));await reloadUntilStatusChanges(row.id,row.status)}
-function openCreate(){editing.value=null;picked.value=[];Object.assign(form,{expenseType:'TRAVEL',expenseDate:'',tripStart:'',tripEnd:'',origin:'',destination:'',purpose:'',amount:'',currency:'CNY',paymentAccount:'',note:''});formOpen.value=true}
+const lines=ref<ClaimLine[]>([])
+const assignments=ref<Record<string,string|undefined>>({})
+const amount=computed(()=>lineTotal(form.expenseType,lines.value))
+const editor=ref<InstanceType<typeof ClaimLines>>()
+async function insertLine(index:number,line:ClaimLine,field:keyof ClaimLine){
+  if(saving.value || lines.value.length>=500)return
+  lines.value.splice(index,0,line)
+  await nextTick()
+  editor.value?.focusCell(index,field)
+}
+function addLine(){
+  const previous=lines.value.at(-1)
+  const date=previous?.endDate || previous?.date || ''
+  void insertLine(lines.value.length,{...newLine(),date},'date')
+}
+function insertCopy(index:number,roundTrip:boolean){
+  const source=lines.value[index]
+  const reason=t(source.reason.trim()==='验货'?'reimbursementExpense.inspectionDone':'reimbursementExpense.returnReason')
+  void insertLine(index+1,duplicateLine(source,roundTrip?reason:undefined),roundTrip?'toll':'date')
+}
+function fileAssignment(f:Claim){
+  const index=lines.value.findIndex(l=>l.key===f.lineKey)
+  return index<0?t('reimbursementExpense.common'):t('reimbursementExpense.line',{n:index+1})
+}
+function removeLine(i:number){
+  const key=lines.value[i].key
+  for(const id in assignments.value) if(assignments.value[id]===key) delete assignments.value[id]
+  lines.value.splice(i,1)
+}
+function openCreate(){lines.value=[newLine()];assignments.value={};editing.value=null;picked.value=[];Object.assign(form,{expenseType:'TRAVEL',expenseDate:'',tripStart:'',tripEnd:'',origin:'',destination:'',purpose:'',amount:'',currency:'CNY',paymentAccount:'',note:''});formOpen.value=true}
 defineExpose({ openCreate })
-function openEdit(row:Claim){editing.value=row;picked.value=[];Object.assign(form,{expenseType:claimExpenseType(row.expenseType),expenseDate:row.expenseDate||'',tripStart:row.tripStart||'',tripEnd:row.tripEnd||'',origin:row.origin||'',destination:row.destination||'',purpose:row.purpose,amount:row.amount,currency:row.currency,paymentAccount:row.paymentAccount,note:row.note});formOpen.value=true}
+function openEdit(row:Claim){
+  assignments.value={}
+  lines.value=row.lines?.length ? row.lines.map((line:ClaimLine)=>({...newLine(),...line,endDate:line.endDate===line.date?'':line.endDate})) : [{
+    ...newLine(), date:row.tripStart||row.expenseDate, endDate:row.tripEnd||'',origin:row.origin||'',destination:row.destination||'',
+    item:row.purpose,other:row.amount,price:row.amount,quantity:'1',
+  }]
+  editing.value=row;picked.value=[];Object.assign(form,{expenseType:claimExpenseType(row.expenseType),expenseDate:row.expenseDate||'',tripStart:row.tripStart||'',tripEnd:row.tripEnd||'',origin:row.origin||'',destination:row.destination||'',purpose:row.purpose,amount:row.amount,currency:row.currency,paymentAccount:row.paymentAccount,note:row.note});formOpen.value=true}
 // 一趟差常有好几张发票（#591）：待传的文件是一张清单（PendingUploadList），一份一行、各选各的类型，
 // 每次「添加文件」是往后加。原来是一个选择框配一个类型，再选一次就把上一次的换掉。
 //
@@ -208,7 +244,7 @@ function openEdit(row:Claim){editing.value=row;picked.value=[];Object.assign(for
 // 再点一次保存只补它们——已经进了存储的不重传，已经登记的不重复登记（登记了的凭证删不掉）。
 // 三步都 quiet：失败写在那一行上，不让通用 toast 再说一遍。
 // 这里只把三步对上报销的接口。claim 是刚保存完拿回来的那张单子，上面的 files 就是「已登记的」。
-async function uploadFiles(claim:Claim){picked.value=await uploadPending(picked.value,{registeredKeys:new Set<string>((claim.files||[]).map((f:Claim)=>String(f.objectKey||''))),presign:async item=>{const signed=await post<{objectKey:string;uploadUrl:string}>(`/travel-reimbursements/${claim.id}/files/presign`,{file_name:item.file.name,category:item.category},quietErrors);return{key:signed.objectKey,uploadUrl:signed.uploadUrl}},send:(uploadUrl,file)=>uploadViaRelay(uploadUrl,file),register:async(item,key)=>{const attached=await post<{reimbursement:Claim}>(`/travel-reimbursements/${claim.id}/files`,{object_key:key,file_name:item.file.name,category:item.category},quietErrors);
+async function uploadFiles(claim:Claim){picked.value=await uploadPending(picked.value,{registeredKeys:new Set<string>((claim.files||[]).map((f:Claim)=>String(f.objectKey||''))),presign:async item=>{const signed=await post<{objectKey:string;uploadUrl:string}>(`/travel-reimbursements/${claim.id}/files/presign`,{file_name:item.file.name,category:item.category},quietErrors);return{key:signed.objectKey,uploadUrl:signed.uploadUrl}},send:(uploadUrl,file)=>uploadViaRelay(uploadUrl,file),register:async(item,key)=>{const attached=await post<{reimbursement:Claim}>(`/travel-reimbursements/${claim.id}/files`,{object_key:key,line_key:assignments.value[item.id]||'',file_name:item.file.name,category:item.category},quietErrors);
 // 登记的回答里带着整张单子：对话框里的「已上传 N 份」跟着每一份往上走。
 if(attached?.reimbursement)editing.value=attached.reimbursement},reason:uploadFailureReason,timedOut:relayTimedOut},list=>{picked.value=list})}
 // 失败那一行上写给人看的话。服务端说了原因就用它的；没等到回音和断网是浏览器这头的事，axios 给的是
@@ -218,7 +254,16 @@ function uploadFailureReason(err:unknown){if(relayTimedOut(err))return uiText('w
 // 已经交过的文件名：清单里再出现同名的，提醒一句（不拦——两家酒店的发票都叫「发票.pdf」是正常的）。
 const uploadedNames=computed<string[]>(()=>(editing.value?.files||[]).map((f:Claim)=>String(f.fileName)))
 async function openFile(f:Claim){try{await saveViaRelay(f.url,f.fileName)}catch(err){ElMessage.error(uiText('workflowText.cannotOpenReceipt', { p0: relayFailureReason(err)||uiText('orderBuyer.failed') }))}}
-async function save(submitAfterSave=false){if(missingExpenseFields(form)){ElMessage.warning(uiText('workflowText.completeRequiredFields'));return}saving.value=true;try{const payload=expensePayload(form);const result=editing.value?await patch<{reimbursement:Claim}>(`/travel-reimbursements/${editing.value.id}`,payload):await post<{reimbursement:Claim}>('/travel-reimbursements',payload);
+async function save(submitAfterSave=false){
+if(saving.value)return
+if(!form.purpose.trim()||!form.paymentAccount.trim()){ElMessage.warning(uiText('workflowText.completeRequiredFields'));return}
+const invalid=lines.value.findIndex(l=>!validLine(form.expenseType,l))
+if(invalid>=0){ElMessage.warning(t('reimbursementExpense.invalid',{n:invalid+1}));return}
+if(submitAfterSave && !picked.value.length && !editing.value?.files?.length){ElMessage.warning(t('reimbursementExpense.hint'));return}
+saving.value=true
+try{
+const payload={...form,amount:amount.value,lines:lines.value}
+const result=editing.value?await patch<{reimbursement:Claim}>(`/travel-reimbursements/${editing.value.id}`,payload):await post<{reimbursement:Claim}>('/travel-reimbursements',payload);
 // 单子已经落库：从这里起再点保存就是改这一张，不是再建一张。
 editing.value=result.reimbursement;
 // 有没传上去的就不关对话框、也不提交：单子留着（草稿），清单里剩下的就是没传上去的，标红的那一行
@@ -247,22 +292,71 @@ onUnmounted(stopListening)
 :global(.expense-dialog.el-dialog) {
   display: flex;
   flex-direction: column;
-  max-height: 90dvh;
-  margin-bottom: 5vh;
+  resize: both;
+  overflow: hidden;
+  min-width: min(660px, 95vw);
+  max-width: 99vw;
+  min-height: min(345px, 90dvh);
+  max-height: 92dvh;
+  margin-bottom: 3vh;
+  border-radius: 8px;
+  --el-font-size-base: 12px;
+  --el-border-color: #c3d3df;
 }
-:global(.expense-dialog .el-dialog__body) { min-height: 0; overflow-y: auto; }
-:global(.expense-dialog .el-dialog__title) { font-size: 18px; }
-.expense-form { display: grid; gap: 10px; padding: 2px; }
-.expense-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 20px; }
-.travel-dates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+:global(.expense-dialog .el-dialog__header) { padding-bottom: 10px; }
+:global(.expense-dialog .el-dialog__title) { font-size: 16px; font-weight: 600; color: #183f54; }
+:global(.expense-dialog .el-dialog__body) {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  scroll-padding-block: 40px;
+}
+:global(.expense-dialog .el-dialog__footer) {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  border-top: 1px solid #e5edf2;
+  margin-top: 10px;
+  padding-top: 10px;
+}
+:global(.expense-dialog .el-dialog__footer .el-button) { margin: 0; font-size: 12px; }
+:global(.expense-dialog.el-dialog::-webkit-resizer) {
+  background: repeating-linear-gradient(135deg,transparent 0 3px,#85a5ba 3px 5px);
+  clip-path: polygon(100% 0,100% 100%,0 100%);
+}
+.expense-form {
+  container-type: inline-size;
+  display: grid;
+  grid-template-columns: minmax(0,1fr);
+  gap: 10px;
+  padding: 2px;
+  font-size: 12px;
+}
+.expense-row {
+  display: grid;
+  grid-template-columns: minmax(235px, 29%) minmax(0,1fr);
+  gap: 10px 20px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #e5edf2;
+}
+@container (max-width: 690px) {
+  .expense-row { grid-template-columns: minmax(0, 1fr); }
+}
 .expense-form :deep(.el-form-item) { min-width: 0; margin-bottom: 0; }
-.expense-form :deep(.el-form-item__label) { font-size: 13px; padding-right: 8px; }
-.expense-form :deep(.el-textarea__inner) { overflow-wrap: anywhere; }
-.expense-form :deep(.el-date-editor.el-input) { width: 100%; }
+.expense-form :deep(.el-form-item__label) { font-size: 12px; color: #435b6d; padding-right: 9px; }
+.expense-form :deep(.el-select__wrapper),
+.expense-form :deep(.el-input__inner),
+.expense-form :deep(.el-textarea__inner) { font-size: 12px; }
+.expense-form :deep(.el-textarea__inner) { line-height: 22px; overflow-wrap: anywhere; }
+.line-head { display: flex; align-items: center; justify-content: space-between; color: #183f54; font-size: 14px; }
+.line-head small { margin-left: 6px; color: #70828d; font-size: 12px; font-weight: 400; }
+.claim-sum { display: flex; align-items: center; gap: 10px; margin-right: auto; font-size: 12px; color: #435b6d; }
+.claim-sum strong { color: #156396; font-size: 16px; font-variant-numeric: tabular-nums; }
 .claim-files :deep(.pending-add) { grid-row: 1; }
-@media (max-width: 760px) {
-  .expense-row, .travel-dates { grid-template-columns: minmax(0, 1fr); }
-}
+.claim-files :deep(.pending-pick) { font-size: 12px; }
+.claim-files select { max-width:100%; border:1px solid var(--el-border-color); border-radius:4px; background:white; padding:4px 8px; color:#255072; font-size:12px; }
 .claim-table :deep(:is(.el-table__header, .el-table__body) .el-table__cell.is-left > .cell) {
   text-align: left;
 }
@@ -310,6 +404,6 @@ onUnmounted(stopListening)
 .details h4 { margin: 12px 0 6px; }
 .files { display: flex; gap: 8px 14px; flex-wrap: wrap; }
 .files a { color: #08769d; overflow-wrap: anywhere; }
-.sub{font-size:12px;color:#80909f}.claim-files{display:grid;gap:8px;width:100%}.uploaded-files{display:flex;flex-wrap:wrap;gap:2px 12px;color:#52646f;font-size:13px;line-height:1.7}.uploaded-files a{color:#159fdc}
+.sub{font-size:12px;color:#80909f}.claim-files{display:grid;gap:8px;width:100%}.uploaded-files{display:flex;flex-wrap:wrap;gap:2px 12px;color:#52646f;font-size:11px;line-height:1.7}.uploaded-files a{color:#159fdc}
 @media(max-width:700px){.detail-grid{grid-template-columns:1fr}}
 </style>

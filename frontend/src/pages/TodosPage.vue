@@ -93,16 +93,23 @@
           </el-table-column>
           <el-table-column :label="t('todos.workItem')" min-width="310">
             <template #default="{ row }">
+              <template v-if="row.claims">
+                <div class="item-title">{{ row.instance.submitterName }} · {{ t('supplierRecon.travelTitle') }}</div>
+                <strong class="claim-total">{{ groupText(row.claims) }}</strong>
+              </template>
+              <template v-else>
               <div class="item-title">{{ bizTypeLabel(row.instance.bizType) }} · {{ row.instance.bizNo }}</div>
               <div class="item-meta">{{ approvalStep(row.task.nodeName) }} · {{ row.instance.submitterName }}</div>
               <div class="item-summary">{{ summaryText(row.instance.bizSummary) }}</div>
+              </template>
             </template>
           </el-table-column>
           <el-table-column :label="t('todos.submittedAt')" width="170"><template #default="{ row }">{{ formatTime(row.instance.submittedAt) }}</template></el-table-column>
           <el-table-column :label="t('common.status')" width="120"><template #default><el-tag size="small" type="warning" effect="plain">{{ t('todos.waitingForMe') }}</el-tag></template></el-table-column>
           <el-table-column :label="t('common.actions')" width="150" fixed="right">
             <template #default="{ row }">
-              <router-link v-if="approvalSourceLink(row.instance)" :to="approvalSourceLink(row.instance)!" class="doc-link">{{ t(row.instance.bizType==='SHIPPING_REQUOTE'?'shipping.todoViewOrder':'todos.goToSource') }}</router-link>
+              <el-button v-if="row.claims" link type="primary" @click="claimReview?.open(row.claims)">{{ t('reimbursementExpense.review') }}</el-button>
+              <router-link v-else-if="approvalSourceLink(row.instance)" :to="approvalSourceLink(row.instance)!" class="doc-link">{{ t(row.instance.bizType==='SHIPPING_REQUOTE'?'shipping.todoViewOrder':'todos.goToSource') }}</router-link>
               <span v-else class="no-link">{{ t('todos.noSourceLink') }}</span>
             </template>
           </el-table-column>
@@ -275,12 +282,15 @@
 
       <el-pagination v-if="hasDataSource && total > 0" class="pager" layout="total, prev, pager, next" :total="total" :page-size="pageSize" :current-page="page" @current-change="changePage" />
     </el-card>
+    <ClaimReview ref="claimReview" @refresh="refreshAll" />
     <el-dialog v-model="finalShippingResolveOpen" :title="$t('workflowText.enterFinalShippingConfirmation')" width="720px"><el-alert type="warning" :closable="false" :title="$t('workflowText.enterTheCarrierSConfirmedFreightDeparture')"/><el-form label-width="128px" style="margin-top:16px"><el-form-item :label="$t('workflowText.resultNotes')" required><el-input v-model="finalShippingResolveForm.note"/></el-form-item><el-form-item :label="$t('workflowText.currencyFinalFreight')" required><el-input v-model="finalShippingResolveForm.currency" style="width:120px"/><el-input v-model="finalShippingResolveForm.freightAmount" inputmode="decimal" style="width:240px;margin-left:8px"/></el-form-item><el-form-item :label="$t('presalesShipping.estimatedDeparture')" required><el-date-picker v-model="finalShippingResolveForm.estimatedDeparture" value-format="YYYY-MM-DD"/></el-form-item><el-form-item :label="$t('presalesShipping.estimatedArrival')" required><el-date-picker v-model="finalShippingResolveForm.estimatedArrival" value-format="YYYY-MM-DD"/></el-form-item><el-form-item :label="$t('quotations.validUntil')" required><el-date-picker v-model="finalShippingResolveForm.validUntil" value-format="YYYY-MM-DD"/></el-form-item></el-form><template #footer><el-button @click="finalShippingResolveOpen=false">{{ $t('masterDelete.close') }}</el-button><el-button type="primary" :loading="finalShippingSaving" @click="submitFinalShippingResolve">{{ $t('workflowText.saveFinalConfirmation') }}</el-button></template></el-dialog>
 
   </div>
 </template>
 
 <script setup lang="ts">
+import ClaimReview from '../components/ClaimReview.vue'
+import {groupClaims,claimSummary,totals} from '../lib/claimLines'
 import { approvalStep, departmentLabel } from '../lib/presetLabels'
 import { uiText } from '../i18n'
 import {shippingTodoEntry} from '../lib/shippingTodoEntry'
@@ -309,7 +319,7 @@ import {
 } from '../lib/homeReminders'
 
 interface Task { id: string; nodeSeq: number; nodeName: string; status: string; comment: string; actedAt: string }
-interface Instance { id: string; bizType: string; bizId: string; bizNo: string; bizSummary: string; submitterName: string; status: string; currentSeq: number; submittedAt: string; finishedAt: string }
+interface Instance { submitterId:string; id: string; bizType: string; bizId: string; bizNo: string; bizSummary: string; submitterName: string; status: string; currentSeq: number; submittedAt: string; finishedAt: string }
 interface Todo { task: Task; instance: Instance; dueAt: string; priority: string; remainingMinutes: string | number }
 interface ProcurementTaskCase { id:string; caseNo:string; customerName:string; title:string; updatedAt:string; openReworkCount:number|string; myOpenReworkCount:number|string }
 interface ProcurementReworkTask { id:string; caseId:string; caseNo:string; requestType:string; productName:string; supplierName:string; reason:string; createdAt:string; assignedBuyerId:string|number; status:string }
@@ -363,7 +373,13 @@ const today = computed(() => new Intl.DateTimeFormat(
   { year: 'numeric', month: 'long', day: 'numeric', weekday: 'short' },
 ).format(new Date()))
 const activeTab = ref<HomeTab>('pending')
-const todos = ref<Todo[]>([])
+const todos = ref<(Todo & {claims?:Todo[]})[]>([])
+const claimReview=ref<InstanceType<typeof ClaimReview>>()
+function groupText(group:Todo[]){
+  const summaries=group.map(claimSummary)
+  const types=new Set(summaries.map(s=>t('reimbursementExpense.'+(s.expense_type||'TRAVEL'))))
+  return t('reimbursementExpense.claims',{n:group.length})+' · '+Array.from(types).join(' / ')+' · '+totals(summaries)
+}
 const submitted = ref<Instance[]>([])
 const reminders = ref<HomeReminder[]>([])
 const reminderSummary = ref<HomeReminderSummary>({ upcoming: 0, overdue: 0, unread: 0 })
@@ -613,7 +629,9 @@ async function loadReminderSummary() {
   }
 }
 
+let loadSequence=0
 async function load() {
+  const sequence=++loadSequence
   if (hasReminderSource.value) {
     loading.value = true
     reminderSourceError.value = false
@@ -666,14 +684,32 @@ async function load() {
       keyword: keyword.value,
       status: activeTab.value === 'pending' ? '' : activeTab.value === 'handled' ? (statusFilter.value || 'HANDLED') : statusFilter.value,
     }
-    if (activeTab.value === 'submitted') {
+    if(activeTab.value==='pending'){
+      // Group before pagination so an applicant cannot be split across pages.
+      const all=new Map<string,Todo>()
+      for(let next=1;;next++){
+        const data=await get<{todos:Todo[];meta:{total:string}}>('/approvals/todos',{...params,page:next},quietErrors)
+        if(sequence!==loadSequence)return
+        const previous=all.size
+        for(const row of data.todos??[]) all.set(row.task.id,row)
+        if(all.size>=Number(data.meta?.total??0)||previous===all.size)break
+      }
+      const grouped=groupClaims([...all.values()].filter(row=>!requestedBizID||String(row.instance.bizId)===requestedBizID))
+      total.value=grouped.length
+      page.value=Math.min(page.value,Math.max(1,Math.ceil(grouped.length/pageSize)))
+      todos.value=grouped.slice((page.value-1)*pageSize,page.value*pageSize)
+      submitted.value=[]
+      reminders.value=[]
+    }else if (activeTab.value === 'submitted') {
       const data = await get<{ instances: Instance[]; meta: { total: string } }>('/approvals/submitted', params, quietErrors)
+      if(sequence!==loadSequence)return
       submitted.value = (data.instances ?? []).filter((row) => !requestedBizID || String(row.bizId) === requestedBizID)
       todos.value = []
       reminders.value = []
       total.value = targeted ? submitted.value.length : Number(data.meta?.total ?? 0)
     } else {
       const data = await get<{ todos: Todo[]; meta: { total: string } }>('/approvals/todos', params, quietErrors)
+      if(sequence!==loadSequence)return
       todos.value = (data.todos ?? []).filter((row) => !requestedBizID || String(row.instance.bizId) === requestedBizID)
       submitted.value = []
       reminders.value = []
@@ -681,12 +717,13 @@ async function load() {
     }
     updatedAt.value = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
   } catch {
+    if(sequence!==loadSequence)return
     sourceError.value = true
     todos.value = []
     submitted.value = []
     total.value = 0
   } finally {
-    loading.value = false
+    if(sequence===loadSequence)loading.value = false
   }
 }
 
@@ -860,6 +897,7 @@ onUnmounted(() => {
 </script>
 
 <style scoped>
+.claim-total{color:#156994;line-height:1.7;overflow-wrap:anywhere}
 .home-page { max-width: 1500px; margin: 0 auto; color: #141817; }
 .home-head { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:12px 18px; border-radius:9px; color:white; background:linear-gradient(110deg,#153c58,#146a81); }
 .head-copy,.head-meta,.head-actions { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
