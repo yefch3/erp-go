@@ -1,4 +1,5 @@
 export const reimbursementExpenseZh = {
+  month: '报销月份', chooseMonth: '请选择报销月份',
   tripDetail: '行程说明', expenseDetail: '费用说明', optional: '选填',
   purposeHint: {
     TRAVEL: '整单填写一次，如 12 月质检出差',
@@ -51,6 +52,7 @@ export const reimbursementExpenseZh = {
   hint: '提交审批前至少上传一份',
 }
 export const reimbursementExpenseEn = {
+  month: 'Claim month', chooseMonth: 'Select a claim month',
   tripDetail: 'Trip details', expenseDetail: 'Expense details', optional: 'Optional',
   purposeHint: {
     TRAVEL: 'Once per claim, e.g. December inspection trips',
@@ -103,6 +105,7 @@ export const reimbursementExpenseEn = {
   hint: 'Attach at least one document before submitting',
 }
 export const reimbursementExpenseEs = {
+  month: 'Mes de reembolso', chooseMonth: 'Seleccione el mes de reembolso',
   tripDetail: 'Trayecto', expenseDetail: 'Descripción', optional: 'Opcional',
   purposeHint: {
     TRAVEL: 'Una vez por solicitud, p. ej. viajes de inspección de diciembre',

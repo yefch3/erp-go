@@ -3128,6 +3128,7 @@ message TravelReimbursement {
   string expense_type = 26;
   string expense_date = 27;
   repeated ReimbursementLine lines = 28;
+  string reimbursement_month = 29;
 }
 
 message TravelReimbursementFile {
@@ -3164,6 +3165,7 @@ message CreateTravelReimbursementRequest {
   string expense_type = 10;
   string expense_date = 11;
   repeated ReimbursementLine lines = 12;
+  string reimbursement_month = 13;
 }
 message UpdateTravelReimbursementRequest {
   int64 id = 1;
@@ -3179,6 +3181,7 @@ message UpdateTravelReimbursementRequest {
   string expense_type = 11;
   string expense_date = 12;
   repeated ReimbursementLine lines = 13;
+  string reimbursement_month = 14;
 }
 message ListTravelReimbursementsRequest { bool include_all = 1; string status = 2; }
 message ListTravelReimbursementsResponse { repeated TravelReimbursement items = 1; }

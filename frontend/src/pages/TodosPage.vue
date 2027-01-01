@@ -94,7 +94,7 @@
           <el-table-column :label="t('todos.workItem')" min-width="310">
             <template #default="{ row }">
               <template v-if="row.claims">
-                <div class="item-title">{{ row.instance.submitterName }} · {{ t('supplierRecon.travelTitle') }}</div>
+                <div class="item-title">{{ row.instance.submitterName }} · {{ t('supplierRecon.travelTitle') }} · {{ t('reimbursementExpense.month') }} {{ approvalMonth(row) || '—' }}</div>
                 <strong class="claim-total">{{ groupText(row.claims) }}</strong>
               </template>
               <template v-else>
@@ -290,7 +290,7 @@
 
 <script setup lang="ts">
 import ClaimReview from '../components/ClaimReview.vue'
-import {groupClaims,claimSummary,totals} from '../lib/claimLines'
+import {approvalMonth,groupClaims,claimSummary,totals} from '../lib/claimLines'
 import { approvalStep, departmentLabel } from '../lib/presetLabels'
 import { uiText } from '../i18n'
 import {shippingTodoEntry} from '../lib/shippingTodoEntry'
@@ -861,7 +861,7 @@ function summaryText(raw: string): string {
     .filter(Boolean)
     .join(' · ')
 }
-function summaryLabel(key: string): string { return labelOr(`todos.summaryKeys.${key}`, key) }
+function summaryLabel(key: string): string { return key==='reimbursement_month'?t('reimbursementExpense.month'):labelOr(`todos.summaryKeys.${key}`, key) }
 function taskStatusLabel(code: string): string { return code ? labelOr(`todos.task.${code}`, code) : '—' }
 function priorityLabel(code: string): string { return labelOr(`todos.priorityLevels.${code}`, code) }
 function instanceStatusLabel(code: string): string { return code ? labelOr(`todos.doc.${code}`, code) : '—' }
