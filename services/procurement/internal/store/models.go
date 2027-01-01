@@ -1619,6 +1619,7 @@ type TravelReimbursement struct {
 	ExpenseDate        pgtype.Date
 	DeletedAt          pgtype.Timestamptz
 	ExpenseLines       []byte
+	ReimbursementMonth string
 }
 
 type TravelReimbursementFile struct {

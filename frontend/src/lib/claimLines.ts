@@ -52,8 +52,23 @@ export function totals(rows: {currency:string;amount:string}[]) {
 }
 
 export interface ApprovalRow {
-  instance: { submitterId:string; submitterName:string; bizType:string; bizId:string; bizSummary:string; id:string; bizNo:string }
+  instance: { submittedAt?:string; submitterId:string; submitterName:string; bizType:string; bizId:string; bizSummary:string; id:string; bizNo:string }
   task: { id:string; nodeName:string }
+}
+const monthFormatter = new Intl.DateTimeFormat('en-CA',{
+  timeZone:'Asia/Shanghai', year:'numeric', month:'2-digit',
+})
+export function businessMonth(date=new Date()) {
+  if(!Number.isFinite(date.getTime()))return ''
+  const parts=monthFormatter.formatToParts(date)
+  return parts.find(p=>p.type==='year')?.value+'-'+parts.find(p=>p.type==='month')?.value
+}
+export function validMonth(value:unknown):value is string {
+  return typeof value==='string' && /^(?!0000)\d{4}-(0[1-9]|1[0-2])$/.test(value)
+}
+export function approvalMonth(row:ApprovalRow){
+  const explicit=claimSummary(row).reimbursement_month
+  return validMonth(explicit) ? explicit : businessMonth(new Date(row.instance.submittedAt||''))
 }
 export function groupClaims<T extends ApprovalRow>(rows:T[]) {
   const groups = new Map<string,T[]>()
@@ -61,7 +76,8 @@ export function groupClaims<T extends ApprovalRow>(rows:T[]) {
   for (const row of rows) {
     const {bizType,submitterId,bizId} = row.instance
     if (bizType!=='TRAVEL_REIMBURSEMENT') {result.push(row);continue}
-    const key = submitterId && submitterId!=='0' ? submitterId : 'claim-'+bizId
+    const month=approvalMonth(row)
+    const key = submitterId && submitterId!=='0' && month ? submitterId+'|'+month : 'claim-'+bizId
     const group = groups.get(key)
     if (group) group.push(row)
     else {

@@ -53,7 +53,7 @@ import {ref,computed} from 'vue'
 import {useI18n} from 'vue-i18n'
 import {ElMessageBox,ElMessage} from 'element-plus'
 import {get,post,quietErrors} from '../api'
-import {totals, type ApprovalRow} from '../lib/claimLines'
+import {approvalMonth,totals, type ApprovalRow} from '../lib/claimLines'
 import {saveViaRelay,relayFailureReason} from '../lib/storageRelay'
 import ClaimLines from './ClaimLines.vue'
 type Claim=Record<string,any> & {id:string;amount:string;currency:string;taskId:string;claimNo:string}
@@ -74,7 +74,9 @@ async function openFile(f:Record<string,any>){
 let request=0
 async function open(rows:ApprovalRow[]){
   const id=++request
-  title.value=rows[0].instance.submitterName+' · '+t('supplierRecon.travelTitle')
+  const month=approvalMonth(rows[0])
+  const owner=rows[0].instance.submitterId
+  title.value=rows[0].instance.submitterName+' · '+t('supplierRecon.travelTitle')+' · '+tr('month')+' '+(month||'—')
   entries.value=[]
   selection.value=[]
   unavailable.value=false
@@ -86,7 +88,7 @@ async function open(rows:ApprovalRow[]){
     const claims=new Map((items||[]).map(c=>[c.id,c]))
     for(const {instance,task} of rows){
       const c=claims.get(instance.bizId)
-      if(!c || c.approvalInstanceId!==instance.id || c.claimantId!==instance.submitterId ||
+      if(!c || instance.submitterId!==owner || (c.reimbursementMonth||approvalMonth({instance,task}))!==month || c.approvalInstanceId!==instance.id || c.claimantId!==instance.submitterId ||
          !['PENDING_DEPARTMENT_CONFIRMATION','PENDING_FINANCE_APPROVAL'].includes(c.status)){
         unavailable.value=true
         continue

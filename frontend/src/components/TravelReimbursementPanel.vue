@@ -6,6 +6,7 @@
           <div class="details">
             <el-alert v-if="row.rejectionReason" type="error" :closable="false" :title="$t('workflowText.returnReason', { p0: row.rejectionReason })" />
             <dl class="detail-grid">
+              <div><dt>{{ t('reimbursementExpense.month') }}</dt><dd>{{ row.reimbursementMonth || '—' }}</dd></div>
               <div><dt>{{ t('reimbursementExpense.type') }}</dt><dd>{{ expenseLabel(row.expenseType) }}</dd></div>
               <template v-if="claimExpenseType(row.expenseType) === 'TRAVEL'">
                 <div><dt>{{ $t('reimbursementExpense.TRAVEL') }}</dt><dd>{{ row.tripStart }} {{ $t('workflowText.to') }} {{ row.tripEnd }}</dd></div>
@@ -31,6 +32,7 @@
       <el-table-column sortable="custom" prop="expenseType" :label="t('reimbursementExpense.type')" width="96" align="left">
         <template #default="{ row }">{{ expenseLabel(row.expenseType) }}</template>
       </el-table-column>
+      <el-table-column sortable="custom" prop="reimbursementMonth" :label="t('reimbursementExpense.month')" width="110" align="center" />
       <el-table-column sortable="custom" prop="purpose" :label="t('reimbursementExpense.purpose')" min-width="250" align="left">
         <template #default="{ row }">
           <div class="claim-purpose">{{ row.purpose }}</div>
@@ -84,11 +86,15 @@
             <el-option v-for="kind in expenseTypes" :key="kind" :value="kind" :label="expenseLabel(kind)" />
           </el-select>
         </el-form-item>
+        <el-form-item :label="t('reimbursementExpense.month')" required>
+          <el-date-picker v-model="form.reimbursementMonth" type="month" format="YYYY-MM" value-format="YYYY-MM"
+            :placeholder="t('reimbursementExpense.chooseMonth')" :aria-label="t('reimbursementExpense.month')" style="width:100%" />
+        </el-form-item>
         <el-form-item :label="t('reimbursementExpense.purpose')" required><el-input v-model="form.purpose" :placeholder="t('reimbursementExpense.purposeHint.'+form.expenseType)" /></el-form-item>
         <el-form-item :label="t('reimbursementExpense.currency')" required>
           <el-select v-model="form.currency"><el-option v-for="c in currencies" :key="c" :value="c" /></el-select>
         </el-form-item>
-        <el-form-item :label="$t('bankTransactions.accounts')" required><el-input v-model="form.paymentAccount" type="textarea" :autosize="{ minRows: 1 }" :placeholder="$t('workflowText.bankCardOrCompanyAccountDetails')" /></el-form-item>
+        <el-form-item class="claim-account" :label="$t('bankTransactions.accounts')" required><el-input v-model="form.paymentAccount" type="textarea" :autosize="{ minRows: 1 }" :placeholder="$t('workflowText.bankCardOrCompanyAccountDetails')" /></el-form-item>
       </div>
       <div class="line-head">
         <strong>{{ t('reimbursementExpense.lines') }} <small>{{ t('reimbursementExpense.shortCount',{n:lines.length}) }}</small></strong>
@@ -125,7 +131,7 @@
 </template>
 <script setup lang="ts">
 import ClaimLines from './ClaimLines.vue'
-import {duplicateLine,newLine,lineTotal,validLine,type ClaimLine} from '../lib/claimLines'
+import {businessMonth,validMonth,duplicateLine,newLine,lineTotal,validLine,type ClaimLine} from '../lib/claimLines'
 import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import {nextTick,computed,onMounted,onUnmounted,reactive,ref} from 'vue'
@@ -146,7 +152,7 @@ const {t}=useI18n()
 const expenseLabel=(value:unknown)=>{const kind=claimExpenseType(value);return expenseTypes.includes(kind as typeof expenseTypes[number])?t(`reimbursementExpense.${kind}`):kind}
 const auth=useAuthStore(),rows=ref<Claim[]>([]),approvalTasks=ref<Record<string,string>>({}),approvalOverrides=ref<Record<string,boolean>>({}),loading=ref(false),saving=ref(false),formOpen=ref(false),payOpen=ref(false),editing=ref<Claim|null>(null),paying=ref<Claim|null>(null),picked=ref<PendingUpload[]>([])
 const myID=computed(()=>String(auth.employeeId||localStorage.getItem('employeeId')||'')),canManage=auth.can('procurement:reimbursement:manage'),currencies=['CNY','USD','EUR','GBP','JPY','HKD','CAD','AUD']
-const form=reactive({expenseType:'TRAVEL',expenseDate:'',tripStart:'',tripEnd:'',origin:'',destination:'',purpose:'',amount:'',currency:'CNY',paymentAccount:'',note:''}),pay=reactive({paidAt:new Date().toISOString().slice(0,10),paymentAccount:'',paymentReference:''})
+const form=reactive({reimbursementMonth:businessMonth(),expenseType:'TRAVEL',expenseDate:'',tripStart:'',tripEnd:'',origin:'',destination:'',purpose:'',amount:'',currency:'CNY',paymentAccount:'',note:''}),pay=reactive({paidAt:new Date().toISOString().slice(0,10),paymentAccount:'',paymentReference:''})
 const statusLabel:Record<string,string>={get DRAFT() { return uiText('shipping.orderTabs.draft') },get PENDING_DEPARTMENT_CONFIRMATION() { return uiText('workflowText.pendingDepartmentApproval') },get PENDING_FINANCE_APPROVAL() { return uiText('workflowText.pendingFinanceApproval') },get REJECTED() { return uiText('orders.statuses.REJECTED') },get PENDING_PAYMENT() { return uiText('workflowText.awaitingPayment') },get PAID() { return uiText('workflowText.paid') }}
 const fileType:Record<string,string>={get INVOICE() { return uiText('workflowText.invoice') },get RECEIPT() { return uiText('workflowText.receipt') },get ITINERARY() { return uiText('workflowText.itinerary') },get PAYMENT_PROOF() { return uiText('workflowText.proofOfPayment') },get OTHER() { return uiText('customerArchive.customerTypeOptions.OTHER') }}
 const deletingId = ref<string | null>(null)
@@ -226,7 +232,7 @@ function removeLine(i:number){
   for(const id in assignments.value) if(assignments.value[id]===key) delete assignments.value[id]
   lines.value.splice(i,1)
 }
-function openCreate(){lines.value=[newLine()];assignments.value={};editing.value=null;picked.value=[];Object.assign(form,{expenseType:'TRAVEL',expenseDate:'',tripStart:'',tripEnd:'',origin:'',destination:'',purpose:'',amount:'',currency:'CNY',paymentAccount:'',note:''});formOpen.value=true}
+function openCreate(){lines.value=[newLine()];assignments.value={};editing.value=null;picked.value=[];Object.assign(form,{reimbursementMonth:businessMonth(),expenseType:'TRAVEL',expenseDate:'',tripStart:'',tripEnd:'',origin:'',destination:'',purpose:'',amount:'',currency:'CNY',paymentAccount:'',note:''});formOpen.value=true}
 defineExpose({ openCreate })
 function openEdit(row:Claim){
   assignments.value={}
@@ -234,7 +240,7 @@ function openEdit(row:Claim){
     ...newLine(), date:row.tripStart||row.expenseDate, endDate:row.tripEnd||'',origin:row.origin||'',destination:row.destination||'',
     item:row.purpose,other:row.amount,price:row.amount,quantity:'1',
   }]
-  editing.value=row;picked.value=[];Object.assign(form,{expenseType:claimExpenseType(row.expenseType),expenseDate:row.expenseDate||'',tripStart:row.tripStart||'',tripEnd:row.tripEnd||'',origin:row.origin||'',destination:row.destination||'',purpose:row.purpose,amount:row.amount,currency:row.currency,paymentAccount:row.paymentAccount,note:row.note});formOpen.value=true}
+  editing.value=row;picked.value=[];Object.assign(form,{reimbursementMonth:row.reimbursementMonth||businessMonth(),expenseType:claimExpenseType(row.expenseType),expenseDate:row.expenseDate||'',tripStart:row.tripStart||'',tripEnd:row.tripEnd||'',origin:row.origin||'',destination:row.destination||'',purpose:row.purpose,amount:row.amount,currency:row.currency,paymentAccount:row.paymentAccount,note:row.note});formOpen.value=true}
 // 一趟差常有好几张发票（#591）：待传的文件是一张清单（PendingUploadList），一份一行、各选各的类型，
 // 每次「添加文件」是往后加。原来是一个选择框配一个类型，再选一次就把上一次的换掉。
 //
@@ -256,6 +262,7 @@ const uploadedNames=computed<string[]>(()=>(editing.value?.files||[]).map((f:Cla
 async function openFile(f:Claim){try{await saveViaRelay(f.url,f.fileName)}catch(err){ElMessage.error(uiText('workflowText.cannotOpenReceipt', { p0: relayFailureReason(err)||uiText('orderBuyer.failed') }))}}
 async function save(submitAfterSave=false){
 if(saving.value)return
+if(!validMonth(form.reimbursementMonth)){ElMessage.warning(t('reimbursementExpense.chooseMonth'));return}
 if(!form.purpose.trim()||!form.paymentAccount.trim()){ElMessage.warning(uiText('workflowText.completeRequiredFields'));return}
 const invalid=lines.value.findIndex(l=>!validLine(form.expenseType,l))
 if(invalid>=0){ElMessage.warning(t('reimbursementExpense.invalid',{n:invalid+1}));return}
@@ -336,13 +343,18 @@ onUnmounted(stopListening)
 }
 .expense-row {
   display: grid;
-  grid-template-columns: minmax(235px, 29%) minmax(0,1fr);
+  grid-template-columns: minmax(215px, 24%) minmax(235px, 25%) minmax(0,1fr);
   gap: 10px 20px;
   padding-bottom: 12px;
   border-bottom: 1px solid #e5edf2;
 }
+.claim-account { grid-column: span 2; }
+@container (max-width: 880px) {
+  .expense-row { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
 @container (max-width: 690px) {
   .expense-row { grid-template-columns: minmax(0, 1fr); }
+  .claim-account { grid-column: auto; }
 }
 .expense-form :deep(.el-form-item) { min-width: 0; margin-bottom: 0; }
 .expense-form :deep(.el-form-item__label) { font-size: 12px; color: #435b6d; padding-right: 9px; }

@@ -18,6 +18,7 @@ import (
 const BizTypeTravelReimbursement = "TRAVEL_REIMBURSEMENT"
 
 type TravelReimbursement struct {
+	ReimbursementMonth                                                   string
 	Lines                                                                []ReimbursementLine
 	ID, ClaimantID, ApprovalInstanceID, PaidBy                           int64
 	ClaimNo, ClaimantName, DepartmentName, TripStart, TripEnd            string
@@ -38,11 +39,19 @@ type TravelReimbursementHistory struct {
 	Action, FromStatus, ToStatus, Detail, ActorName, CreatedAt string
 }
 type TravelReimbursementInput struct {
+	ReimbursementMonth                                                                                                 string
 	TripStart, TripEnd, Origin, Destination, Purpose, Amount, Currency, PaymentAccount, Note, ExpenseType, ExpenseDate string
 	Lines                                                                                                              []ReimbursementLine
 }
 
 func validateTravelInput(in *TravelReimbursementInput) error {
+	in.ReimbursementMonth = strings.TrimSpace(in.ReimbursementMonth)
+	// Pre-detail clients do not send a month. Their claims use the submission month.
+	if in.ReimbursementMonth != "" || len(in.Lines) > 0 {
+		if month, err := time.Parse("2006-01", in.ReimbursementMonth); err != nil || month.Year() == 0 {
+			return apierr.Invalid("PR_REIMBURSEMENT_MONTH_INVALID", "请选择有效的报销月份")
+		}
+	}
 	in.Origin = strings.TrimSpace(in.Origin)
 	in.Destination = strings.TrimSpace(in.Destination)
 	in.Purpose = strings.TrimSpace(in.Purpose)
@@ -104,9 +113,9 @@ func (s *Service) CreateTravelReimbursement(ctx context.Context, tenantID int64,
 	}
 	var id int64
 	err := s.pool.QueryRow(ctx, `INSERT INTO travel_reimbursements
-      (tenant_id,claim_no,claimant_id,claimant_name,department_name,trip_start,trip_end,origin,destination,purpose,amount,currency,payment_account,note,expense_type,expense_date,expense_lines)
-      VALUES($1,'PENDING',$2,$3,$4,NULLIF($5,'')::date,NULLIF($6,'')::date,$7,$8,$9,$10::numeric,$11,$12,$13,$14,NULLIF($15,'')::date,$16) RETURNING id`,
-		tenantID, op.ID, op.Name, dept, in.TripStart, in.TripEnd, in.Origin, in.Destination, in.Purpose, in.Amount, in.Currency, in.PaymentAccount, in.Note, in.ExpenseType, in.ExpenseDate, in.Lines).Scan(&id)
+      (tenant_id,claim_no,claimant_id,claimant_name,department_name,trip_start,trip_end,origin,destination,purpose,amount,currency,payment_account,note,expense_type,expense_date,expense_lines,reimbursement_month)
+      VALUES($1,'PENDING',$2,$3,$4,NULLIF($5,'')::date,NULLIF($6,'')::date,$7,$8,$9,$10::numeric,$11,$12,$13,$14,NULLIF($15,'')::date,$16,$17) RETURNING id`,
+		tenantID, op.ID, op.Name, dept, in.TripStart, in.TripEnd, in.Origin, in.Destination, in.Purpose, in.Amount, in.Currency, in.PaymentAccount, in.Note, in.ExpenseType, in.ExpenseDate, in.Lines, in.ReimbursementMonth).Scan(&id)
 	if err != nil {
 		return TravelReimbursement{}, err
 	}
@@ -141,12 +150,15 @@ func (s *Service) UpdateTravelReimbursement(ctx context.Context, tenantID, id in
 	if len(current.Lines) > 0 && len(in.Lines) == 0 {
 		return TravelReimbursement{}, apierr.Invalid("PR_EXPENSE_LINES_REQUIRED", "请保留费用明细")
 	}
+	if in.ReimbursementMonth == "" {
+		in.ReimbursementMonth = current.ReimbursementMonth
+	}
 	next := "DRAFT"
 	detail := ""
 	if current.Status == "PENDING_PAYMENT" {
 		detail = "关键资料已修改，原审批失效，需重新提交"
 	}
-	_, err = tx.Exec(ctx, `UPDATE travel_reimbursements SET trip_start=NULLIF($3,'')::date,trip_end=NULLIF($4,'')::date,origin=$5,destination=$6,purpose=$7,amount=$8::numeric,currency=$9,payment_account=$10,note=$11,status=$12,approval_instance_id=NULL,rejection_reason='',expense_type=$13,expense_date=NULLIF($14,'')::date,expense_lines=$15,updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenantID, id, in.TripStart, in.TripEnd, in.Origin, in.Destination, in.Purpose, in.Amount, in.Currency, in.PaymentAccount, in.Note, next, in.ExpenseType, in.ExpenseDate, in.Lines)
+	_, err = tx.Exec(ctx, `UPDATE travel_reimbursements SET trip_start=NULLIF($3,'')::date,trip_end=NULLIF($4,'')::date,origin=$5,destination=$6,purpose=$7,amount=$8::numeric,currency=$9,payment_account=$10,note=$11,status=$12,approval_instance_id=NULL,rejection_reason='',expense_type=$13,expense_date=NULLIF($14,'')::date,expense_lines=$15,reimbursement_month=$16,updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenantID, id, in.TripStart, in.TripEnd, in.Origin, in.Destination, in.Purpose, in.Amount, in.Currency, in.PaymentAccount, in.Note, next, in.ExpenseType, in.ExpenseDate, in.Lines, in.ReimbursementMonth)
 	if err != nil {
 		return TravelReimbursement{}, err
 	}
@@ -193,7 +205,10 @@ func (s *Service) SubmitTravelReimbursement(ctx context.Context, tenantID, id in
 	if current.Status != "DRAFT" && current.Status != "REJECTED" {
 		return TravelReimbursement{}, apierr.Conflict("PR_TRAVEL_NOT_SUBMITTABLE", "当前状态不能提交")
 	}
-	input := TravelReimbursementInput{Lines: current.Lines, TripStart: current.TripStart, TripEnd: current.TripEnd, Origin: current.Origin, Destination: current.Destination, Purpose: current.Purpose, Amount: current.Amount, Currency: current.Currency, PaymentAccount: current.PaymentAccount, ExpenseType: current.ExpenseType, ExpenseDate: current.ExpenseDate}
+	if current.ReimbursementMonth == "" {
+		current.ReimbursementMonth = time.Now().In(time.FixedZone("CST", 8*60*60)).Format("2006-01")
+	}
+	input := TravelReimbursementInput{ReimbursementMonth: current.ReimbursementMonth, Lines: current.Lines, TripStart: current.TripStart, TripEnd: current.TripEnd, Origin: current.Origin, Destination: current.Destination, Purpose: current.Purpose, Amount: current.Amount, Currency: current.Currency, PaymentAccount: current.PaymentAccount, ExpenseType: current.ExpenseType, ExpenseDate: current.ExpenseDate}
 	if err := validateTravelInput(&input); err != nil {
 		return TravelReimbursement{}, err
 	}
@@ -210,7 +225,7 @@ func (s *Service) SubmitTravelReimbursement(ctx context.Context, tenantID, id in
 	if s.approvals == nil {
 		return TravelReimbursement{}, apierr.Internal("PR_APPROVAL_UNAVAILABLE", "审批服务暂不可用")
 	}
-	summary := fmt.Sprintf(`{"claim_no":%q,"claimant":%q,"amount":%q,"currency":%q,"purpose":%q,"expense_type":%q,"expense_date":%q}`, current.ClaimNo, current.ClaimantName, current.Amount, current.Currency, current.Purpose, current.ExpenseType, current.ExpenseDate)
+	summary := fmt.Sprintf(`{"claim_no":%q,"claimant":%q,"amount":%q,"currency":%q,"purpose":%q,"expense_type":%q,"expense_date":%q,"reimbursement_month":%q}`, current.ClaimNo, current.ClaimantName, current.Amount, current.Currency, current.Purpose, current.ExpenseType, current.ExpenseDate, current.ReimbursementMonth)
 	submission := ApprovalSubmission{BizType: BizTypeTravelReimbursement, BizID: id, BizNo: current.ClaimNo, Summary: summary, SubmitterID: op.ID, SubmitterName: op.Name, Amount: current.Amount}
 	nextStatus := "PENDING_DEPARTMENT_CONFIRMATION"
 	var instanceID int64
@@ -228,7 +243,7 @@ func (s *Service) SubmitTravelReimbursement(ctx context.Context, tenantID, id in
 	if err != nil {
 		return TravelReimbursement{}, err
 	}
-	_, err = tx.Exec(ctx, `UPDATE travel_reimbursements SET status=$4,approval_instance_id=$3,rejection_reason='',updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenantID, id, instanceID, nextStatus)
+	_, err = tx.Exec(ctx, `UPDATE travel_reimbursements SET status=$4,approval_instance_id=$3,reimbursement_month=$5,rejection_reason='',updated_at=now() WHERE tenant_id=$1 AND id=$2`, tenantID, id, instanceID, nextStatus, current.ReimbursementMonth)
 	if err != nil {
 		return TravelReimbursement{}, err
 	}
@@ -288,11 +303,18 @@ func readTravelReimbursement(ctx context.Context, db store.DBTX, tenantID, id, o
 	var v TravelReimbursement
 	var approvalID, paidBy *int64
 	var paidAt *time.Time
-	query := `SELECT id,claim_no,claimant_id,claimant_name,department_name,COALESCE(trip_start::text,''),COALESCE(trip_end::text,''),origin,destination,purpose,amount::text,currency,payment_account,note,status,approval_instance_id,rejection_reason,paid_at,paid_by,paid_by_name,payment_reference,created_at::text,updated_at::text,expense_type,COALESCE(expense_date::text,''),expense_lines FROM travel_reimbursements WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL`
+	query := `SELECT id,claim_no,claimant_id,claimant_name,department_name,COALESCE(trip_start::text,''),COALESCE(trip_end::text,''),origin,destination,purpose,amount::text,currency,payment_account,note,status,approval_instance_id,rejection_reason,paid_at,paid_by,paid_by_name,payment_reference,created_at::text,updated_at::text,expense_type,COALESCE(expense_date::text,''),expense_lines,
+ COALESCE(NULLIF(reimbursement_month,''),(
+   SELECT to_char(h.created_at AT TIME ZONE 'Asia/Shanghai','YYYY-MM')
+   FROM travel_reimbursement_history h
+   WHERE h.tenant_id=$1 AND h.reimbursement_id=$2 AND h.action='SUBMITTED'
+   ORDER BY h.created_at DESC,h.id DESC LIMIT 1
+ ),'')
+ FROM travel_reimbursements WHERE tenant_id=$1 AND id=$2 AND deleted_at IS NULL`
 	if lock {
 		query += " FOR UPDATE"
 	}
-	err := db.QueryRow(ctx, query, tenantID, id).Scan(&v.ID, &v.ClaimNo, &v.ClaimantID, &v.ClaimantName, &v.DepartmentName, &v.TripStart, &v.TripEnd, &v.Origin, &v.Destination, &v.Purpose, &v.Amount, &v.Currency, &v.PaymentAccount, &v.Note, &v.Status, &approvalID, &v.RejectionReason, &paidAt, &paidBy, &v.PaidByName, &v.PaymentReference, &v.CreatedAt, &v.UpdatedAt, &v.ExpenseType, &v.ExpenseDate, &v.Lines)
+	err := db.QueryRow(ctx, query, tenantID, id).Scan(&v.ID, &v.ClaimNo, &v.ClaimantID, &v.ClaimantName, &v.DepartmentName, &v.TripStart, &v.TripEnd, &v.Origin, &v.Destination, &v.Purpose, &v.Amount, &v.Currency, &v.PaymentAccount, &v.Note, &v.Status, &approvalID, &v.RejectionReason, &paidAt, &paidBy, &v.PaidByName, &v.PaymentReference, &v.CreatedAt, &v.UpdatedAt, &v.ExpenseType, &v.ExpenseDate, &v.Lines, &v.ReimbursementMonth)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return v, apierr.NotFound("PR_TRAVEL_NOT_FOUND", "报销申请不存在")
 	}
