@@ -58,7 +58,7 @@ func TestT7T8SalesNegotiationCustomerSelectionAndFinalRecheck(t *testing.T) {
 	if _, err = pool.Exec(ctx, `INSERT INTO factory_rfq_lines(tenant_id,factory_rfq_id,sourcing_line_id,line_no,qty,uom_code) VALUES($1,$2,$3,1,20,'TON')`, tenantID, rfqID, lineID); err != nil {
 		t.Fatal(err)
 	}
-	quote, err := svc.CreateSupplierQuote(ctx, tenantID, NewSupplierQuote{FactoryRFQID: rfqID, Currency: "USD", Incoterm: "FOB", PaymentTerms: "T/T", ValidUntil: "2026-12-31", Source: "MANUAL", Lines: []SupplierQuoteLineInput{{SourcingLineID: lineID, Qty: "20", UnitPrice: "600", MOQ: "5", LeadTime: "15"}}}, buyer)
+	quote, err := svc.CreateSupplierQuote(ctx, tenantID, NewSupplierQuote{FactoryRFQID: rfqID, Currency: "USD", Incoterm: "FOB", PaymentTerms: "T/T", ValidUntil: validFor(30), Source: "MANUAL", Lines: []SupplierQuoteLineInput{{SourcingLineID: lineID, Qty: "20", UnitPrice: "600", MOQ: "5", LeadTime: "15"}}}, buyer)
 	if err != nil {
 		t.Fatal(err)
 	}
