@@ -22,8 +22,8 @@
         <el-button v-if="contractColumns.customized.value" link @click="contractColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
 
-      <el-table :data="contracts" v-loading="loading" class="business-list-table contract-list-table">
-        <el-table-column v-for="column in contractColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :class-name="column.key==='amount'?'contract-list-amount':''" :show-overflow-tooltip="column.showOverflowTooltip">
+      <el-table :data="contracts" @sort-change="listSort.change" v-loading="loading" class="business-list-table contract-list-table">
+        <el-table-column :prop="column.key" sortable="custom" v-for="column in contractColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :class-name="column.key==='amount'?'contract-list-amount':''" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="contractColumns.canMoveLeft(column.key)" :can-move-right="contractColumns.canMoveRight(column.key)" @move-left="contractColumns.moveBy(column.key,-1)" @move-right="contractColumns.moveBy(column.key,1)" /></template>
           <template #default="{row}">
             <el-button v-if="column.key==='contractNo'" link type="primary" @click="openDetail(row.id)">{{row.contractNo}}</el-button>
@@ -234,15 +234,15 @@
         <el-empty v-if="detailTab==='shipping'&&showDeliveryProgress&&!vesselsLoadFailed&&!vessels.length&&!formalSchedules.length&&!detail.shipments?.length" :description="$t('workflowText.awaitingLogisticsSchedulingOrShipment')"/>
         <section v-if="showDeliveryProgress && formalSchedules.length" v-show="showDetailTab('shipping')" class="detail-section">
           <div class="detail-section-summary"><span class="section-summary-title">{{ $t('workflowText.shippingProgress') }}</span><span class="section-summary-meta">{{formalSchedules.length}} {{ $t('workflowText.batchesManagedByLogisticsReadOnly') }}</span></div>
-          <div class="detail-section-body"><el-table :data="formalSchedules" size="small">
-            <el-table-column :label="$t('purchaseFulfillment.batch')" width="75"><template #default="{row}">{{ $t('workflowText.no') }} {{row.batchNo}} {{ $t('workflowText.batch') }}</template></el-table-column>
-            <el-table-column :label="$t('workflowText.scheduleVesselAndVoyage')" min-width="210"><template #default="{row}">{{row.scheduleNo}}<div class="sub">{{row.vesselName||'—'}} / {{row.voyageNo||'—'}}</div></template></el-table-column>
+          <div class="detail-section-body"><el-table :data="formalSchedulesSort.rows(formalSchedules)" @sort-change="formalSchedulesSort.change" size="small">
+            <el-table-column sortable="custom" prop="batchNo" :label="$t('purchaseFulfillment.batch')" width="93"><template #default="{row}">{{ $t('workflowText.no') }} {{row.batchNo}} {{ $t('workflowText.batch') }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="vesselName" :label="$t('workflowText.scheduleVesselAndVoyage')" min-width="210"><template #default="{row}">{{row.scheduleNo}}<div class="sub">{{row.vesselName||'—'}} / {{row.voyageNo||'—'}}</div></template></el-table-column>
             <el-table-column :label="$t('workflowText.cargoInThisBatch')" min-width="250"><template #default="{row}">{{row.cargoItems.map((item:FormalShippingCargo)=>`${item.productName} ${item.specification} ${formatDetailDecimal(item.quantity)} ${item.uomCode}`).join('；')||'—'}}</template></el-table-column>
-            <el-table-column :label="$t('workflowText.forwarderRoute')" min-width="180"><template #default="{row}">{{row.carrierForwarder||'—'}}<div class="sub">{{row.portOfLoading}} → {{row.portOfDischarge}}</div></template></el-table-column>
-            <el-table-column :label="$t('workflowText.bookingBLNo')" min-width="170"><template #default="{row}">{{row.bookingNo||'—'}}<div class="sub">{{row.billOfLadingNo||'—'}}</div></template></el-table-column>
-            <el-table-column :label="$t('workflowText.estimatedDepartureArrival')" width="185"><template #default="{row}">{{row.etd||'—'}} → {{row.eta||'—'}}</template></el-table-column>
-            <el-table-column :label="$t('workflowText.actualDepartureArrival')" width="185"><template #default="{row}">{{row.atd||'—'}} → {{row.ata||'—'}}</template></el-table-column>
-            <el-table-column :label="$t('workflowText.batchStatus')" width="100" fixed="right"><template #default="{row}">{{shippingStatusLabel(row,t)}}</template></el-table-column>
+            <el-table-column sortable="custom" prop="carrierForwarder" :label="$t('workflowText.forwarderRoute')" min-width="180"><template #default="{row}">{{row.carrierForwarder||'—'}}<div class="sub">{{row.portOfLoading}} → {{row.portOfDischarge}}</div></template></el-table-column>
+            <el-table-column sortable="custom" prop="bookingNo" :label="$t('workflowText.bookingBLNo')" min-width="170"><template #default="{row}">{{row.bookingNo||'—'}}<div class="sub">{{row.billOfLadingNo||'—'}}</div></template></el-table-column>
+            <el-table-column sortable="custom" prop="etd" :label="$t('workflowText.estimatedDepartureArrival')" width="185"><template #default="{row}">{{row.etd||'—'}} → {{row.eta||'—'}}</template></el-table-column>
+            <el-table-column sortable="custom" prop="atd" :label="$t('workflowText.actualDepartureArrival')" width="185"><template #default="{row}">{{row.atd||'—'}} → {{row.ata||'—'}}</template></el-table-column>
+            <el-table-column sortable="custom" prop="status" :label="$t('workflowText.batchStatus')" width="100" fixed="right"><template #default="{row}">{{shippingStatusLabel(row,t)}}</template></el-table-column>
           </el-table></div>
         </section>
         <section v-if="detailTab==='receipts'&&!auth.can('export:receipt:read')" class="detail-section"><div class="detail-section-summary"><span class="section-summary-title">{{ $t('workflowText.settlementStatus') }}</span></div><div class="detail-section-body"><el-tag :type="detail.receiptSettlementStatus==='SETTLED'?'success':'info'">{{detail.receiptSettlementStatus==='SETTLED'?$t('workflowText.fullySettled'):detail.receiptSettlementStatus==='PENDING'?$t('workflowText.outstanding'):$t('workflowText.statusUnavailable')}}</el-tag><p class="sub">{{ $t('workflowText.financeConfirmsFinalSettlementStatusIsRead') }}</p></div></section>
@@ -315,8 +315,8 @@
           <el-button size="small" :loading="uploading" @click="fileInput?.click()">{{ t('contracts.upload') }}</el-button>
           <span class="hint">{{t('contractRepair.signatureHint')}}</span>
         </div>
-        <el-table :data="files" size="small" max-height="320" stripe>
-          <el-table-column :label="t('contracts.fileKind')" width="170">
+        <el-table :data="filesSort.rows(files)" @sort-change="filesSort.change" size="small" max-height="320" stripe>
+          <el-table-column sortable="custom" prop="kind" :label="t('contracts.fileKind')" width="170">
             <template #default="{ row }">
               <el-tag size="small" :type="row.kind === 'SIGNED' ? 'success' : 'info'" effect="plain">
                 {{ row.kind==='STALE_SIGNED'?t('contractRepair.staleSigned'):t(`contracts.fileKinds.${row.kind}`) }}
@@ -334,22 +334,22 @@
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column :label="t('contracts.fileName')" min-width="220">
+          <el-table-column sortable="custom" prop="fileName" :label="t('contracts.fileName')" min-width="220">
             <template #default="{ row }">
               <a v-if="row.downloadUrl" :href="row.downloadUrl" target="_blank" class="doc-link">{{ row.fileName }}</a>
               <span v-else>{{ row.fileName }}</span>
             </template>
           </el-table-column>
-          <el-table-column :label="t('contracts.version')" width="70" align="center">
+          <el-table-column sortable="custom" prop="versionNo" :label="t('contracts.version')" width="88" align="center">
             <template #default="{ row }">v{{ row.versionNo }}</template>
           </el-table-column>
-          <el-table-column :label="t('contracts.fileSize')" width="90" align="right">
+          <el-table-column sortable="custom" prop="sizeBytes" :label="t('contracts.fileSize')" width="90" align="right">
             <template #default="{ row }">{{ humanSize(row.sizeBytes) }}</template>
           </el-table-column>
-          <el-table-column :label="t('contracts.uploadedAt')" width="130">
+          <el-table-column sortable="custom" prop="uploadedAt" :label="t('contracts.uploadedAt')" width="130">
             <template #default="{ row }">{{ formatTime(row.uploadedAt) }}</template>
           </el-table-column>
-          <el-table-column :label="t('contracts.uploader')" width="90">
+          <el-table-column sortable="custom" prop="uploaderName" :label="t('contracts.uploader')" width="90">
             <template #default="{ row }">{{ row.uploaderName || '—' }}</template>
           </el-table-column>
           <el-table-column v-if="canWrite && isMine && detail.contract.status!=='COMPLETED'" width="70">
@@ -369,19 +369,19 @@
           </div>
         <div class="detail-section-body">
         <div class="items-toolbar"><el-input v-model="itemSearch" size="small" clearable :placeholder="$t('workflowText.searchProductSpecificationCodeOrNotes')" :aria-label="$t('workflowText.searchContractProducts')"/><span>{{filteredContractItems.length}} / {{detail.items.length}} {{ $t('workflowText.items') }} {{detail.version.currency}}</span></div>
-        <el-table :data="pagedContractItems" max-height="clamp(220px, calc(100vh - 330px), 600px)" size="small" border stripe class="contract-items-table" row-key="lineNo">
-          <el-table-column prop="lineNo" label="#" width="48" fixed/>
-          <el-table-column :label="t('inquiryWorkspace.offer.productDescription')" min-width="400">
+        <el-table :data="pagedContractItems" @sort-change="pagedContractItemsSort.change" max-height="clamp(220px, calc(100vh - 330px), 600px)" size="small" border stripe class="contract-items-table" row-key="lineNo">
+          <el-table-column sortable="custom" prop="lineNo" label="#" width="66" fixed/>
+          <el-table-column sortable="custom" prop="productName" :label="t('inquiryWorkspace.offer.productDescription')" min-width="400">
             <template #default="{ row }">
               <ComparisonSpecification :product-name="row.productName" :text="formatProductDescription(row.productName,[{key:'specification',label:t('inquiryProducts.fields.specification'),value:row.spec},{key:'remarks',label:t('inquiryProducts.fields.remarks'),value:row.remark}])" hide-name/>
             </template>
           </el-table-column>
           <el-table-column v-if="detail.items.some(i=>i.productCode)" prop="productCode" :label="$t('workflowText.productCode')" min-width="110" show-overflow-tooltip/>
           <el-table-column v-if="detail.items.some(i=>i.hsCode)" prop="hsCode" :label="t('contracts.hsCode')" width="105"/>
-          <el-table-column :label="t('contracts.qty')" width="100" align="right"><template #default="{row}">{{formatDetailDecimal(row.qty)}}</template></el-table-column>
-          <el-table-column prop="uomCode" :label="$t('contractRepair.unit')" width="65"/>
-          <el-table-column :label="t('contracts.unitPrice')" width="115" align="right"><template #default="{row}">{{formatDetailDecimal(row.unitPrice)}}</template></el-table-column>
-          <el-table-column :label="t('contracts.lineAmount')" width="125" align="right"><template #default="{row}">{{formatDetailDecimal(row.amount)}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="qty" :label="t('contracts.qty')" width="100" align="right"><template #default="{row}">{{formatDetailDecimal(row.qty)}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="uomCode" :label="$t('contractRepair.unit')" width="83"/>
+          <el-table-column sortable="custom" prop="unitPrice" :label="t('contracts.unitPrice')" width="115" align="right"><template #default="{row}">{{formatDetailDecimal(row.unitPrice)}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="amount" :label="t('contracts.lineAmount')" width="125" align="right"><template #default="{row}">{{formatDetailDecimal(row.amount)}}</template></el-table-column>
         </el-table>
         <div class="contract-items-footer">
           <el-pagination v-model:current-page="itemPage" v-model:page-size="itemPageSize" :page-sizes="[25,50,100,200]" :total="filteredContractItems.length" :layout="filteredContractItems.length > itemPageSize ? 'total, sizes, prev, pager, next' : 'total, sizes'" size="small" class="items-pagination"/>
@@ -432,20 +432,20 @@
               <span class="section-summary-meta">{{ transfers.length }} {{ $t('workflowText.recordsLabel') }} {{ t('ownership.historyHint') }}</span>
             </div>
             <div class="detail-section-body">
-          <el-table :data="transfers" size="small">
-            <el-table-column :label="t('ownership.at')" width="130">
+          <el-table :data="transfersSort.rows(transfers)" @sort-change="transfersSort.change" size="small">
+            <el-table-column sortable="custom" prop="transferredAt" :label="t('ownership.at')" width="130">
               <template #default="{ row }">{{ formatTime(row.transferredAt) }}</template>
             </el-table-column>
-            <el-table-column :label="t('ownership.from')" width="100">
+            <el-table-column sortable="custom" prop="fromEmployee" :label="t('ownership.from')" width="100">
               <template #default="{ row }">{{ row.fromEmployee }}</template>
             </el-table-column>
-            <el-table-column :label="t('ownership.to')" width="100">
+            <el-table-column sortable="custom" prop="toEmployee" :label="t('ownership.to')" width="100">
               <template #default="{ row }">{{ row.toEmployee }}</template>
             </el-table-column>
-            <el-table-column :label="t('ownership.by')" width="110">
+            <el-table-column sortable="custom" prop="transferredByName" :label="t('ownership.by')" width="110">
               <template #default="{ row }">{{ row.transferredByName }}</template>
             </el-table-column>
-            <el-table-column :label="t('ownership.reason')" min-width="180">
+            <el-table-column sortable="custom" prop="reason" :label="t('ownership.reason')" min-width="180">
               <template #default="{ row }"><span class="sub">{{ row.reason || '—' }}</span></template>
             </el-table-column>
           </el-table>
@@ -466,21 +466,21 @@
           <el-alert v-if="overShipped" type="warning" :closable="false" show-icon class="alert">
             {{ t('contracts.overShipped') }}
           </el-alert>
-          <el-table :data="detail.shipments" size="small" max-height="360">
-            <el-table-column :label="t('contracts.product')" min-width="200">
+          <el-table :data="shipmentsSort.rows(detail.shipments)" @sort-change="shipmentsSort.change" size="small" max-height="360">
+            <el-table-column sortable="custom" prop="productName" :label="t('contracts.product')" min-width="200">
               <template #default="{ row }">{{ row.productName }}</template>
             </el-table-column>
-            <el-table-column :label="t('contracts.sold')" width="120" align="right">
+            <el-table-column sortable="custom" prop="qty" :label="t('contracts.sold')" width="120" align="right">
               <template #default="{ row }"><span class="num">{{ formatDetailDecimal(row.qty) }}</span></template>
             </el-table-column>
-            <el-table-column :label="t('contracts.shipped')" width="120" align="right">
+            <el-table-column sortable="custom" prop="shippedQty" :label="t('contracts.shipped')" width="120" align="right">
               <template #default="{ row }">
                 <span class="num" :class="{ dim: Number(row.shippedQty) === 0 }">
                   {{ formatDetailDecimal(row.shippedQty) }}
                 </span>
               </template>
             </el-table-column>
-            <el-table-column :label="t('contracts.toShip')" width="140" align="right">
+            <el-table-column sortable="custom" prop="remainingQty" :label="t('contracts.toShip')" width="140" align="right">
               <template #default="{ row }">
                 <span class="num" :class="remainClass(row.remainingQty)">
                   {{ formatDetailDecimal(row.remainingQty) }}
@@ -506,26 +506,26 @@
               <span class="section-summary-meta">{{ vessels.length }} {{ $t('workflowText.schedules') }}</span>
             </div>
             <div class="detail-section-body">
-          <el-table :data="vessels" size="small">
-            <el-table-column :label="t('contracts.vessel')" min-width="190">
+          <el-table :data="vesselsSort.rows(vessels)" @sort-change="vesselsSort.change" size="small">
+            <el-table-column sortable="custom" prop="vesselName" :label="t('contracts.vessel')" min-width="190">
               <template #default="{ row }">
                 <div>{{ row.vesselName || '—' }}</div>
                 <div class="sub">{{ row.shipmentNo }}{{ row.voyageNo ? ` · ${row.voyageNo}` : '' }}</div>
               </template>
             </el-table-column>
-            <el-table-column :label="t('contracts.blNo')" min-width="150">
+            <el-table-column sortable="custom" prop="blNo" :label="t('contracts.blNo')" min-width="150">
               <template #default="{ row }">
                 <div>{{ row.blNo || '—' }}</div>
                 <div class="sub">{{ row.portOfDischarge }}</div>
               </template>
             </el-table-column>
-            <el-table-column :label="t('contracts.schedule')" width="180">
+            <el-table-column sortable="custom" prop="etd" :label="t('contracts.schedule')" width="180">
               <template #default="{ row }">{{ row.etd || '—' }} → {{ row.eta || '—' }}</template>
             </el-table-column>
-            <el-table-column :label="t('contracts.shipped')" width="110" align="right">
+            <el-table-column sortable="custom" prop="qty" :label="t('contracts.shipped')" width="110" align="right">
               <template #default="{ row }"><span class="num">{{ formatDetailDecimal(row.qty) }}</span></template>
             </el-table-column>
-            <el-table-column :label="t('common.status')" width="100">
+            <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="100">
               <template #default="{ row }">
                 <el-tag size="small" effect="plain" :type="row.status === 'ARRIVED' ? 'success' : 'warning'">
                   {{ t(`shipments.statuses.${row.status}`) }}
@@ -558,17 +558,17 @@
             </span>
             <span class="sub">{{ receiptProgress.currency }}</span>
           </div>
-          <el-table v-if="receipts.length" :data="receipts" size="small">
-            <el-table-column :label="t('contracts.paidOn')" width="110">
+          <el-table v-if="receipts.length" :data="receiptsSort.rows(receipts)" @sort-change="receiptsSort.change" size="small">
+            <el-table-column sortable="custom" prop="valueDate" :label="t('contracts.paidOn')" width="110">
               <template #default="{ row }">{{ row.valueDate }}</template>
             </el-table-column>
-            <el-table-column :label="t('contracts.bankRef')" min-width="150">
+            <el-table-column sortable="custom" prop="bankRef" :label="t('contracts.bankRef')" min-width="150">
               <template #default="{ row }">
                 <div>{{ row.bankRef }}</div>
                 <div class="sub">{{ row.counterparty }}</div>
               </template>
             </el-table-column>
-            <el-table-column :label="t('contracts.paidAmount')" width="120" align="right">
+            <el-table-column sortable="custom" prop="amount" :label="t('contracts.paidAmount')" width="120" align="right">
               <template #default="{ row }">
                 <span class="num" :class="Number(row.amount) < 0 ? 'over' : ''">{{ formatDetailDecimal(row.amount) }}</span>
                 <div v-if="Number(row.feeAmount) !== 0" class="sub">
@@ -576,7 +576,7 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column :label="t('contracts.paidBy')" width="90">
+            <el-table-column sortable="custom" prop="allocatedByName" :label="t('contracts.paidBy')" width="90">
               <template #default="{ row }"><span class="sub">{{ row.allocatedByName }}</span></template>
             </el-table-column>
           </el-table>
@@ -625,24 +625,24 @@
             <span class="section-summary-meta">{{ detail.versions.length }} {{ $t('workflowText.versionsViewSavedHistory') }}</span>
           </div>
           <div class="detail-section-body">
-        <el-table :data="detail.versions" size="small" @row-click="(row: VersionRow) => openDetail(detail!.contract.id, row.id)">
-          <el-table-column :label="t('contracts.version')" width="70">
+        <el-table :data="versionsSort.rows(detail.versions)" @sort-change="versionsSort.change" size="small" @row-click="(row: VersionRow) => openDetail(detail!.contract.id, row.id)">
+          <el-table-column sortable="custom" prop="versionNo" :label="t('contracts.version')" width="88">
             <template #default="{ row }">v{{ row.versionNo }}</template>
           </el-table-column>
-          <el-table-column :label="t('common.status')" width="110">
+          <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="110">
             <template #default="{ row }">
               <el-tag size="small" :type="versionTagType(row.status)">
                 {{ t(`contracts.versionStatuses.${row.status}`) }}
               </el-tag>
             </template>
           </el-table-column>
-          <el-table-column :label="t('contracts.amount')" width="140" align="right">
+          <el-table-column sortable="custom" prop="totalAmount" :label="t('contracts.amount')" width="140" align="right">
               <template #default="{ row }">{{ formatDetailDecimal(row.totalAmount) }} {{ row.currency }}</template>
           </el-table-column>
-          <el-table-column :label="t('contracts.deliveryDate')" width="110">
+          <el-table-column sortable="custom" prop="deliveryDate" :label="t('contracts.deliveryDate')" width="110">
             <template #default="{ row }">{{ row.deliveryDate || '—' }}</template>
           </el-table-column>
-          <el-table-column :label="t('contracts.changeReason')" min-width="180">
+          <el-table-column sortable="custom" prop="changeReason" :label="t('contracts.changeReason')" min-width="180">
             <template #default="{ row }"><span class="sub">{{ row.changeReason || '—' }}</span></template>
           </el-table-column>
         </el-table>
@@ -876,6 +876,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { approvalStep } from '../lib/presetLabels'
 import { uiText } from '../i18n'
 import ComparisonSpecification from '../components/ComparisonSpecification.vue'
@@ -900,6 +901,16 @@ import { del, get, post, put, quietErrors } from '../api'
 import { newIdempotencySession, withIdempotency } from '../lib/idempotency'
 
 // 防重键：合同重复一张不是删一行的事——它会往下游派生采购需求。
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const formalSchedulesSort = useTableSort()
+const filesSort = useTableSort()
+const pagedContractItemsSort = useTableSort(() => { itemPage.value = 1 })
+const transfersSort = useTableSort()
+const shipmentsSort = useTableSort()
+const vesselsSort = useTableSort()
+const receiptsSort = useTableSort()
+const versionsSort = useTableSort()
+
 const createIdem = newIdempotencySession()
 const entryOpen=ref(false),entryHistory=ref(false)
 async function entrySaved(id:string){await load();await openDetail(id)}
@@ -1107,7 +1118,7 @@ const workflowRecords=ref<{label:string;reason:string;actor:string;at:string}[]>
 const detailTab=ref('items'),itemSearch=ref(''),itemPage=ref(1),itemPageSize=ref(100)
 const showDetailTab=(tab:string)=>detail.value?.contract.entrySource==='HISTORICAL_RECORD'||detailTab.value===tab
 const filteredContractItems=computed(()=>{const q=itemSearch.value.trim().toLocaleLowerCase();return (detail.value?.items||[]).filter(i=>!q||[i.productName,i.spec,i.productCode,i.hsCode,i.remark].some(v=>v?.toLocaleLowerCase().includes(q)))})
-const pagedContractItems=computed(()=>filteredContractItems.value.slice((itemPage.value-1)*itemPageSize.value,itemPage.value*itemPageSize.value))
+const pagedContractItems=computed(()=>pagedContractItemsSort.rows(filteredContractItems.value).slice((itemPage.value-1)*itemPageSize.value,itemPage.value*itemPageSize.value))
 watch([itemSearch,itemPageSize],()=>{itemPage.value=1})
 watch(()=>detail.value?.contract.id,()=>{detailTab.value='items';itemSearch.value='';itemPage.value=1;workflowRecords.value=[]})
 watch(()=>filteredContractItems.value.length, n=>{itemPage.value=Math.min(itemPage.value,Math.max(1,Math.ceil(n/itemPageSize.value)))})
@@ -1542,19 +1553,23 @@ const cancellable = computed(
 const isInForce = computed(() => detail.value?.contract.currentVersionId === detail.value?.version.id)
 const versionPresentation=computed(()=>detail.value?contractVersionPresentation(detail.value.contract,detail.value.versions):null)
 
+let listGeneration = 0
 async function load() {
+  const generation = ++listGeneration
+
   loading.value = true
   try {
     const data = await get<{ contracts: Contract[]; owners: {id:string;name:string}[]; meta: { total: string } }>('/contracts', {
-      page: page.value, page_size: pageSize, keyword: keyword.value, status: status.value, sales_employee_id: ownerFilter.value,
+      ...listSort.params(), page: page.value, page_size: pageSize, keyword: keyword.value, status: status.value, sales_employee_id: ownerFilter.value,
     })
+    if (generation !== listGeneration) return;
     contracts.value = data.contracts ?? []
     filterOwners.value = data.owners ?? []
     total.value = Number(data.meta.total)
   } catch {
     // The API interceptor already reports the error. Keep the last loaded rows.
   } finally {
-    loading.value = false
+    if (generation === listGeneration) loading.value = false
   }
 }
 

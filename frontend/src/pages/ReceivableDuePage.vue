@@ -34,10 +34,10 @@
       <div class="release-heading"><strong>{{ $t('workflowText.pendingFinancialClearance') }}{{filteredFinanceQueue.length}}）</strong><el-button text @click="loadFinanceQueue()">{{ $t('workflowText.refreshTasks') }}</el-button></div>
       <p class="sub">{{ $t('workflowText.verifyFulfillmentTermsAfterTheCustomerSigns') }}</p>
       <el-alert v-if="financeQueueError" :title="$t('workflowText.couldNotLoadClearanceTasksRefreshAnd')" type="warning" :closable="false"/>
-      <el-table v-else-if="filteredFinanceQueue.length" :data="filteredFinanceQueue" size="small">
-        <el-table-column prop="contractNo" :label="$t('receivableDue.manualContract')" min-width="180"/>
-        <el-table-column prop="customerName" :label="$t('inquiryWorkspace.customer')" min-width="190" show-overflow-tooltip/>
-        <el-table-column :label="$t('receivableDue.manualTotal')" width="170" align="right"><template #default="{row}">{{row.currency}} {{money(row.totalAmount)}}</template></el-table-column>
+      <el-table v-else-if="filteredFinanceQueue.length" :data="filteredFinanceQueueSort.rows(filteredFinanceQueue)" @sort-change="filteredFinanceQueueSort.change" size="small">
+        <el-table-column sortable="custom" prop="contractNo" :label="$t('receivableDue.manualContract')" min-width="180"/>
+        <el-table-column sortable="custom" prop="customerName" :label="$t('inquiryWorkspace.customer')" min-width="190" show-overflow-tooltip/>
+        <el-table-column sortable="custom" prop="totalAmount" :label="$t('receivableDue.manualTotal')" width="170" align="right"><template #default="{row}">{{row.currency}} {{money(row.totalAmount)}}</template></el-table-column>
         <el-table-column :label="$t('purchaseFulfillment.status')" width="140"><template #default><el-tag type="warning">{{ $t('workflowText.pendingFinancialClearanceLabel') }}</el-tag></template></el-table-column>
         <el-table-column :label="$t('dailyPrice.actions')" width="160"><template #default="{row}"><el-button type="primary" size="small" @click="openCondition({contractId:row.id,contractNo:row.contractNo,customerName:row.customerName})">{{ $t('receivableDue.confirmExecution') }}</el-button></template></el-table-column>
       </el-table>
@@ -87,17 +87,17 @@
         <el-button type="primary" @click="reload">{{ t('common.query') }}</el-button>
       </div>
 
-      <el-table class="business-list-table" v-loading="loading" :data="rows" :row-class-name="rowClass" @expand-change="onExpand">
+      <el-table class="business-list-table" v-loading="loading" :data="rows" @sort-change="listSort.change" :row-class-name="rowClass" @expand-change="onExpand">
         <!-- 展开看这张合同收过哪几笔。明细按需加载：每行都预先拉一次，
              一页就是 50 次往返。 -->
         <el-table-column type="expand">
           <template #default="{ row }">
             <div class="entries">
-              <el-table v-if="entriesOf(row).length" :data="entriesOf(row)" size="small">
-                <el-table-column :label="t('receivableDue.entryDate')" width="120">
+              <el-table v-if="entriesOf(row).length" :data="receiptSort.rows(entriesOf(row))" @sort-change="receiptSort.change" size="small">
+                <el-table-column sortable="custom" prop="receivedAt" :label="t('receivableDue.entryDate')" width="120">
                   <template #default="{ row: e }">{{ e.receivedAt || '—' }}</template>
                 </el-table-column>
-                <el-table-column :label="t('receivableDue.entryAmount')" width="150" align="right">
+                <el-table-column sortable="custom" prop="amount" :label="t('receivableDue.entryAmount')" width="150" align="right">
                   <template #default="{ row: e }">
                     <span :class="{ negative: Number(e.amount) < 0 }">{{ e.currency }} {{ e.amount }}</span>
                     <div v-if="Number(e.feeAmount)" class="sub">
@@ -105,13 +105,13 @@
                     </div>
                   </template>
                 </el-table-column>
-                <el-table-column :label="t('receivableDue.entryNote')" min-width="180">
+                <el-table-column sortable="custom" prop="note" :label="t('receivableDue.entryNote')" min-width="180">
                   <template #default="{ row: e }">
                     <span v-if="Number(e.reversalOf)">{{ t('receivableDue.entryReversal') }} · {{ e.reverseReason }}</span>
                     <span v-else>{{ e.note || '—' }}</span>
                   </template>
                 </el-table-column>
-                <el-table-column :label="t('receivableDue.entryBy')" width="160">
+                <el-table-column sortable="custom" prop="allocatedByName" :label="t('receivableDue.entryBy')" width="160">
                   <template #default="{ row: e }">{{ e.allocatedByName }}<div class="sub">{{ e.allocatedAt }}</div></template>
                 </el-table-column>
               </el-table>
@@ -119,13 +119,13 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('receivableDue.contract')" min-width="160">
+        <el-table-column sortable="custom" prop="contract" :label="t('receivableDue.contract')" min-width="160">
           <template #default="{ row }">
             <router-link :to="`/contracts?id=${row.contractId}`" class="doc-link">{{ row.contractNo }}</router-link>
             <div class="sub">{{ row.customerName }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('receivableDue.dueDate')" width="100">
+        <el-table-column sortable="custom" prop="dueDate" :label="t('receivableDue.dueDate')" width="100">
           <template #default="{ row }">
             <template v-if="row.dueUnset">
               <el-tag size="small" type="warning" effect="plain">{{ t('receivableDue.unsetTag') }}</el-tag>
@@ -136,7 +136,7 @@
             </template>
           </template>
         </el-table-column>
-        <el-table-column :label="t('receivableDue.openAmount')" width="120" align="right">
+        <el-table-column sortable="custom" prop="openAmount" :label="t('receivableDue.openAmount')" width="120" align="right">
           <template #default="{ row }">
             <span class="num money" :class="{ overdue: row.overdueDays > 0 && !row.dueUnset }">
               {{ row.currency }} {{ money(row.openAmount) }}
@@ -144,15 +144,15 @@
             <div class="sub">{{ t('receivableDue.ofTotal', { total: money(row.totalAmount) }) }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('receivableDue.received')" width="75" align="right">
+        <el-table-column sortable="custom" prop="received" :label="t('receivableDue.received')" width="93" align="right">
           <template #default="{ row }">
             <span class="num" :class="{ dim: Number(row.receivedAmount) === 0 }">{{ money(row.receivedAmount) }}</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('receivableDue.effectiveDate')" width="100">
+        <el-table-column sortable="custom" prop="effectiveDate" :label="t('receivableDue.effectiveDate')" width="100">
           <template #default="{ row }">{{ row.effectiveDate || '—' }}</template>
         </el-table-column>
-        <el-table-column :label="t('receivableDue.executionCondition')" min-width="110">
+        <el-table-column sortable="custom" prop="executionCondition" :label="t('receivableDue.executionCondition')" min-width="110">
           <template #default="{ row }">
             <span v-if="row.executionConditionStatus === 'NOT_APPLICABLE'">—</span>
             <div v-else-if="row.executionConditionStatus === 'READY'" class="condition-ready">
@@ -162,11 +162,11 @@
             <div v-else class="condition-ready"><el-tag type="warning" effect="plain">{{ $t('workflowText.pendingFinancialClearanceLabel') }}</el-tag><el-button v-if="canWrite && !row.manuallyEntered" link type="primary" @click="openCondition(row)">{{ t('receivableDue.confirmExecution') }}</el-button></div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('receivableDue.owner')" min-width="100" show-overflow-tooltip>
+        <el-table-column sortable="custom" prop="owner" :label="t('receivableDue.owner')" min-width="100" show-overflow-tooltip>
           <template #default="{ row }">{{ row.salesEmployee || '—' }}</template>
         </el-table-column>
         <!-- 已结清视图多一列：为什么不催了、谁定的。 -->
-        <el-table-column v-if="isDone" :label="t('receivableDue.closedWhy')" min-width="170">
+        <el-table-column sortable="custom" prop="closedWhy" v-if="isDone" :label="t('receivableDue.closedWhy')" min-width="170">
           <template #default="{ row }">
             <el-tag size="small" effect="plain">{{ t(`receivableDue.closureCategories.${row.closedCategory}`) }}</el-tag>
             <div class="sub">{{ row.closedByName }}<template v-if="row.closedNote"> · {{ row.closedNote }}</template></div>
@@ -239,11 +239,11 @@
           <el-descriptions-item :label="t('receivableDue.detailStatus')">{{ isDone ? t('receivableDue.tabDone') : t('receivableDue.tabOpen') }}</el-descriptions-item>
         </el-descriptions>
         <h3 class="detail-heading">{{ t('receivableDue.detailHistory') }}</h3>
-        <el-table v-loading="detailLoading" :data="entriesOf(detailRow)" size="small">
-          <el-table-column :label="t('receivableDue.entryDate')" prop="receivedAt" width="120" />
-          <el-table-column :label="t('receivableDue.entryAmount')" width="150"><template #default="{ row: e }">{{ e.currency }} {{ e.amount }}</template></el-table-column>
-          <el-table-column :label="t('receivableDue.entryNote')" min-width="180"><template #default="{ row: e }">{{ Number(e.reversalOf) ? `${t('receivableDue.entryReversal')} · ${e.reverseReason}` : (e.note || '—') }}</template></el-table-column>
-          <el-table-column :label="t('receivableDue.entryBy')" min-width="170"><template #default="{ row: e }">{{ e.allocatedByName || '—' }}<div class="sub">{{ e.allocatedAt }}</div></template></el-table-column>
+        <el-table v-loading="detailLoading" :data="detailReceiptSort.rows(entriesOf(detailRow))" @sort-change="detailReceiptSort.change" size="small">
+          <el-table-column sortable="custom" :label="t('receivableDue.entryDate')" prop="receivedAt" width="120" />
+          <el-table-column sortable="custom" prop="amount" :label="t('receivableDue.entryAmount')" width="150"><template #default="{ row: e }">{{ e.currency }} {{ e.amount }}</template></el-table-column>
+          <el-table-column sortable="custom" prop="note" :label="t('receivableDue.entryNote')" min-width="180"><template #default="{ row: e }">{{ Number(e.reversalOf) ? `${t('receivableDue.entryReversal')} · ${e.reverseReason}` : (e.note || '—') }}</template></el-table-column>
+          <el-table-column sortable="custom" prop="allocatedByName" :label="t('receivableDue.entryBy')" min-width="170"><template #default="{ row: e }">{{ e.allocatedByName || '—' }}<div class="sub">{{ e.allocatedAt }}</div></template></el-table-column>
           <el-table-column v-if="canWrite && !isDone" :label="t('common.actions')" width="90">
             <template #default="{ row: e }"><el-button v-if="!Number(e.reversalOf) && !reversedIds(detailRow).has(String(e.allocationId))" link type="danger" @click="reverseEntry(detailRow, e)">{{ t('receivableDue.entryReverse') }}</el-button></template>
           </el-table-column>
@@ -368,6 +368,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useRoute, useRouter } from 'vue-router'
@@ -375,6 +376,11 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { get, patch, post } from '../api'
 import { useAuthStore } from '../stores/auth'
 import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
+
+const filteredFinanceQueueSort = useTableSort()
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const receiptSort = useTableSort()
+const detailReceiptSort = useTableSort()
 
 const { t } = useI18n()
 const route = useRoute()
@@ -564,20 +570,23 @@ async function openManual() {
   }
 }
 
+let listGeneration = 0
 async function load() {
+  const generation = ++listGeneration
   loading.value = true
   try {
     const d = await fetchPage({
-      page: page.value, page_size: pageSize,
+      ...listSort.params(), page: page.value, page_size: pageSize,
       overdue: !isDone.value && view.value === 'overdue' ? '1' : '',
       unset: !isDone.value && view.value === 'unset' ? '1' : '',
       closed: isDone.value ? '1' : '',
       keyword: keyword.value,
     })
+    if (generation !== listGeneration) return;
     rows.value = d.items ?? []
     total.value = Number(d.meta?.total ?? 0)
   } finally {
-    loading.value = false
+    if (generation === listGeneration) loading.value = false
   }
 }
 

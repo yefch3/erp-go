@@ -26,8 +26,8 @@
         <el-button @click="load()">{{ t('common.refresh') }}</el-button>
         <el-button v-if="handoffColumns.customized.value" link @click="handoffColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
-      <el-table class="business-list-table" :data="pagedRows" v-loading="loading" @row-click="openRowDetail">
-        <el-table-column v-for="column in handoffColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
+      <el-table class="business-list-table" :data="pagedRows" @sort-change="listSort.change" v-loading="loading" @row-click="openRowDetail">
+        <el-table-column :prop="column.key" :sortable="!['quoteProgress'].includes(column.key) ? 'custom' : false" v-for="column in handoffColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="handoffColumns.canMoveLeft(column.key)" :can-move-right="handoffColumns.canMoveRight(column.key)" @move-left="handoffColumns.moveBy(column.key,-1)" @move-right="handoffColumns.moveBy(column.key,1)" /></template>
           <template #default="{ row }">
             <div v-if="column.key==='contractNo'"><div class="contract-no">{{ row.manualOrderNo || row.contractNo }}</div><div v-if="!row.manualOrderNo" class="sub">{{ $t('workflowText.no') }} {{row.batchNo}} {{ $t('workflowText.batch') }}<span v-if="row.allocationStatus==='PENDING_ALLOCATION'"> {{ $t('workflowText.cargoPendingAllocation') }}</span></div><div v-if="row.manualOrderNo" class="sub">{{ $t('workflowText.salesContract') }}{{ row.contractNo || $t('shipping.unfilledTerm') }}</div><div v-if="row.manualOrderNo" class="sub">{{ $t('workflowText.historical') }} {{ Number(row.linkedContractId)>0 ? $t('workflowText.contractLinked') : (row.contractNo ? $t('workflowText.contractNotLinked') : $t('workflowText.salesContractNumberMissing')) }}</div></div>
@@ -148,10 +148,10 @@
               <el-button type="primary" size="small" :disabled="!checkedOffers.length || saving" @click="assignOpen=true">{{t('shipping.confirmAssign')}}</el-button>
             </div>
             <el-dialog v-model="assignOpen" :title="t('shipping.confirmAssign')" width="min(1000px, 94vw)" append-to-body :close-on-click-modal="false" :close-on-press-escape="!saving" :show-close="!saving">
-              <el-table :data="checkedOffers" row-key="id" size="small" border max-height="440">
+              <el-table :data="checkedOffersSort.rows(checkedOffers)" @sort-change="checkedOffersSort.change" row-key="id" size="small" border max-height="440">
                 <el-table-column :label="t('shipping.specProduct')" min-width="190"><template #default="{row}">{{specLabel(row.contractItemId)}}</template></el-table-column>
-                <el-table-column :label="t('shipping.d4Forwarder')" min-width="140"><template #default="{row}">{{row.forwarderName}}<div>{{row.currency}} {{row.freightAmount}}</div></template></el-table-column>
-                <el-table-column :label="t('shipping.negOwner')" prop="createdByName" min-width="120"/>
+                <el-table-column sortable="custom" prop="forwarderName" :label="t('shipping.d4Forwarder')" min-width="140"><template #default="{row}">{{row.forwarderName}}<div>{{row.currency}} {{row.freightAmount}}</div></template></el-table-column>
+                <el-table-column sortable="custom" :label="t('shipping.negOwner')" prop="createdByName" min-width="120"/>
                 <el-table-column :label="t('shipping.dispatchRequirement')" min-width="190"><template #default="{row}">
                   <el-input v-model="instructions[row.id]" :disabled="saving" :aria-label="specLabel(row.contractItemId)" />
                   <span v-if="dispatchErrors[row.id]" role="alert" class="dispatch-error">{{dispatchErrors[row.id]}}</span>
@@ -160,22 +160,22 @@
               <template #footer><el-button :disabled="saving" @click="assignOpen=false">{{t('shipping.backToChecks')}}</el-button><el-button type="primary" :loading="saving" :disabled="!checkedOffers.length" @click="dispatchQuotes">{{t('shipping.dispatchCount',{n:checkedOffers.length})}}</el-button></template>
             </el-dialog>
             <el-dialog v-model="quoteDetailsOpen" :title="t('shipping.viewQuoteDetails')" width="min(1000px, 94vw)" append-to-body>
-              <el-table :data="requoteOptions" row-key="id" size="small" border max-height="480" class="quote-details-table">
+              <el-table :data="requoteOptionsSort.rows(requoteOptions)" @sort-change="requoteOptionsSort.change" row-key="id" size="small" border max-height="480" class="quote-details-table">
                 <el-table-column :label="t('shipping.specProduct')" min-width="150">
                   <template #default="{ row }">{{ quoteSpecLabel(row) }}</template>
                 </el-table-column>
-                <el-table-column :label="t('shipping.d4Forwarder')" prop="forwarderName" min-width="130" />
-                <el-table-column :label="t('shipping.originalQuote')" min-width="120">
+                <el-table-column sortable="custom" :label="t('shipping.d4Forwarder')" prop="forwarderName" min-width="130" />
+                <el-table-column sortable="custom" prop="freightAmount" :label="t('shipping.originalQuote')" min-width="120">
                   <template #default="{ row }"><strong>{{ quoteAmount(row) }}</strong></template>
                 </el-table-column>
-                <el-table-column :label="t('shipping.laycan')" min-width="170">
+                <el-table-column sortable="custom" prop="laycan" :label="t('shipping.laycan')" min-width="170">
                   <template #default="{ row }">{{ laycanText(row) }}</template>
                 </el-table-column>
-                <el-table-column :label="t('shipping.d4Carrier')" prop="actualCarrierName" min-width="115" />
-                <el-table-column :label="t('shipping.offerNote')" min-width="155">
+                <el-table-column sortable="custom" :label="t('shipping.d4Carrier')" prop="actualCarrierName" min-width="115" />
+                <el-table-column sortable="custom" prop="remark" :label="t('shipping.offerNote')" min-width="155">
                   <template #default="{ row }">{{ quoteNoteText(row.serviceOption, row.remark) }}</template>
                 </el-table-column>
-                <el-table-column v-if="detail.compareQuotes" :label="t('shipping.quoteAuthor')" prop="createdByName" min-width="115" />
+                <el-table-column sortable="custom" v-if="detail.compareQuotes" :label="t('shipping.quoteAuthor')" prop="createdByName" min-width="115" />
               </el-table>
             </el-dialog>
             <el-dialog :model-value="!!previewQuote" @close="previewQuote=null" :title="t('shipping.originalQuote')" width="min(580px, 94vw)" append-to-body>
@@ -398,11 +398,11 @@
         </section>
         <section class="cargo-card">
           <div class="section-title">{{ t('shipping.cargoDetails') }}<span>{{ t('shipping.cargoDetailsHint', { count: detail.cargoItems?.length || 0 }) }}</span></div>
-          <el-table :data="detail.cargoItems || []" size="small">
-            <el-table-column :label="t('shipping.cargoProduct')" min-width="155"><template #default="{ row }"><strong>{{ row.productName }}</strong><div class="sub">{{ row.productCode || '—' }}</div></template></el-table-column>
-            <el-table-column prop="specification" :label="t('shipping.cargoSpecification')" min-width="190"><template #default="{ row }">{{ row.specification || '—' }}</template></el-table-column>
-            <el-table-column :label="t('shipping.cargoQuantity')" width="120" align="right"><template #default="{ row }"><span class="money">{{ row.quantity }} {{ row.uomCode }}</span></template></el-table-column>
-            <el-table-column prop="remark" :label="t('shipping.contractRemark')" min-width="120"><template #default="{ row }">{{ [row.remark,row.cargoSupplement].filter(Boolean).join(' · ') || '—' }}</template></el-table-column>
+          <el-table :data="cargoSort.rows(detail.cargoItems || [])" @sort-change="cargoSort.change" size="small">
+            <el-table-column sortable="custom" prop="productName" :label="t('shipping.cargoProduct')" min-width="155"><template #default="{ row }"><strong>{{ row.productName }}</strong><div class="sub">{{ row.productCode || '—' }}</div></template></el-table-column>
+            <el-table-column sortable="custom" prop="specification" :label="t('shipping.cargoSpecification')" min-width="190"><template #default="{ row }">{{ row.specification || '—' }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="quantity" :label="t('shipping.cargoQuantity')" width="120" align="right"><template #default="{ row }"><span class="money">{{ row.quantity }} {{ row.uomCode }}</span></template></el-table-column>
+            <el-table-column sortable="custom" prop="remark" :label="t('shipping.contractRemark')" min-width="120"><template #default="{ row }">{{ [row.remark,row.cargoSupplement].filter(Boolean).join(' · ') || '—' }}</template></el-table-column>
             <template #empty>{{ t('shipping.noCargoDetails') }}</template>
           </el-table>
         </section>
@@ -440,6 +440,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import {shippingHandoffStage} from '../lib/shippingTodoEntry'
 import ShippingNegotiationTable from '../components/ShippingNegotiationTable.vue'
@@ -464,6 +465,11 @@ import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
 import ReorderableTableHeader from '../components/ReorderableTableHeader.vue'
 import { getActionableApproval } from '../lib/approvalAction'
 import { useTableColumnOrder, type TableColumnDefinition } from '../composables/useTableColumnOrder'
+const listSort = useTableSort(() => { page.value = 1 })
+const checkedOffersSort = useTableSort()
+const requoteOptionsSort = useTableSort()
+const cargoSort = useTableSort()
+
 const entryError = ref('')
 const props=withDefaults(defineProps<{mode?:'inquiry'|'orders'}>(),{mode:'inquiry'}); const mode=computed(()=>props.mode)
 interface CargoItem { cargoSupplement?:string; quoteClosed?:boolean;draftHandoffId?:string; id:string;contractItemId:string;lineNo:number;productCode:string;productName:string;specification:string;quantity:string;uomCode:string;remark:string }
@@ -507,7 +513,13 @@ function showOrderQueue(tab: string, filter = '') {
 }
 const statuses=computed(()=>mode.value==='orders'?['DRAFT','PENDING_APPROVAL','CONTRACT_AND_DELEGATED']:['WAITING_REQUOTE','RETURNED']), currencies=['USD','CNY','EUR','GBP','CAD','AUD','HKD']
 const form=reactive({finalForwarderId:0,finalForwarderName:'',actualCarrierId:0,actualCarrierName:'',finalServiceOption:'',finalCurrency:'USD',finalFreightAmount:'',laycan:null as [string,string] | null,forwarderContractNo:'',remark:''})
-const canEdit=computed(()=>['WAITING_REQUOTE','RETURNED','DRAFT'].includes(detail.value?.status||'')), canManageCandidates=computed(()=>mode.value==='inquiry'&&auth.can('shipping:schedule:write')&&['WAITING_REQUOTE','RETURNED'].includes(detail.value?.status||'')), filteredRows=computed(()=>{const k=keyword.value.trim().toLowerCase();return k?rows.value.filter(r=>[r.manualOrderNo,r.contractNo,r.customerName,r.finalForwarderName,r.actualCarrierName,r.portOfLoading,r.portOfDischarge].some(v=>String(v||'').toLowerCase().includes(k))):rows.value}), pagedRows=computed(()=>filteredRows.value.slice((page.value-1)*pageSize.value,page.value*pageSize.value)), activeCount=computed(()=>allOrders.value.length),waitingCount=computed(()=>allOrders.value.filter(r=>r.status==='PENDING_APPROVAL').length),awaitingScheduleCount=computed(()=>allOrders.value.filter(r=>r.status==='PAYMENT_REQUESTED').length)
+const canEdit=computed(()=>['WAITING_REQUOTE','RETURNED','DRAFT'].includes(detail.value?.status||'')), canManageCandidates=computed(()=>mode.value==='inquiry'&&auth.can('shipping:schedule:write')&&['WAITING_REQUOTE','RETURNED'].includes(detail.value?.status||'')), filteredRows=computed(()=>{const k=keyword.value.trim().toLowerCase();return k?rows.value.filter(r=>[r.manualOrderNo,r.contractNo,r.customerName,r.finalForwarderName,r.actualCarrierName,r.portOfLoading,r.portOfDischarge].some(v=>String(v||'').toLowerCase().includes(k))):rows.value}), pagedRows=computed(()=>listSort.rows(filteredRows.value, {
+ contractNo: row => row.manualOrderNo || row.contractNo,
+ customer: row => row.customerName,
+ route: row => [row.portOfLoading, row.portOfDischarge].filter(Boolean).join(' '),
+ parties: row => row.finalForwarderName || row.actualCarrierName || row.carrierForwarder,
+ amount: row => row.amountMissing ? '' : row.finalFreightAmount || row.freightAmount,
+}).slice((page.value-1)*pageSize.value,page.value*pageSize.value)), activeCount=computed(()=>allOrders.value.length),waitingCount=computed(()=>allOrders.value.filter(r=>r.status==='PENDING_APPROVAL').length),awaitingScheduleCount=computed(()=>allOrders.value.filter(r=>r.status==='PAYMENT_REQUESTED').length)
 const canManageOthers=ref(false)
 const canSelectQuote=computed(()=>canManageCandidates.value && detail.value?.compareQuotes && auth.can('shipping:quote:select'))
 function progressLabel(row:Handoff){

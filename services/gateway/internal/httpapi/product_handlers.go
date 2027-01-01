@@ -82,12 +82,43 @@ func (s *Server) createUom(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) listProducts(w http.ResponseWriter, r *http.Request) {
 	categoryID, _ := strconv.ParseInt(r.URL.Query().Get("category_id"), 10, 64)
-	resp, err := s.Catalog.ListProducts(r.Context(), &pdv1.ListProductsRequest{
+	req := &pdv1.ListProductsRequest{
 		Page:       pageFromQuery(r),
 		Keyword:    r.URL.Query().Get("keyword"),
 		CategoryId: categoryID,
 		Status:     r.URL.Query().Get("status"),
-	})
+	}
+	order := queryOrder(r)
+	requestedPage, requestedSize := req.Page.Page, req.Page.PageSize
+	resp, err := sortedList(order, requestedPage, requestedSize, orderFields[*pdv1.Product]{
+		"code": func(x *pdv1.Product) sortValue { return labelValue(x.Code) },
+		"name": func(x *pdv1.Product) sortValue {
+			if order.locale == "en" {
+				return labelValue(firstLabel(x.NameEn, x.Name))
+			}
+			return labelValue(x.Name)
+		},
+		"categoryName": func(x *pdv1.Product) sortValue { return labelValue(x.CategoryName) },
+		"price":        func(x *pdv1.Product) sortValue { return amountValue(x.ReferencePrice) },
+		"baseUomCode":  func(x *pdv1.Product) sortValue { return labelValue(x.BaseUomCode) },
+		"hsCode":       func(x *pdv1.Product) sortValue { return labelValue(x.HsCode) },
+		"status":       func(x *pdv1.Product) sortValue { return workflowValue(x.Status, "ACTIVE INACTIVE") },
+	}, func(p, n int32) (*pdv1.ListProductsResponse, error) {
+		req.Page.Page, req.Page.PageSize = p, n
+		return s.Catalog.ListProducts(r.Context(), req)
+	}, func(out *pdv1.ListProductsResponse) ([]*pdv1.Product, int64) {
+		return out.Products, out.GetMeta().GetTotal()
+	},
+		func(out *pdv1.ListProductsResponse, items []*pdv1.Product) {
+			out.Products = items
+			if out.Meta != nil {
+				out.Meta.Page = max(requestedPage, 1)
+				out.Meta.PageSize = requestedSize
+				if requestedSize < 1 {
+					out.Meta.PageSize = 100
+				}
+			}
+		})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

@@ -3,19 +3,22 @@
     <div class="heading"><h3>{{ t('historicalShipping.shippingTitle') }}</h3><el-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button></div>
     <p>{{ t('historicalShipping.shippingHint') }}</p>
     <el-alert v-if="failed" type="error" :title="t('historicalShipping.failed')" :closable="false" />
-    <el-table v-else :data="items" :empty-text="t('historicalShipping.empty')" size="small">
-      <el-table-column prop="poNo" :label="t('historicalShipping.poNo')" min-width="150" />
-      <el-table-column prop="supplierName" :label="t('purchaseOrderContext.supplier')" min-width="150" />
-      <el-table-column prop="exportContractNo" :label="t('historicalShipping.contract')" min-width="160" />
-      <el-table-column :label="t('historicalShipping.port')" min-width="180"><template #default="{row}">{{row.destinationPort || '—'}}</template></el-table-column>
-      <el-table-column :label="t('purchaseOrderContext.remark')" min-width="260"><template #default="{row}"><div class="remark">{{row.remark || '—'}}</div></template></el-table-column>
+    <el-table v-else :data="listSort.rows(items)" @sort-change="listSort.change" :empty-text="t('historicalShipping.empty')" size="small">
+      <el-table-column sortable="custom" prop="poNo" :label="t('historicalShipping.poNo')" min-width="150" />
+      <el-table-column sortable="custom" prop="supplierName" :label="t('purchaseOrderContext.supplier')" min-width="150" />
+      <el-table-column sortable="custom" prop="exportContractNo" :label="t('historicalShipping.contract')" min-width="160" />
+      <el-table-column sortable="custom" prop="destinationPort" :label="t('historicalShipping.port')" min-width="180"><template #default="{row}">{{row.destinationPort || '—'}}</template></el-table-column>
+      <el-table-column sortable="custom" prop="remark" :label="t('purchaseOrderContext.remark')" min-width="260"><template #default="{row}"><div class="remark">{{row.remark || '—'}}</div></template></el-table-column>
     </el-table>
   </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { get, quietErrors } from '../api'
+const listSort = useTableSort()
+
 const props = defineProps<{handoffId: string}>()
 const { t } = useI18n()
 type Row = {poNo: string; supplierName: string; exportContractNo: string; destinationPort: string; remark: string}

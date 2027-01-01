@@ -169,3 +169,23 @@
     padding-block: 3px;
   }
 }
+
+/* Keep sorting and column movement on the same line. */
+.el-table th.el-table__cell.is-sortable > .cell {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  column-gap: 3px;
+}
+.el-table th.is-sortable .reorderable-table-header {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+.el-table th.is-sortable .caret-wrapper {
+  flex: 0 0 14px;
+  width: 14px;
+  margin: 0;
+}
+.el-table th.is-sortable .sort-caret { left: 2px; }
+.el-table th.is-sortable.ascending .sort-caret.ascending { border-bottom-color: var(--el-color-primary); }
+.el-table th.is-sortable.descending .sort-caret.descending { border-top-color: var(--el-color-primary); }

@@ -18,6 +18,10 @@ func (s *Server) inquiryWorkspace(w http.ResponseWriter, r *http.Request) {
 		s.writeError(w, 400, "INQUIRY_INPUT", "询盘输入无效")
 		return
 	}
+	if order := queryOrder(r); order.field != "" {
+		s.sortedInquiries(w, r, order, data)
+		return
+	}
 	resp, err := s.Sourcing.InquiryWorkspace(r.Context(), &prv1.InquiryWorkspaceRequest{CommandJson: string(data)}, grpc.MaxCallRecvMsgSize(16*1024*1024))
 	if err != nil {
 		s.writeGRPCError(w, err)

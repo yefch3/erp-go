@@ -96,7 +96,7 @@
           <h4>{{ t('presalesShipping.managerPlans') }}</h4>
           <el-card v-for="plan in collaboration.plans" :key="plan.id" shadow="never" class="plan-card">
             <header><span><strong>{{ plan.planNo }}</strong><small>{{ plan.managerNote }}</small></span><span><el-tag :type="plan.status === 'SUBMITTED_TO_SALES' ? 'success' : plan.status === 'SUPERSEDED' ? 'info' : 'warning'">{{ plan.status }}</el-tag><el-button v-if="canApprove && plan.status === 'CONFIRMED'" link type="primary" @click="submitPlan(plan)">{{ t('presalesShipping.submitToSales') }}</el-button></span></header>
-            <el-table :data="plan.items"><el-table-column prop="productName" :label="t('presalesShipping.cargo')"/><el-table-column :label="t('presalesShipping.company')"><template #default="{row}">{{ row.carrierForwarder }}<small>{{ row.serviceOptionName || t('presalesShipping.defaultServiceOption') }}</small></template></el-table-column><el-table-column :label="t('presalesShipping.totalFreight')"><template #default="{ row }">{{ row.currency }} {{ row.totalFreight }}</template></el-table-column><el-table-column :label="t('presalesShipping.departureArrival')"><template #default="{ row }">{{ row.estimatedDeparture || '—' }} → {{ row.estimatedArrival || '—' }}</template></el-table-column><el-table-column :label="t('presalesShipping.selectionType')"><template #default="{row}">{{ t(`presalesShipping.${row.selectionType==='RECOMMENDED'?'recommended':row.selectionType==='REJECTED'?'rejected':'backup'}`) }}</template></el-table-column></el-table>
+            <el-table :data="listSort.rows(plan.items)" @sort-change="listSort.change"><el-table-column sortable="custom" prop="productName" :label="t('presalesShipping.cargo')"/><el-table-column sortable="custom" prop="carrierForwarder" :label="t('presalesShipping.company')"><template #default="{row}">{{ row.carrierForwarder }}<small>{{ row.serviceOptionName || t('presalesShipping.defaultServiceOption') }}</small></template></el-table-column><el-table-column sortable="custom" prop="totalFreight" :label="t('presalesShipping.totalFreight')"><template #default="{ row }">{{ row.currency }} {{ row.totalFreight }}</template></el-table-column><el-table-column sortable="custom" prop="estimatedDeparture" :label="t('presalesShipping.departureArrival')"><template #default="{ row }">{{ row.estimatedDeparture || '—' }} → {{ row.estimatedArrival || '—' }}</template></el-table-column><el-table-column sortable="custom" prop="selectionType" :label="t('presalesShipping.selectionType')"><template #default="{row}">{{ t(`presalesShipping.${row.selectionType==='RECOMMENDED'?'recommended':row.selectionType==='REJECTED'?'rejected':'backup'}`) }}</template></el-table-column></el-table>
           </el-card>
         </section>
       </template>
@@ -160,6 +160,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import ColumnFillRegion from './ColumnFillRegion.vue'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -168,6 +169,8 @@ import { get, post } from '../api'
 import { onLive } from '../live'
 import { useAuthStore } from '../stores/auth'
 import SourcingShippingQuoteGroups from './SourcingShippingQuoteGroups.vue'
+
+const listSort = useTableSort()
 
 const auth = useAuthStore()
 const { t } = useI18n()

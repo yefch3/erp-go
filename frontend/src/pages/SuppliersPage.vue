@@ -46,9 +46,9 @@
         <el-button size="small" @click="openBulkOwners('REMOVE')">{{ $t('workflowText.removeOwnersInBulk') }}</el-button>
         <el-button size="small" link @click="clearSelection">{{ $t('masterDelete.clear') }}</el-button>
       </div>
-      <el-table class="business-list-table" ref="supplierTable" size="small" stripe :data="rows" v-loading="loading" @selection-change="selectedSuppliers=$event">
+      <el-table class="business-list-table" ref="supplierTable" size="small" stripe :data="rows" @sort-change="listSort.change" v-loading="loading" @selection-change="selectedSuppliers=$event">
         <el-table-column v-if="canManageOwners" type="selection" width="48" class-name="supplier-selection-column" label-class-name="supplier-selection-column" />
-        <el-table-column :label="t('suppliers.name')" min-width="195">
+        <el-table-column sortable="custom" prop="name" :label="t('suppliers.name')" min-width="195">
           <template #header>
             <span class="supplier-name-heading">{{ t('suppliers.name') }}</span>
           </template>
@@ -59,10 +59,10 @@
             </button>
           </template>
         </el-table-column>
-        <el-table-column :label="t('suppliers.country')" width="122"><template #default="{row}">{{ row.countryCode ? countryName(row.countryCode, locale) : '—' }}</template></el-table-column>
-        <el-table-column :label="t('suppliers.businessType')" min-width="175"><template #default="{row}"><el-tag v-for="v in row.businessTypes" :key="v" size="small" effect="plain">{{ optionLabel(v) }}</el-tag></template></el-table-column>
-        <el-table-column :label="t('suppliers.owners')" min-width="240" prop="ownerNames" />
-        <el-table-column :label="t('common.status')" width="74"><template #default="{row}"><el-tag :type="row.status==='ACTIVE'?'success':'info'" size="small">{{ row.status==='ACTIVE'?t('common.active'):t('common.inactive') }}</el-tag></template></el-table-column>
+        <el-table-column sortable="custom" prop="country" :label="t('suppliers.country')" width="122"><template #default="{row}">{{ row.countryCode ? countryName(row.countryCode, locale) : '—' }}</template></el-table-column>
+        <el-table-column sortable="custom" prop="businessType" :label="t('suppliers.businessType')" min-width="175"><template #default="{row}"><el-tag v-for="v in row.businessTypes" :key="v" size="small" effect="plain">{{ optionLabel(v) }}</el-tag></template></el-table-column>
+        <el-table-column sortable="custom" :label="t('suppliers.owners')" min-width="240" prop="ownerNames" />
+        <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="92"><template #default="{row}"><el-tag :type="row.status==='ACTIVE'?'success':'info'" size="small">{{ row.status==='ACTIVE'?t('common.active'):t('common.inactive') }}</el-tag></template></el-table-column>
         <el-table-column :label="t('common.actions')" width="124" fixed="right"><template #default="{row}">
           <el-dropdown trigger="click" @command="(command:string)=>handleAction(command,row)">
             <el-button size="small" link type="primary" class="supplier-row-actions">{{ t('common.moreActions') }} <span class="caret" aria-hidden="true">▼</span></el-button>
@@ -82,6 +82,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import MasterDataBulkDelete from '../components/MasterDataBulkDelete.vue'
 import { computed, onMounted, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -96,6 +97,8 @@ import { businessRoleLabel } from '../lib/masterDataDisplay'
 import { masterDataListQuery, queryPage, queryText } from '../lib/masterDataListQuery'
 import { countryChoices, totalInChoices, withSelectedChoice } from '../lib/supplierCountryFilter'
 import { useAuthStore } from '../stores/auth'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
 
 interface Supplier { id:string;code:string;name:string;nameZh:string;nameEn:string;shortName:string;countryCode:string;businessTypes:string[];ownerNames:string;status:string }
 interface CountryGroup { countryCode:string;count:string }
@@ -121,7 +124,11 @@ function supplierNames(row: Supplier) {
 }
 function optionLabel(code:string){return businessRoleLabel(code,t,businessOptions.value.find(o=>o.code===code)?.label)}
 async function syncQuery(){await router.replace({query:masterDataListQuery({keyword:keyword.value,country:countryCode.value,businessType:businessType.value,status:status.value,page:page.value})})}
-async function load(){clearSelection();loading.value=true;try{await syncQuery();const d=await get<any>('/suppliers',{page:page.value,page_size:pageSize.value,keyword:keyword.value,country_code:countryCode.value,business_type:businessType.value,status:status.value});rows.value=d.suppliers||[];total.value=Number(d.meta?.total||0)}catch{rows.value=[];total.value=0}finally{loading.value=false}}
+let listGeneration = 0
+async function load() {
+  const generation = ++listGeneration
+  clearSelection();loading.value=true;try{await syncQuery();const d=await get<any>('/suppliers',{...listSort.params(), page: page.value, page_size:pageSize.value,keyword:keyword.value,country_code:countryCode.value,business_type:businessType.value,status:status.value});if (generation !== listGeneration) return;
+    rows.value=d.suppliers||[];total.value=Number(d.meta?.total||0)}catch{if (generation === listGeneration) {rows.value=[];total.value=0}}finally{if (generation === listGeneration) loading.value = false}}
 async function bulkDeleteSaved(){page.value=1;await Promise.all([load(),loadGroups()])}
 async function loadGroups(){try{const d=await get<any>('/suppliers/countries');countries.value=(d.countries||[]) as CountryGroup[]}catch{countries.value=[]}}
 function resetLoad(){page.value=1;load()}

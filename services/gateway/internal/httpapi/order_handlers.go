@@ -15,11 +15,26 @@ import (
 )
 
 func (s *Server) listOrders(w http.ResponseWriter, r *http.Request) {
-	resp, err := s.Orders.ListOrders(r.Context(), &prv1.ListOrdersRequest{
+	req := &prv1.ListOrdersRequest{
 		Page:   pageFromQuery(r),
 		Status: r.URL.Query().Get("status"), Keyword: r.URL.Query().Get("keyword"),
 		Unsent: r.URL.Query().Get("unsent") == "1",
-	})
+	}
+	resp, err := sortRPC(queryOrder(r), req.Page, orderFields[*prv1.PurchaseOrder]{
+		"poNo":     func(x *prv1.PurchaseOrder) sortValue { return labelValue(x.PoNo) },
+		"supplier": func(x *prv1.PurchaseOrder) sortValue { return labelValue(x.SupplierName) },
+		"batch":    func(x *prv1.PurchaseOrder) sortValue { return labelValue(x.SourceQuotationNo) },
+		"amount": func(x *prv1.PurchaseOrder) sortValue {
+			if x.Historical && !x.PricesComplete {
+				return sortValue{}
+			}
+			return amountValue(x.TotalAmount)
+		},
+		"expectedDate": func(x *prv1.PurchaseOrder) sortValue { return dateValue(x.ExpectedDate) },
+		"status": func(x *prv1.PurchaseOrder) sortValue {
+			return workflowValue(x.Status, "DRAFT PENDING_APPROVAL REJECTED APPROVED ORDERED PARTIALLY_RECEIVED RECEIVED CLOSED CANCELLED")
+		},
+	}, func() (*prv1.ListOrdersResponse, error) { return s.Orders.ListOrders(r.Context(), req) }, func(out *prv1.ListOrdersResponse) *[]*prv1.PurchaseOrder { return &out.Orders })
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

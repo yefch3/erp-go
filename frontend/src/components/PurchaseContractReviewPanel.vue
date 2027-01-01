@@ -5,12 +5,12 @@
     <template v-else>
       <div class="review-filters"><el-select v-model="businessFilter" :placeholder="$t('workflowText.allContracts')" style="width:150px" @change="page=1"><el-option :label="$t('workflowText.allContracts')" value=""/><el-option :label="$t('orders.statuses.PENDING_CONTRACT')" value="PROCUREMENT"/><el-option :label="$t('workflowText.shippingContracts')" value="LOGISTICS"/></el-select><el-input v-model="keyword" :placeholder="$t('workflowText.searchContractsOrdersSuppliersForwardersOrFiles')" clearable @input="page=1"/><span>{{filtered.length}} {{ $t('workflowText.pendingReview') }}</span></div>
       <el-alert v-if="error" :title="error" type="error" :closable="false"/>
-      <el-table v-else v-loading="loading" :data="paged" :empty-text="$t('workflowText.noMatchingContractsPendingReviewReviewedContracts')">
-        <el-table-column :label="$t('supplierRecon.businessType')" width="100"><template #default="{row}"><el-tag :type="row.businessType==='LOGISTICS'?'success':'info'">{{row.businessType==='LOGISTICS'?$t('workflowText.shippingContracts'):$t('orders.statuses.PENDING_CONTRACT')}}</el-tag></template></el-table-column><el-table-column :label="$t('workflowText.contractRelatedDocuments')" min-width="170"><template #default="{row}"><strong>{{row.businessType==='LOGISTICS'?(row.businessDocumentNo||$t('workflowText.shippingContractNumberMissing')):row.poNo}}</strong><el-tag v-if="row.businessDocumentNoGenerated" size="small" type="info">{{ $t('shipping.systemGenerated') }}</el-tag><div class="sub">{{ $t('workflowText.sales') }}{{row.exportContractNo||'—'}}<template v-if="row.transportBatchNo"> {{ $t('workflowText.noLabel') }} {{row.transportBatchNo}} {{ $t('workflowText.batch') }}</template></div></template></el-table-column>
-        <el-table-column prop="supplierName" :label="$t('workflowText.supplierForwarder')" min-width="140" show-overflow-tooltip/>
-        <el-table-column :label="$t('supplierRecon.entryAmount')" width="130" align="right"><template #default="{row}">{{row.currency}} {{money(row.totalAmount)}}</template></el-table-column>
-        <el-table-column prop="signedContractName" :label="$t('workflowText.signedContractFile')" min-width="180" show-overflow-tooltip/>
-        <el-table-column :label="$t('quality.uploadedAt')" width="145"><template #default="{row}">{{formatTime(row.signedContractUploadedAt)}}</template></el-table-column>
+      <el-table v-else v-loading="loading" :data="paged" @sort-change="listSort.change" :empty-text="$t('workflowText.noMatchingContractsPendingReviewReviewedContracts')">
+        <el-table-column sortable="custom" prop="businessType" :label="$t('supplierRecon.businessType')" width="100"><template #default="{row}"><el-tag :type="row.businessType==='LOGISTICS'?'success':'info'">{{row.businessType==='LOGISTICS'?$t('workflowText.shippingContracts'):$t('orders.statuses.PENDING_CONTRACT')}}</el-tag></template></el-table-column><el-table-column sortable="custom" prop="order" :label="$t('workflowText.contractRelatedDocuments')" min-width="170"><template #default="{row}"><strong>{{row.businessType==='LOGISTICS'?(row.businessDocumentNo||$t('workflowText.shippingContractNumberMissing')):row.poNo}}</strong><el-tag v-if="row.businessDocumentNoGenerated" size="small" type="info">{{ $t('shipping.systemGenerated') }}</el-tag><div class="sub">{{ $t('workflowText.sales') }}{{row.exportContractNo||'—'}}<template v-if="row.transportBatchNo"> {{ $t('workflowText.noLabel') }} {{row.transportBatchNo}} {{ $t('workflowText.batch') }}</template></div></template></el-table-column>
+        <el-table-column sortable="custom" prop="supplierName" :label="$t('workflowText.supplierForwarder')" min-width="140" show-overflow-tooltip/>
+        <el-table-column sortable="custom" prop="totalAmount" :label="$t('supplierRecon.entryAmount')" width="130" align="right"><template #default="{row}">{{row.currency}} {{money(row.totalAmount)}}</template></el-table-column>
+        <el-table-column sortable="custom" prop="signedContractName" :label="$t('workflowText.signedContractFile')" min-width="180" show-overflow-tooltip/>
+        <el-table-column sortable="custom" prop="signedContractUploadedAt" :label="$t('quality.uploadedAt')" width="145"><template #default="{row}">{{formatTime(row.signedContractUploadedAt)}}</template></el-table-column>
         <el-table-column :label="$t('purchaseFulfillment.status')" width="110"><template #default><el-tag type="warning">{{ $t('purchaseFulfillment.shippingStatuses.CONTRACT_UPLOADED') }}</el-tag></template></el-table-column>
         <el-table-column :label="$t('dailyPrice.actions')" width="120" fixed="right"><template #default="{row}"><el-button type="primary" plain size="small" @click="select(row.id)">{{ $t('workflowText.viewAndVerify') }}</el-button></template></el-table-column>
       </el-table>
@@ -30,7 +30,7 @@
             <el-descriptions-item :label="$t('workflowText.reviewStatus')">{{order.contractVerifiedAt?$t('workflowText.verifiedByFinance'):reviewable?$t('purchaseFulfillment.shippingStatuses.CONTRACT_UPLOADED'):$t('workflowText.reviewUnavailable')}}</el-descriptions-item><el-descriptions-item :label="$t('quality.uploadedAt')">{{formatTime(order.signedContractUploadedAt)}}</el-descriptions-item>
             <template v-if="order.contractVerifiedAt"><el-descriptions-item :label="$t('shipping.verifiedByLabel')">{{order.contractVerifiedByName||'—'}}</el-descriptions-item><el-descriptions-item :label="$t('shipping.verifiedTime')">{{formatTime(order.contractVerifiedAt)}}</el-descriptions-item></template>
           </el-descriptions>
-          <el-table v-if="items.length" :data="items" size="small"><el-table-column prop="productName" :label="$t('workflowText.goods')" min-width="190"/><el-table-column prop="spec" :label="$t('quality.sourceSpec')" min-width="140"/><el-table-column :label="$t('inquiryWorkspace.offer.quantity')" width="120" align="right"><template #default="{row}">{{row.qty}} {{row.uomCode}}</template></el-table-column><el-table-column prop="unitPrice" :label="$t('inquiryWorkspace.quotes.bulkFillRate')" width="120" align="right"/><el-table-column prop="amount" :label="$t('supplierRecon.entryAmount')" width="130" align="right"/></el-table>
+          <el-table v-if="items.length" :data="itemsSort.rows(items)" @sort-change="itemsSort.change" size="small"><el-table-column sortable="custom" prop="productName" :label="$t('workflowText.goods')" min-width="190"/><el-table-column sortable="custom" prop="spec" :label="$t('quality.sourceSpec')" min-width="140"/><el-table-column sortable="custom" prop="qty" :label="$t('inquiryWorkspace.offer.quantity')" width="120" align="right"><template #default="{row}">{{row.qty}} {{row.uomCode}}</template></el-table-column><el-table-column sortable="custom" prop="unitPrice" :label="$t('inquiryWorkspace.quotes.bulkFillRate')" width="120" align="right"/><el-table-column sortable="custom" prop="amount" :label="$t('supplierRecon.entryAmount')" width="130" align="right"/></el-table>
         </template>
       </div>
       <template #footer><el-button :disabled="verifying" @click="detailOpen=false">{{ $t('inquiryWorkspace.offer.closeSpecification') }}</el-button><el-button v-if="reviewable" type="success" :loading="verifying" :disabled="!order?.signedContractUrl" @click="verify">{{ $t('workflowText.confirmVerification') }}</el-button></template>
@@ -38,12 +38,16 @@
   </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import {computed,ref,watch} from 'vue'
 import {useRoute,useRouter} from 'vue-router'
 import {ElMessage,ElMessageBox} from 'element-plus'
 import {get,post,quietErrors} from '../api'
 import {useAuthStore} from '../stores/auth'
+const listSort = useTableSort(() => { page.value = 1 })
+const itemsSort = useTableSort()
+
 type Task={businessDocumentNoGenerated?:boolean;businessType?:string;sourceBusinessId?:string;businessDocumentNo?:string;transportBatchNo?:number;id:string;poNo:string;supplierName:string;exportContractNo:string;currency:string;totalAmount:string;signedContractName:string;signedContractUploadedAt:string}
 type Order=Task&{businessType:string;sourceBusinessId:string;status:string;closedAt:string;paymentTerms:string;signedContractUrl:string;contractVerifiedAt:string;contractVerifiedByName:string}
 type Item={id:string;productName:string;spec:string;qty:string;uomCode:string;unitPrice:string;amount:string}
@@ -53,7 +57,7 @@ const canReview=computed(()=>auth.can('procurement:recon:write')&&auth.can('proc
 const businessFilter=ref('')
 const rows=ref<Task[]>([]),loading=ref(false),error=ref(''),keyword=ref(props.initialKeyword||''),page=ref(1),pageSize=100
 const filtered=computed(()=>rows.value.filter(row=>(!businessFilter.value||row.businessType===businessFilter.value)&&(!keyword.value.trim()||[row.poNo,row.exportContractNo,row.businessDocumentNo,row.supplierName,row.signedContractName].some(value=>String(value||'').toLocaleLowerCase().includes(keyword.value.trim().toLocaleLowerCase())))))
-const paged=computed(()=>filtered.value.slice((page.value-1)*pageSize,page.value*pageSize))
+const paged=computed(()=>listSort.rows(filtered.value, { order: row => row.businessDocumentNo || row.poNo }).slice((page.value-1)*pageSize,page.value*pageSize))
 const detailOpen=ref(false),detailLoading=ref(false),detailError=ref(''),verifying=ref(false),order=ref<Order|null>(null),items=ref<Item[]>([])
 const reviewable=computed(()=>{const current=order.value;return canReview.value&&!!current&&['PROCUREMENT','LOGISTICS'].includes(current.businessType)&&Number(current.sourceBusinessId)>0&&current.status==='ORDERED'&&!current.closedAt&&!!current.signedContractUploadedAt&&!current.contractVerifiedAt})
 function money(value:string){const n=Number(value);return Number.isFinite(n)?n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2}):value}

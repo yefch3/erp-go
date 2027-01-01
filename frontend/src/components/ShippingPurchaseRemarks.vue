@@ -3,16 +3,19 @@
     <div class="heading"><h3>{{ t('purchaseOrderContext.shippingTitle') }}</h3><el-button size="small" :loading="loading" @click="load">{{ t('common.refresh') }}</el-button></div>
     <p>{{ t('purchaseOrderContext.shippingHint') }}</p>
     <el-alert v-if="failed" type="error" :title="t('purchaseOrderContext.loadFailed')" :closable="false"/>
-    <el-table v-else :data="items" :empty-text="t('purchaseOrderContext.noOrders')" size="small">
-      <el-table-column prop="supplierName" :label="t('purchaseOrderContext.supplier')" width="210"/>
-      <el-table-column :label="t('purchaseOrderContext.remark')" min-width="300"><template #default="{row}"><div class="remark">{{ row.purchaseOrderRemark?.trim() ? row.purchaseOrderRemark : t('purchaseOrderContext.emptyRemark') }}</div></template></el-table-column>
+    <el-table v-else :data="listSort.rows(items)" @sort-change="listSort.change" :empty-text="t('purchaseOrderContext.noOrders')" size="small">
+      <el-table-column sortable="custom" prop="supplierName" :label="t('purchaseOrderContext.supplier')" width="210"/>
+      <el-table-column sortable="custom" prop="purchaseOrderRemark" :label="t('purchaseOrderContext.remark')" min-width="300"><template #default="{row}"><div class="remark">{{ row.purchaseOrderRemark?.trim() ? row.purchaseOrderRemark : t('purchaseOrderContext.emptyRemark') }}</div></template></el-table-column>
     </el-table>
   </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { onMounted, onUnmounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { get, quietErrors } from '../api'
+const listSort = useTableSort()
+
 const props = defineProps<{ handoffId: string }>()
 const { t } = useI18n()
 type Remark = { supplierName: string; purchaseOrderRemark: string }

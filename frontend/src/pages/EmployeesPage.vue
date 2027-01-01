@@ -54,7 +54,7 @@
 
       <el-table
         ref="table"
-        :data="employees"
+        :data="employees" @sort-change="listSort.change"
         v-loading="loading"
         :row-key="(row: Employee) => row.id"
         class="business-list-table employee-table"
@@ -73,7 +73,7 @@
           label-class-name="employee-selection-column"
           :selectable="(row: Employee) => canInvite(row) || canGrant"
         />
-        <el-table-column :label="t('employees.employeeInfo')" min-width="240">
+        <el-table-column sortable="custom" prop="name" :label="t('employees.employeeInfo')" min-width="240">
           <template #header><span class="employee-left-heading">{{ t('employees.employeeInfo') }}</span></template>
           <template #default="{ row }">
             <div class="employee-info">
@@ -82,7 +82,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('employees.organization')" min-width="180">
+        <el-table-column sortable="custom" prop="organization" :label="t('employees.organization')" min-width="180">
           <template #header><span class="employee-left-heading">{{ t('employees.organization') }}</span></template>
           <template #default="{ row }">
             <div class="cell-stack">
@@ -91,7 +91,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('employees.manager')" min-width="130">
+        <el-table-column sortable="custom" prop="manager" :label="t('employees.manager')" min-width="130">
           <template #header><span class="employee-left-heading">{{ t('employees.manager') }}</span></template>
           <template #default="{ row }"><span class="sub manager-name">{{ row.managerName || '—' }}</span></template>
         </el-table-column>
@@ -114,7 +114,7 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('employees.employmentStatus')" min-width="100" align="center">
+        <el-table-column sortable="custom" prop="status" :label="t('employees.employmentStatus')" min-width="100" align="center">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">
               {{ row.status === 'ACTIVE' ? t('employees.onDuty') : t('employees.left') }}
@@ -184,10 +184,10 @@
          which three did not go and why. -->
     <el-dialog v-model="batchOpen" :title="t('employees.batchResult')" width="min(620px, calc(100vw - 24px))">
       <div class="summary">{{ t('employees.batchSummary', { sent: batchSent, failed: batchFailed.length }) }}</div>
-      <el-table v-if="batchFailed.length" :data="batchFailed" max-height="360" size="small">
-        <el-table-column prop="name" :label="t('employees.name')" width="120" />
-        <el-table-column prop="email" :label="t('employees.email')" width="200" />
-        <el-table-column prop="reason" :label="t('employees.batchReason')" min-width="220" />
+      <el-table v-if="batchFailed.length" :data="batchFailedSort.rows(batchFailed)" @sort-change="batchFailedSort.change" max-height="360" size="small">
+        <el-table-column sortable="custom" prop="name" :label="t('employees.name')" width="120" />
+        <el-table-column sortable="custom" prop="email" :label="t('employees.email')" width="200" />
+        <el-table-column sortable="custom" prop="reason" :label="t('employees.batchReason')" min-width="220" />
       </el-table>
       <template #footer>
         <el-button type="primary" @click="batchOpen = false">{{ t('common.close') }}</el-button>
@@ -385,6 +385,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox, type TableInstance } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -397,6 +398,9 @@ import { createEmployeeBody, updateEmployeeBody, validateEmployeeForm } from '..
 import PasswordRules from '../components/PasswordRules.vue'
 import { countryOptions } from '../lib/countries'
 import { batchRolesVerdict, singleRolesVerdict } from '../lib/roleAssignment'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const batchFailedSort = useTableSort()
 
 interface Department { id: string; name: string; status: string }
 interface Role { id: string; code: string; name: string }
@@ -498,7 +502,10 @@ const employeeOptions = ref<Employee[]>([])
 const activeDepartments = computed(() => departments.value.filter((d) => d.status === 'ACTIVE'))
 const managerCandidates = computed(() => employeeOptions.value.filter((e) => e.status === 'ACTIVE' && e.id !== form.id))
 
+let listGeneration = 0
 async function load() {
+  const generation = ++listGeneration
+
   loading.value = true
   try {
     // 将筛选和页码写入地址，刷新或分享当前页面时仍保持同一组结果。
@@ -509,14 +516,15 @@ async function load() {
     }).filter(([, value]) => value))
     router.replace({ query })
     const data = await get<{ employees: Employee[]; meta: { total: string } }>('/employees', {
-      page: page.value, page_size: pageSize, keyword: keyword.value, department_id: departmentId.value,
+      ...listSort.params(), page: page.value, page_size: pageSize, keyword: keyword.value, department_id: departmentId.value,
       manager_id: managerId.value, role_id: roleId.value,
       employment_status: employmentStatus.value, account_status: accountStatus.value,
     })
+    if (generation !== listGeneration) return;
     employees.value = data.employees ?? []
     total.value = Number(data.meta.total)
   } finally {
-    loading.value = false
+    if (generation === listGeneration) loading.value = false
   }
 }
 

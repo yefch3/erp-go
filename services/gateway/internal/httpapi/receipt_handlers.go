@@ -57,13 +57,28 @@ func (s *Server) markReceivableRemindersRead(w http.ResponseWriter, r *http.Requ
 // 应收到期清单（E1）。围栏在服务端（按销售负责人），这里只转参数。
 func (s *Server) listReceivableDue(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
-	resp, err := s.Receipts.ListReceivableDue(r.Context(), &exv1.ListReceivableDueRequest{
+	req := &exv1.ListReceivableDueRequest{
 		Page:        pageFromQuery(r),
 		OverdueOnly: q.Get("overdue") == "1",
 		UnsetOnly:   q.Get("unset") == "1",
 		ClosedOnly:  q.Get("closed") == "1",
 		Keyword:     q.Get("keyword"),
-	})
+	}
+	resp, err := sortRPC(queryOrder(r), req.Page, orderFields[*exv1.ReceivableDue]{
+		"contract":      func(x *exv1.ReceivableDue) sortValue { return labelValue(x.ContractNo) },
+		"dueDate":       func(x *exv1.ReceivableDue) sortValue { return dateValue(x.DueDate) },
+		"openAmount":    func(x *exv1.ReceivableDue) sortValue { return amountValue(x.OpenAmount) },
+		"received":      func(x *exv1.ReceivableDue) sortValue { return amountValue(x.ReceivedAmount) },
+		"effectiveDate": func(x *exv1.ReceivableDue) sortValue { return dateValue(x.EffectiveDate) },
+		"executionCondition": func(x *exv1.ReceivableDue) sortValue {
+			if x.ExecutionConditionStatus == "NOT_APPLICABLE" {
+				return sortValue{}
+			}
+			return workflowValue(x.ExecutionConditionStatus, "PENDING CONFIRMED")
+		},
+		"owner":     func(x *exv1.ReceivableDue) sortValue { return labelValue(x.SalesEmployee) },
+		"closedWhy": func(x *exv1.ReceivableDue) sortValue { return labelValue(x.ClosedCategory) },
+	}, func() (*exv1.ListReceivableDueResponse, error) { return s.Receipts.ListReceivableDue(r.Context(), req) }, func(out *exv1.ListReceivableDueResponse) *[]*exv1.ReceivableDue { return &out.Items })
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

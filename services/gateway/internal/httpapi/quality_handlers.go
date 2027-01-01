@@ -23,7 +23,18 @@ func (s *Server) applyQualityInspection(w http.ResponseWriter, r *http.Request) 
 	s.writeProto(w, resp)
 }
 func (s *Server) listQualityTasks(w http.ResponseWriter, r *http.Request) {
-	resp, err := s.Orders.ListQualityInspectionTasks(r.Context(), &prv1.ListQualityInspectionTasksRequest{Page: pageFromQuery(r), Tab: r.URL.Query().Get("tab"), Keyword: r.URL.Query().Get("keyword")})
+	req := &prv1.ListQualityInspectionTasksRequest{Page: pageFromQuery(r), Tab: r.URL.Query().Get("tab"), Keyword: r.URL.Query().Get("keyword")}
+	resp, err := sortRPC(queryOrder(r), req.Page, orderFields[*prv1.QualityInspectionTask]{
+		"taskNo":       func(x *prv1.QualityInspectionTask) sortValue { return labelValue(x.TaskNo) },
+		"poNo":         func(x *prv1.QualityInspectionTask) sortValue { return labelValue(x.PoNo) },
+		"supplierName": func(x *prv1.QualityInspectionTask) sortValue { return labelValue(x.SupplierName) },
+		"expectedDate": func(x *prv1.QualityInspectionTask) sortValue { return dateValue(x.ExpectedDate) },
+		"status": func(x *prv1.QualityInspectionTask) sortValue {
+			return workflowValue(x.Status, "PENDING IN_PROGRESS RETURNED COMPLETED CANCELLED")
+		},
+	}, func() (*prv1.ListQualityInspectionTasksResponse, error) {
+		return s.Orders.ListQualityInspectionTasks(r.Context(), req)
+	}, func(out *prv1.ListQualityInspectionTasksResponse) *[]*prv1.QualityInspectionTask { return &out.Tasks })
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return
@@ -171,7 +182,13 @@ func (s *Server) recordQualityProcurementHandling(w http.ResponseWriter, r *http
 }
 
 func (s *Server) listQualitySourceOrders(w http.ResponseWriter, r *http.Request) {
-	resp, err := s.Orders.ListQualitySourceOrders(r.Context(), &prv1.ListQualitySourceOrdersRequest{Page: pageFromQuery(r), Keyword: r.URL.Query().Get("keyword")})
+	req := &prv1.ListQualitySourceOrdersRequest{Page: pageFromQuery(r), Keyword: r.URL.Query().Get("keyword")}
+	resp, err := sortRPC(queryOrder(r), req.Page, orderFields[*prv1.QualitySourceOrder]{
+		"poNo":         func(x *prv1.QualitySourceOrder) sortValue { return labelValue(x.PoNo) },
+		"supplierName": func(x *prv1.QualitySourceOrder) sortValue { return labelValue(x.SupplierName) },
+	}, func() (*prv1.ListQualitySourceOrdersResponse, error) {
+		return s.Orders.ListQualitySourceOrders(r.Context(), req)
+	}, func(out *prv1.ListQualitySourceOrdersResponse) *[]*prv1.QualitySourceOrder { return &out.Orders })
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

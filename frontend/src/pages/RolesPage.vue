@@ -9,8 +9,11 @@
     <el-card shadow="never" v-loading="loading">
       <div class="layout">
         <div class="role-column">
+          <el-button link :type="roleSort.direction('name') ? 'primary' : 'default'" @click="roleSort.toggle('name')">
+            {{ t('roles.name') }} {{ roleSort.indicator('name') }}
+          </el-button>
           <div
-            v-for="r in roles"
+            v-for="r in roleSort.rows(roles, { name: displayRoleName })"
             :key="r.id"
             class="role-item"
             :class="{ active: r.id === selected?.id }"
@@ -202,6 +205,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
@@ -215,6 +219,7 @@ import { permissionHelp, scopeHelp } from '../lib/rolePermissionHelp'
 interface Role { id: string; code: string; name: string; description: string; permissionCodes: string[]; status: string }
 interface Permission { id: string; code: string; name: string; module: string }
 
+const roleSort = useTableSort()
 const { t, locale } = useI18n()
 const auth = useAuthStore()
 const canWrite = auth.can('iam:role:write')

@@ -82,10 +82,10 @@
     </section>
     <details :key="props.caseId" class="workspace-card logistics-panel">
      <summary class="logistics-reference-summary"><strong>{{t('inquiryWorkspace.offer.transportCosts')}}</strong><span class="logistics-reference-actions"><span>{{t('inquiryWorkspace.offer.logisticsAvailable',{count:logisticsQuotes.length})}}</span><span class="logistics-reference-expand">{{t('inquiryWorkspace.offer.expandLogisticsReference')}}</span><span class="logistics-reference-collapse">{{t('inquiryWorkspace.offer.collapseLogisticsReference')}}</span><i class="logistics-reference-chevron" aria-hidden="true"/></span></summary>
-     <el-table :data="logisticsQuotes" class="quote-table" :empty-text="t('inquiryWorkspace.offer.noLogisticsQuote')">
-      <el-table-column :label="t('inquiryWorkspace.offer.logisticsCompany')" min-width="230"><template #default="{row}"><strong>{{row.body.company||row.body.carrier||t('inquiryWorkspace.offer.logisticsMissing')}}</strong><small>{{routeOf(row)}}</small></template></el-table-column>
-      <el-table-column :label="t('inquiryWorkspace.offer.departureArrival')" min-width="160"><template #default="{row}">{{row.body.departure||'—'}}<small>{{row.body.arrival||'—'}}</small></template></el-table-column>
-      <el-table-column :label="t('inquiryWorkspace.offer.validUntil')" width="135"><template #default="{row}">{{row.body.validUntil||'—'}}</template></el-table-column>
+     <el-table :data="listSort.rows(logisticsQuotes)" @sort-change="listSort.change" class="quote-table" :empty-text="t('inquiryWorkspace.offer.noLogisticsQuote')">
+      <el-table-column sortable="custom" prop="body.company" :label="t('inquiryWorkspace.offer.logisticsCompany')" min-width="230"><template #default="{row}"><strong>{{row.body.company||row.body.carrier||t('inquiryWorkspace.offer.logisticsMissing')}}</strong><small>{{routeOf(row)}}</small></template></el-table-column>
+      <el-table-column sortable="custom" prop="body.departure" :label="t('inquiryWorkspace.offer.departureArrival')" min-width="160"><template #default="{row}">{{row.body.departure||'—'}}<small>{{row.body.arrival||'—'}}</small></template></el-table-column>
+      <el-table-column sortable="custom" prop="body.validUntil" :label="t('inquiryWorkspace.offer.validUntil')" width="135"><template #default="{row}">{{row.body.validUntil||'—'}}</template></el-table-column>
       <el-table-column :label="t('inquiryWorkspace.offer.details')" width="90"><template #default="{row}"><el-button link type="primary" @click="preview=row">{{t('inquiryWorkspace.offer.view')}}</el-button></template></el-table-column>
      </el-table>
     </details>
@@ -174,28 +174,28 @@
      <el-descriptions-item :label="t('inquiryWorkspace.offer.submittedBy')">{{preview.author||'—'}}</el-descriptions-item>
      <el-descriptions-item :label="t(preview.kind==='PROCUREMENT'?'inquiryWorkspace.quotes.overallRemark':'inquiryWorkspace.offer.remark')" :span="3"><span class="supplier-original-remark">{{preview.body.remark||'—'}}</span></el-descriptions-item>
     </el-descriptions>
-    <el-table v-if="preview.kind==='PROCUREMENT'" :data="preview.body.prices" max-height="420">
+    <el-table v-if="preview.kind==='PROCUREMENT'" :data="priceSort.rows(preview.body.prices, { price: row => row.price || row.factoryPrice || row.fobPrice })" @sort-change="priceSort.change" max-height="420">
      <el-table-column :label="t('inquiryWorkspace.offer.productDescription')" min-width="280"><template #default="{row}"><ComparisonSpecification :product-name="productName(row.productId)" :text="sourceProductDescription(row.productId)" hide-name/></template></el-table-column>
-     <el-table-column :label="t('inquiryWorkspace.offer.originalPrice')"><template #default="{row}">{{preview.body.currency}} {{priceOf(row)}}</template></el-table-column>
-     <el-table-column prop="delivery" :label="t('inquiryWorkspace.offer.delivery')"/>
-     <el-table-column :label="t('inquiryWorkspace.quotes.specificationRemark')" min-width="160"><template #default="{row}"><span class="supplier-original-remark">{{row.remark}}</span></template></el-table-column>
+     <el-table-column sortable="custom" prop="price" :label="t('inquiryWorkspace.offer.originalPrice')"><template #default="{row}">{{preview.body.currency}} {{priceOf(row)}}</template></el-table-column>
+     <el-table-column sortable="custom" prop="delivery" :label="t('inquiryWorkspace.offer.delivery')"/>
+     <el-table-column sortable="custom" prop="remark" :label="t('inquiryWorkspace.quotes.specificationRemark')" min-width="160"><template #default="{row}"><span class="supplier-original-remark">{{row.remark}}</span></template></el-table-column>
     </el-table>
     <template v-else>
      <div class="detail-section-title">{{t('inquiryWorkspace.quotes.productOceanFreight')}}</div>
-     <el-table :data="preview.body.freightRates||[]" max-height="300">
+     <el-table :data="rateSort.rows(preview.body.freightRates||[])" @sort-change="rateSort.change" max-height="300">
       <el-table-column :label="t('inquiryWorkspace.offer.productDescription')" min-width="280"><template #default="{row}"><ComparisonSpecification :product-name="productName(row.productId)" :text="sourceProductDescription(row.productId)" hide-name/></template></el-table-column>
-      <el-table-column :label="t('inquiryWorkspace.offer.originalPrice')" min-width="180"><template #default="{row}">{{row.currency}} {{formatCfrUnitPrice(row.price)||'—'}} / {{row.unit}}</template></el-table-column>
-      <el-table-column :label="t('inquiryWorkspace.offer.usdUnitPrice')" min-width="180"><template #default="{row}">USD {{formatCfrUnitPrice(row.usdPrice||row.price)||'—'}} / {{row.unit}}</template></el-table-column>
-      <el-table-column prop="remark" :label="t('inquiryWorkspace.offer.remark')"/>
+      <el-table-column sortable="custom" prop="price" :label="t('inquiryWorkspace.offer.originalPrice')" min-width="180"><template #default="{row}">{{row.currency}} {{formatCfrUnitPrice(row.price)||'—'}} / {{row.unit}}</template></el-table-column>
+      <el-table-column sortable="custom" prop="usdPrice" :label="t('inquiryWorkspace.offer.usdUnitPrice')" min-width="180"><template #default="{row}">USD {{formatCfrUnitPrice(row.usdPrice||row.price)||'—'}} / {{row.unit}}</template></el-table-column>
+      <el-table-column sortable="custom" prop="remark" :label="t('inquiryWorkspace.offer.remark')"/>
      </el-table>
      <template v-if="preview.body.charges?.length">
       <div class="detail-section-title">{{t('inquiryWorkspace.quotes.charges')}}</div>
-      <el-table :data="preview.body.charges" max-height="300">
-       <el-table-column prop="name" :label="t('inquiryWorkspace.offer.chargeName')"/>
-       <el-table-column :label="t('inquiryWorkspace.offer.unitPriceAndUnit')"><template #default="{row}">{{row.currency}} {{formatCfrUnitPrice(row.amount)||'—'}} / {{row.unit}}</template></el-table-column>
-       <el-table-column :label="t('inquiryWorkspace.offer.billingQty')"><template #default="{row}">{{formatCfrUnitPrice(row.quantity)||'—'}}</template></el-table-column>
-       <el-table-column :label="t('inquiryWorkspace.offer.subtotal')"><template #default="{row}">{{formatCfrUnitPrice(row.subtotal)||'—'}}</template></el-table-column>
-       <el-table-column prop="remark" :label="t('inquiryWorkspace.offer.remark')"/>
+      <el-table :data="chargeSort.rows(preview.body.charges)" @sort-change="chargeSort.change" max-height="300">
+       <el-table-column sortable="custom" prop="name" :label="t('inquiryWorkspace.offer.chargeName')"/>
+       <el-table-column sortable="custom" prop="amount" :label="t('inquiryWorkspace.offer.unitPriceAndUnit')"><template #default="{row}">{{row.currency}} {{formatCfrUnitPrice(row.amount)||'—'}} / {{row.unit}}</template></el-table-column>
+       <el-table-column sortable="custom" prop="quantity" :label="t('inquiryWorkspace.offer.billingQty')"><template #default="{row}">{{formatCfrUnitPrice(row.quantity)||'—'}}</template></el-table-column>
+       <el-table-column sortable="custom" prop="subtotal" :label="t('inquiryWorkspace.offer.subtotal')"><template #default="{row}">{{formatCfrUnitPrice(row.subtotal)||'—'}}</template></el-table-column>
+       <el-table-column sortable="custom" prop="remark" :label="t('inquiryWorkspace.offer.remark')"/>
       </el-table>
      </template>
     </template>
@@ -204,6 +204,7 @@
  </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import {computed,nextTick,ref,watch,onBeforeUnmount} from 'vue'
 import {useRouter} from 'vue-router'
 import {useI18n} from 'vue-i18n'
@@ -220,6 +221,11 @@ import ComparisonSpecification from './ComparisonSpecification.vue'
 import {comparisonProductDescription,comparisonSpecificationRows,replaceSpecificationSelection,hasMultipleSpecificationSuppliers,comparisonProductFields,type Candidate,type ProductCandidateGroup,type ComparisonSpecificationRow} from '../lib/comparisonSpecifications'
 import {procurementQuoteCategories} from '../lib/quoteClassification'
 import {offerSourceChanges} from '../lib/offerSourceChanges'
+const listSort = useTableSort()
+const priceSort = useTableSort()
+const rateSort = useTableSort()
+const chargeSort = useTableSort()
+
 const props=defineProps<{caseId:string;sourceVersion?:string;mode:'compare'|'offer'}>()
 const emit=defineEmits<{navigate:[tab:string]}>()
 const router=useRouter(),{t,locale}=useI18n(),offer=ref<Offer|null>(null),busy=ref(false),error=ref(''),search=ref(''),preview=ref<Quote|null>(null),savedBody=ref('')

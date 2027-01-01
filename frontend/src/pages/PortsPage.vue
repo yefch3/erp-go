@@ -27,9 +27,9 @@
           <MasterDataBulkDelete entity="PORT" @deleted="reloadAll" />
         </div>
       </div>
-      <el-table class="business-list-table" :data="ports" v-loading="loading" size="small" stripe>
-        <el-table-column prop="unlocode" label="UN/LOCODE" width="105" />
-        <el-table-column :label="t('ports.portName')" min-width="220">
+      <el-table class="business-list-table" :data="ports" @sort-change="listSort.change" v-loading="loading" size="small" stripe>
+        <el-table-column sortable="custom" prop="unlocode" label="UN/LOCODE" width="105" />
+        <el-table-column sortable="custom" prop="name" :label="t('ports.portName')" min-width="220">
           <template #header><span class="port-name-heading">{{ t('ports.portName') }}</span></template>
           <template #default="{ row }">
             <div class="port-identity">
@@ -47,17 +47,17 @@
             </div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('ports.country')" width="116">
+        <el-table-column sortable="custom" prop="country" :label="t('ports.country')" width="116">
           <template #default="{ row }">{{ countryName(row.countryCode, locale) }} · {{ row.countryCode }}</template>
         </el-table-column>
-        <el-table-column :label="t('ports.location')" min-width="128">
+        <el-table-column sortable="custom" prop="location" :label="t('ports.location')" min-width="128">
           <template #default="{ row }">
             {{ row.city || '—' }}
             <div v-if="row.adminArea" class="secondary">{{ row.adminArea }}</div>
           </template>
         </el-table-column>
-        <el-table-column prop="timezone" :label="t('ports.timezone')" min-width="172" />
-        <el-table-column :label="t('common.status')" width="70">
+        <el-table-column sortable="custom" prop="timezone" :label="t('ports.timezone')" min-width="172" />
+        <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="88">
           <template #default="{ row }">
             <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'info'" size="small">{{ row.status === 'ACTIVE' ? t('common.active') : t('common.inactive') }}</el-tag>
           </template>
@@ -107,6 +107,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import MasterDataBulkDelete from '../components/MasterDataBulkDelete.vue'
 import { computed, reactive, ref } from 'vue'
 import { ElMessage } from 'element-plus'
@@ -117,6 +118,8 @@ import { commonPortOptions, defaultPortTimezone, portCityOptions, portTimezoneOp
 import { useAuthStore } from '../stores/auth'
 import ImportPortsDialog from '../components/ImportPortsDialog.vue'
 import { confirmDeactivation, promptActivationReason } from '../lib/masterDataLifecycle'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
 
 interface Port { id:number; unlocode:string; nameZh:string; nameEn:string; countryCode:string; city:string; timezone:string; aliases:string[]; status:string; remark:string; version:number; portType:string; adminArea:string; latitude:number|null; longitude:number|null; hasCoordinates:boolean; isFavorite:boolean }
 const auth=useAuthStore(); const {locale,t}=useI18n(); const countries=computed(()=>countryOptions(String(locale.value))); const canWrite=computed(()=>auth.can('masterdata:port:write'))
@@ -131,7 +134,11 @@ const portTypes=['SEAPORT','RIVER_PORT','DRY_PORT','AIRPORT','OTHER']
 const form=reactive<Port>(empty())
 const codeOptions=computed(()=>commonPortOptions(form.countryCode))
 const cityOptions=computed(()=>portCityOptions(form.countryCode)); const timezoneOptions=computed(()=>portTimezoneOptions(form.countryCode))
-async function load(){loading.value=true;try{const d=await get<{ports:Port[];meta:{total:number}}>('/ports',{keyword:keyword.value,country_code:countryCode.value,status:status.value,page:page.value,page_size:pageSize});ports.value=d.ports??[];total.value=Number(d.meta?.total??0)}finally{loading.value=false}}
+let listGeneration = 0
+async function load() {
+  const generation = ++listGeneration
+  loading.value=true;try{const d=await get<{ports:Port[];meta:{total:number}}>('/ports',{keyword:keyword.value,country_code:countryCode.value,status:status.value,...listSort.params(), page: page.value, page_size:pageSize});if (generation !== listGeneration) return;
+    ports.value=d.ports??[];total.value=Number(d.meta?.total??0)}finally{if (generation === listGeneration) loading.value = false}}
 async function loadCountries(){const data=await get<{countries:{countryCode:string;portCount:number}[]}>('/ports/countries',{status:status.value});countryCounts.value=data.countries??[]}
 function reload(){page.value=1;load()} function changePage(p:number){page.value=p;load()}
 function reloadAll(){reload();loadCountries()}

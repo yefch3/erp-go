@@ -9,25 +9,25 @@
     </div>
 
     <el-alert v-if="!canView" type="warning" :closable="false" :title="$t('workflowText.youCannotViewShippingDocuments')" />
-    <el-table v-else v-loading="loading" :data="documents" :empty-text="$t('workflowText.noShippingDocuments')">
-      <el-table-column :label="$t('products.category')" width="150">
+    <el-table v-else v-loading="loading" :data="listSort.rows(documents)" @sort-change="listSort.change" :empty-text="$t('workflowText.noShippingDocuments')">
+      <el-table-column sortable="custom" prop="category" :label="$t('products.category')" width="150">
         <template #default="{ row }">{{ categoryText(row.category) }}</template>
       </el-table-column>
-      <el-table-column prop="fileName" :label="$t('quality.fileName')" min-width="220" />
-      <el-table-column :label="$t('inquiryWorkspace.offer.version')" width="75">
+      <el-table-column sortable="custom" prop="fileName" :label="$t('quality.fileName')" min-width="220" />
+      <el-table-column sortable="custom" prop="version" :label="$t('inquiryWorkspace.offer.version')" width="93">
         <template #default="{ row }">v{{ row.version }}</template>
       </el-table-column>
-      <el-table-column :label="$t('products.fileSize')" width="90">
+      <el-table-column sortable="custom" prop="fileSize" :label="$t('products.fileSize')" width="90">
         <template #default="{ row }">{{ formatSize(row.fileSize) }}</template>
       </el-table-column>
-      <el-table-column :label="$t('workflowText.uploadDetails')" width="190">
+      <el-table-column sortable="custom" prop="uploadedAt" :label="$t('workflowText.uploadDetails')" width="190">
         <template #default="{ row }">
           <div>{{ row.uploadedByName || '—' }}</div>
           <small class="hint">{{ formatTime(row.uploadedAt) }}</small>
         </template>
       </el-table-column>
-      <el-table-column prop="remark" :label="$t('customerArchive.remark')" min-width="150" show-overflow-tooltip />
-      <el-table-column :label="$t('purchaseFulfillment.status')" width="90">
+      <el-table-column sortable="custom" prop="remark" :label="$t('customerArchive.remark')" min-width="150" show-overflow-tooltip />
+      <el-table-column sortable="custom" prop="status" :label="$t('purchaseFulfillment.status')" width="90">
         <template #default="{ row }">
           <el-tooltip v-if="row.status === 'VOIDED'" :content="$t('workflowText.reason', { p0: row.voidReason || '—' })">
             <el-tag type="info">{{ $t('orders.statuses.CANCELLED') }}</el-tag>
@@ -80,6 +80,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import { computed, onMounted, reactive, ref } from 'vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
@@ -87,6 +88,8 @@ import { get, post, quietErrors } from '../api'
 import { relayFailureReason, relayTimedOut, uploadViaRelay } from '../lib/storageRelay'
 import type { ShippingDocument } from '../shipping'
 import { useAuthStore } from '../stores/auth'
+
+const listSort = useTableSort()
 
 const props = defineProps<{ scheduleId: string }>()
 const emit = defineEmits<{ changed: [] }>()

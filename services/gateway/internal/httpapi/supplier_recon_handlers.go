@@ -20,7 +20,7 @@ func (s *Server) listSupplierRecon(w http.ResponseWriter, r *http.Request) {
 	q := r.URL.Query()
 	page, _ := strconv.Atoi(q.Get("page"))
 	size, _ := strconv.Atoi(q.Get("page_size"))
-	resp, err := s.Orders.ListSupplierRecon(r.Context(), &prv1.ListSupplierReconRequest{
+	req := &prv1.ListSupplierReconRequest{
 		Keyword:      q.Get("keyword"),
 		ClosedOnly:   q.Get("view") == "done",
 		OverdueOnly:  q.Get("overdue") == "1",
@@ -29,7 +29,35 @@ func (s *Server) listSupplierRecon(w http.ResponseWriter, r *http.Request) {
 		Page:         int32(page),
 		PageSize:     int32(size),
 		BusinessType: q.Get("business_type"),
-	})
+	}
+	order := queryOrder(r)
+	requestedPage, requestedSize := req.Page, req.PageSize
+	resp, err := sortedList(order, requestedPage, requestedSize, orderFields[*prv1.SupplierReconRow]{
+		"businessType": func(x *prv1.SupplierReconRow) sortValue { return labelValue(x.BusinessType) },
+		"order": func(x *prv1.SupplierReconRow) sortValue {
+			if x.BusinessType == "LOGISTICS" {
+				return labelValue(firstLabel(x.BusinessDocumentNo, x.PoNo))
+			}
+			return labelValue(x.PoNo)
+		},
+		"openAmount": func(x *prv1.SupplierReconRow) sortValue { return amountValue(x.OpenAmount) },
+		"paid":       func(x *prv1.SupplierReconRow) sortValue { return amountValue(x.PaidAmount) },
+		"orderStatus": func(x *prv1.SupplierReconRow) sortValue {
+			return workflowValue(x.OrderStatus, "DRAFT PENDING_APPROVAL APPROVED SIGNED PAYMENT_REQUESTED PAID COMPLETED CLOSED CANCELLED")
+		},
+		"dueDate":   func(x *prv1.SupplierReconRow) sortValue { return dateValue(x.DueDate) },
+		"buyer":     func(x *prv1.SupplierReconRow) sortValue { return labelValue(x.BuyerName) },
+		"closedWhy": func(x *prv1.SupplierReconRow) sortValue { return labelValue(x.ClosedCategory) },
+	}, func(p, n int32) (*prv1.ListSupplierReconResponse, error) {
+		req.Page, req.PageSize = p, n
+		return s.Orders.ListSupplierRecon(r.Context(), req)
+	}, func(out *prv1.ListSupplierReconResponse) ([]*prv1.SupplierReconRow, int64) {
+		return out.Items, out.Total
+	},
+		func(out *prv1.ListSupplierReconResponse, items []*prv1.SupplierReconRow) {
+			out.Items = items
+
+		})
 	if err != nil {
 		s.writeGRPCError(w, err)
 		return

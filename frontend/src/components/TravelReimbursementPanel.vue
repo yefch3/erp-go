@@ -1,6 +1,6 @@
 <template>
   <section class="claim-panel">
-    <el-table v-loading="loading" :data="rows" row-key="id" class="claim-table">
+    <el-table v-loading="loading" :data="listSort.rows(rows)" @sort-change="listSort.change" row-key="id" class="claim-table">
       <el-table-column type="expand" width="32">
         <template #default="{ row }">
           <div class="details">
@@ -24,22 +24,22 @@
           </div>
         </template>
       </el-table-column>
-      <el-table-column prop="claimNo" :label="$t('todos.summaryKeys.claim_no')" width="150" align="left" class-name="claim-number" />
-      <el-table-column prop="claimantName" :label="$t('todos.summaryKeys.claimant')" min-width="128" align="left" show-overflow-tooltip />
-      <el-table-column prop="departmentName" :label="$t('customerArchive.department')" width="88" align="left" show-overflow-tooltip />
-      <el-table-column :label="t('reimbursementExpense.type')" width="78" align="left">
+      <el-table-column sortable="custom" prop="claimNo" :label="$t('todos.summaryKeys.claim_no')" width="150" align="left" class-name="claim-number" />
+      <el-table-column sortable="custom" prop="claimantName" :label="$t('todos.summaryKeys.claimant')" min-width="128" align="left" show-overflow-tooltip />
+      <el-table-column sortable="custom" prop="departmentName" :label="$t('customerArchive.department')" width="88" align="left" show-overflow-tooltip />
+      <el-table-column sortable="custom" prop="expenseType" :label="t('reimbursementExpense.type')" width="96" align="left">
         <template #default="{ row }">{{ expenseLabel(row.expenseType) }}</template>
       </el-table-column>
-      <el-table-column :label="t('reimbursementExpense.purpose')" min-width="250" align="left">
+      <el-table-column sortable="custom" prop="purpose" :label="t('reimbursementExpense.purpose')" min-width="250" align="left">
         <template #default="{ row }">
           <div class="claim-purpose">{{ row.purpose }}</div>
           <div class="sub">{{ claimExpenseType(row.expenseType) === 'TRAVEL' ? row.destination : row.expenseDate }}</div>
         </template>
       </el-table-column>
-      <el-table-column :label="$t('supplierRecon.entryAmount')" width="100" align="right" class-name="claim-amount">
+      <el-table-column sortable="custom" prop="amount" :label="$t('supplierRecon.entryAmount')" width="100" align="right" class-name="claim-amount">
         <template #default="{ row }"><strong>{{ row.currency }} {{ row.amount }}</strong></template>
       </el-table-column>
-      <el-table-column :label="$t('purchaseFulfillment.status')" width="126" align="center">
+      <el-table-column sortable="custom" prop="status" :label="$t('purchaseFulfillment.status')" width="126" align="center">
         <template #default="{ row }">
           <el-tag class="claim-status" size="small" :type="statusType(row.status)" effect="plain">{{ statusLabel[row.status] || row.status }}</el-tag>
         </template>
@@ -125,6 +125,7 @@
   <el-dialog v-model="payOpen" :title="$t('workflowText.recordReimbursementPayment')" width="min(480px,94vw)"><el-form label-position="top"><el-form-item :label="$t('supplierRecon.manualDate')" required><el-date-picker v-model="pay.paidAt" type="date" value-format="YYYY-MM-DD" style="width:100%" /></el-form-item><el-form-item :label="$t('workflowText.paymentAccount')" required><el-input v-model="pay.paymentAccount" /></el-form-item><el-form-item :label="$t('workflowText.paymentReference')"><el-input v-model="pay.paymentReference" /></el-form-item></el-form><template #footer><el-button @click="payOpen=false">{{ $t('masterDelete.close') }}</el-button><el-button type="primary" :loading="saving" @click="savePay">{{ $t('workflowText.confirmPayment') }}</el-button></template></el-dialog>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import {computed,onMounted,onUnmounted,reactive,ref} from 'vue'
 import { onLive } from '../live'
@@ -137,6 +138,8 @@ import {getActionableApproval} from '../lib/approvalAction'
 import {relayFailureReason,relayTimedOut,saveViaRelay,uploadViaRelay} from '../lib/storageRelay'
 import {dropRegistered,uploadPending,type PendingUpload} from '../lib/pendingUploads'
 import PendingUploadList from './PendingUploadList.vue'
+const listSort = useTableSort()
+
 type Claim=Record<string,any>
 const {t}=useI18n()
 const expenseLabel=(value:unknown)=>{const kind=claimExpenseType(value);return expenseTypes.includes(kind as typeof expenseTypes[number])?t(`reimbursementExpense.${kind}`):kind}

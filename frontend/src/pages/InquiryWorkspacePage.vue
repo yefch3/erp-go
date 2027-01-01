@@ -5,14 +5,14 @@
   </WorkflowPageHeader>
   <el-card v-if="!item" class="business-list-panel inquiry-list-panel" shadow="never">
    <div class="business-list-toolbar toolbar list-toolbar"><el-input v-model="keyword" :placeholder="t(department?'inquiryWorkspace.departmentSearch':'inquiryWorkspace.search')" clearable @change="loadList"/><el-select v-model="state" clearable :placeholder="t('inquiryWorkspace.allStatuses')" @change="loadList"><el-option v-for="o in states" :key="o.value" :value="o.value" :label="o.label"/></el-select><el-button @click="loadList">{{t('common.refresh')}}</el-button><el-button v-if="listColumnOrder.customized.value" link class="column-reset" @click="listColumnOrder.reset">{{t('common.restoreColumnOrder')}}</el-button><el-button v-if="view==='SALES'&&canWrite" class="create-inquiry-action" type="primary" @click="openCreateDialog">{{t('inquiryWorkspace.uploadOrCreate')}}</el-button></div>
-   <div class="inquiry-table-scroll"><el-table class="business-list-table inquiry-list-table" :class="{'inquiry-list-table--sales':view==='SALES','inquiry-list-table--hierarchy':view!=='LOGISTICS'}" :data="items" row-key="id" stripe :expand-row-keys="expandedInquiryIds" @row-dblclick="openFromRow">
+   <div class="inquiry-table-scroll"><el-table class="business-list-table inquiry-list-table" :class="{'inquiry-list-table--sales':view==='SALES','inquiry-list-table--hierarchy':view!=='LOGISTICS'}" :data="items" @sort-change="listSort.change" row-key="id" stripe :expand-row-keys="expandedInquiryIds" @row-dblclick="openFromRow">
     <el-table-column v-if="view!=='LOGISTICS'" type="expand" width="1" class-name="hidden-native-expander">
      <template #default="{row}">
       <div v-if="view==='PROCUREMENT'" class="hierarchy-context"><span><b>{{t('inquiryWorkspace.customer')}}</b>{{row.body.customer||'—'}}</span><span><b>{{t('inquiryWorkspace.owner')}}</b>{{row.owner||'—'}}</span></div>
       <div class="product-hierarchy"><section v-for="group in inquiryProductGroups(row)" :key="group.key" class="product-group"><button type="button" class="product-group__heading" :aria-expanded="isProductGroupExpanded(row.id,group.key)" @click="toggleProductGroup(row.id,group.key)"><el-icon class="product-group__chevron" :class="{'is-expanded':isProductGroupExpanded(row.id,group.key)}"><ArrowDown/></el-icon><strong>{{group.name}}</strong><span>{{t('inquiryWorkspace.list.specificationCount',{count:group.specifications.length})}}</span><span class="product-group__quantity">{{t('inquiryWorkspace.list.totalQuantity')}} {{groupedQuantity(group.products)}}</span></button><div v-show="isProductGroupExpanded(row.id,group.key)" class="specification-list"><div class="specification-list__header"><span>{{t('inquiryWorkspace.list.productDetails')}}</span><span>{{t('inquiryWorkspace.list.quantityUnit')}}</span></div><article v-for="specification in group.specifications" :key="specification.key" class="specification-row"><ComparisonSpecification :product-name="group.name" :text="inquiryProductDescription(specification.representative,row.body.template?.fields)" hide-name/><strong class="specification-row__quantity">{{groupedQuantity(specification.products)}}</strong></article></div></section><div v-if="!row.body.products?.length" class="empty-products">{{t('inquiryWorkspace.list.noProducts')}}</div></div>
      </template>
     </el-table-column>
-    <el-table-column v-for="column in listColumnOrder.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="view==='LOGISTICS'?'center':column.align" :class-name="column.className" :label-class-name="column.className" :show-overflow-tooltip="column.showOverflowTooltip">
+    <el-table-column :prop="column.key" :sortable="!['productDetails', 'totalQuantity', 'productCount', 'weightVolume'].includes(column.key) ? 'custom' : false" v-for="column in listColumnOrder.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="view==='LOGISTICS'?'center':column.align" :class-name="column.className" :label-class-name="column.className" :show-overflow-tooltip="column.showOverflowTooltip">
      <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="listColumnOrder.canMoveLeft(column.key)" :can-move-right="listColumnOrder.canMoveRight(column.key)" @move-left="listColumnOrder.moveBy(column.key,-1)" @move-right="listColumnOrder.moveBy(column.key,1)"/></template>
      <template #default="{row}">
       <span v-if="column.key==='number'" class="inquiry-number">{{displayInquiryNumber(row)}}</span>
@@ -85,19 +85,19 @@
        <div><h3>{{ quoteSectionTitle }}</h3><p>{{t('inquiryWorkspace.quotes.listHint')}}</p></div>
        <el-tag effect="plain">{{t('inquiryWorkspace.quotes.count',{count:item.quotes?.length||0})}}</el-tag>
       </div>
-      <el-table :data="item.quotes||[]" :max-height="500" stripe :empty-text="t('inquiryWorkspace.quotes.empty')">
+      <el-table :data="quotesSort.rows(item.quotes||[])" @sort-change="quotesSort.change" :max-height="500" stripe :empty-text="t('inquiryWorkspace.quotes.empty')">
        <el-table-column v-if="view==='LOGISTICS'" :label="t('inquiryWorkspace.quotes.oceanUnitPrice')" min-width="162">
         <template #default="{row:q}"><strong v-for="range in freightPriceRanges(q,item.body.products)" :key="range" class="rate-range">{{range}}</strong></template>
        </el-table-column>
-       <el-table-column prop="body.company" :label="t('inquiryWorkspace.quotes.quotingParty')" :min-width="department?142:180" show-overflow-tooltip/>
-       <el-table-column v-if="view!=='LOGISTICS'" :label="t('inquiryWorkspace.quotes.type')" :min-width="department?130:145"><template #default="{row:q}"><el-tag size="small" :type="q.kind==='PROCUREMENT'?'warning':'success'">{{q.kind==='PROCUREMENT'?quoteCategoryLabel(q.body.quoteCategory):t('inquiryWorkspace.quotes.forwarder')}}</el-tag></template></el-table-column>
+       <el-table-column sortable="custom" prop="body.company" :label="t('inquiryWorkspace.quotes.quotingParty')" :min-width="department?142:180" show-overflow-tooltip/>
+       <el-table-column sortable="custom" prop="kind" v-if="view!=='LOGISTICS'" :label="t('inquiryWorkspace.quotes.type')" :min-width="department?130:145"><template #default="{row:q}"><el-tag size="small" :type="q.kind==='PROCUREMENT'?'warning':'success'">{{q.kind==='PROCUREMENT'?quoteCategoryLabel(q.body.quoteCategory):t('inquiryWorkspace.quotes.forwarder')}}</el-tag></template></el-table-column>
        <el-table-column v-if="view==='LOGISTICS'" :label="t('inquiryWorkspace.quotes.routeCoverage')" min-width="180">
         <template #default="{row:q}"><span>{{freightRoute(q)}}</span><small>{{t('inquiryWorkspace.quotes.quotedProgress',{quoted:quotedCargoCount(q),total:item.body.products.length})}}</small></template>
        </el-table-column>
        <el-table-column v-else :label="t('inquiryWorkspace.quotes.content')" :min-width="department?145:250"><template #default="{row:q}"><strong class="compact-quote">{{quoteSummary(q)}}</strong><small>{{quoteSubline(q)}}</small></template></el-table-column>
-       <el-table-column :label="t('inquiryWorkspace.quotes.author')" :min-width="department?118:180"><template #default="{row:q}">{{q.author||'—'}}<small>{{q.updatedBy&&q.updatedBy!==q.author?t('inquiryWorkspace.quotes.updatedBy',{name:q.updatedBy}):''}}</small></template></el-table-column>
-       <el-table-column :label="t('inquiryWorkspace.submittedAt')" :min-width="department?132:155"><template #default="{row:q}">{{displayTime(q.submittedAt)}}</template></el-table-column>
-       <el-table-column :label="t('common.status')" :width="department?82:100"><template #default="{row:q}"><el-tag size="small" effect="plain" :type="q.historical?'info':q.submittedAt?'success':'warning'">{{quoteStatus(q)}}</el-tag></template></el-table-column>
+       <el-table-column sortable="custom" prop="author" :label="t('inquiryWorkspace.quotes.author')" :min-width="department?118:180"><template #default="{row:q}">{{q.author||'—'}}<small>{{q.updatedBy&&q.updatedBy!==q.author?t('inquiryWorkspace.quotes.updatedBy',{name:q.updatedBy}):''}}</small></template></el-table-column>
+       <el-table-column sortable="custom" prop="submittedAt" :label="t('inquiryWorkspace.submittedAt')" :min-width="department?132:155"><template #default="{row:q}">{{displayTime(q.submittedAt)}}</template></el-table-column>
+       <el-table-column sortable="custom" prop="historical" :label="t('common.status')" :width="department?82:100"><template #default="{row:q}"><el-tag size="small" effect="plain" :type="q.historical?'info':q.submittedAt?'success':'warning'">{{quoteStatus(q)}}</el-tag></template></el-table-column>
        <el-table-column :label="t('common.actions')" :width="department?124:280" fixed="right">
         <template #default="{row:q}">
          <div v-if="department" class="procurement-quote-actions">
@@ -176,12 +176,12 @@
         <thead>
          <tr>
           <th scope="col" :title="t('inquiryWorkspace.bulkSelection.include')">{{t('inquiryWorkspace.bulkSelection.includeShort')}}</th>
-          <th scope="col">{{t('inquiryWorkspace.list.productDetails')}}</th>
-          <th scope="col">{{t('inquiryWorkspace.list.quantityUnit')}}</th>
-          <th v-if="editor.body.quoteCategory==='REPROCESSING_CNY'" scope="col">{{t('inquiryWorkspace.quotes.exFactoryUnitPrice')}}</th>
-          <th scope="col">{{quotePriceLabel(editor.body.quoteCategory)}}</th>
-          <th scope="col">{{t('inquiryWorkspace.quotes.deliveryDate')}}</th>
-          <th scope="col">{{t('inquiryProducts.fields.remark')}}</th>
+          <th scope="col"><TableSortButton :sort="quoteEditorSort" :field="'product'">{{t('inquiryWorkspace.list.productDetails')}}</TableSortButton></th>
+          <th scope="col"><TableSortButton :sort="quoteEditorSort" :field="'quantity'">{{t('inquiryWorkspace.list.quantityUnit')}}</TableSortButton></th>
+          <th v-if="editor.body.quoteCategory==='REPROCESSING_CNY'" scope="col"><TableSortButton :sort="quoteEditorSort" :field="'factoryPrice'">{{t('inquiryWorkspace.quotes.exFactoryUnitPrice')}}</TableSortButton></th>
+          <th scope="col"><TableSortButton :sort="quoteEditorSort" :field="'price'">{{quotePriceLabel(editor.body.quoteCategory)}}</TableSortButton></th>
+          <th scope="col"><TableSortButton :sort="quoteEditorSort" :field="'delivery'">{{t('inquiryWorkspace.quotes.deliveryDate')}}</TableSortButton></th>
+          <th scope="col"><TableSortButton :sort="quoteEditorSort" :field="'remark'">{{t('inquiryProducts.fields.remark')}}</TableSortButton></th>
          </tr>
         </thead>
         <tbody>
@@ -272,13 +272,13 @@
     </el-form>
     <template #footer><el-button @click="uploadOpen=false">{{t('common.cancel')}}</el-button><el-button @click="startManualInquiry">{{t('inquiryWorkspace.manualEntry')}}</el-button><el-button type="primary" :loading="busy" @click="importInquiry">{{t('procurementIntakes.uploadAndReview')}}</el-button></template>
    </el-dialog>
-   <el-dialog :model-value="!!preview" :title="t('inquiryWorkspace.quotes.fullQuote')" width="92%" @close="preview=null"><template v-if="preview&&item"><div class="toolbar"><el-button v-for="a in preview.body.attachments" :key="a.key" link @click="download(a.key)">{{a.name}}</el-button></div><el-descriptions :column="3" border><el-descriptions-item v-if="preview.kind==='PROCUREMENT'" :label="t('inquiryWorkspace.quotes.quoteCategory')">{{quoteCategoryLabel(preview.body.quoteCategory)}}</el-descriptions-item><el-descriptions-item v-for="f in quoteDisplayFields" :key="f.key" :label="preview.kind==='PROCUREMENT'&&f.key==='remark'?t('inquiryWorkspace.quotes.overallRemark'):f.label">{{preview.body[f.key]||'—'}}</el-descriptions-item></el-descriptions><el-table v-if="preview.kind==='PROCUREMENT'" :data="[...preview.body.prices,...(preview.body.draftPrices??[])]" :max-height="480"><el-table-column :label="t('inquiryWorkspace.list.productDetails')" min-width="310"><template #default="{row}"><ComparisonSpecification :product-name="productFor(row.productId)?.product||''" :text="inquiryProductDescription(productFor(row.productId),templateFields)" hide-name/></template></el-table-column><el-table-column v-if="preview.body.quoteCategory==='REPROCESSING_CNY'" prop="factoryPrice" :label="t('inquiryWorkspace.quotes.exFactoryUnitPrice')"/><el-table-column prop="price" :label="quotePriceLabel(preview.body.quoteCategory)"/><el-table-column :label="t('inquiryWorkspace.quotes.deliveryDate')"><template #default="{row}">{{row.delivery||preview.body.delivery||'—'}}</template></el-table-column><el-table-column prop="remark" :label="t('inquiryWorkspace.quotes.specificationRemark')" min-width="190"><template #default="{row}"><span class="factory-quote-preview-remark">{{row.remark}}</span></template></el-table-column></el-table><template v-else><p>{{t('inquiryWorkspace.quotes.applicableCargo')}}：{{preview.body.cargoIds?.length?preview.body.cargoIds.map(id=>productFor(id)?.product).join('、'):t('inquiryWorkspace.quotes.wholeShipment')}}</p><h4>{{t('inquiryWorkspace.quotes.productOceanFreight')}}</h4>
-<el-table :data="preview.body.freightRates" :max-height="360">
+   <el-dialog :model-value="!!preview" :title="t('inquiryWorkspace.quotes.fullQuote')" width="92%" @close="preview=null"><template v-if="preview&&item"><div class="toolbar"><el-button v-for="a in preview.body.attachments" :key="a.key" link @click="download(a.key)">{{a.name}}</el-button></div><el-descriptions :column="3" border><el-descriptions-item v-if="preview.kind==='PROCUREMENT'" :label="t('inquiryWorkspace.quotes.quoteCategory')">{{quoteCategoryLabel(preview.body.quoteCategory)}}</el-descriptions-item><el-descriptions-item v-for="f in quoteDisplayFields" :key="f.key" :label="preview.kind==='PROCUREMENT'&&f.key==='remark'?t('inquiryWorkspace.quotes.overallRemark'):f.label">{{preview.body[f.key]||'—'}}</el-descriptions-item></el-descriptions><el-table v-if="preview.kind==='PROCUREMENT'" :data="pricePreviewSort.rows([...preview.body.prices,...(preview.body.draftPrices??[])])" @sort-change="pricePreviewSort.change" :max-height="480"><el-table-column :label="t('inquiryWorkspace.list.productDetails')" min-width="310"><template #default="{row}"><ComparisonSpecification :product-name="productFor(row.productId)?.product||''" :text="inquiryProductDescription(productFor(row.productId),templateFields)" hide-name/></template></el-table-column><el-table-column v-if="preview.body.quoteCategory==='REPROCESSING_CNY'" sortable="custom" prop="factoryPrice" :label="t('inquiryWorkspace.quotes.exFactoryUnitPrice')"/><el-table-column sortable="custom" prop="price" :label="quotePriceLabel(preview.body.quoteCategory)"/><el-table-column sortable="custom" prop="delivery" :label="t('inquiryWorkspace.quotes.deliveryDate')"><template #default="{row}">{{row.delivery||preview.body.delivery||'—'}}</template></el-table-column><el-table-column sortable="custom" prop="remark" :label="t('inquiryWorkspace.quotes.specificationRemark')" min-width="190"><template #default="{row}"><span class="factory-quote-preview-remark">{{row.remark}}</span></template></el-table-column></el-table><template v-else><p>{{t('inquiryWorkspace.quotes.applicableCargo')}}：{{preview.body.cargoIds?.length?preview.body.cargoIds.map(id=>productFor(id)?.product).join('、'):t('inquiryWorkspace.quotes.wholeShipment')}}</p><h4>{{t('inquiryWorkspace.quotes.productOceanFreight')}}</h4>
+<el-table :data="freightPreviewSort.rows(preview.body.freightRates)" @sort-change="freightPreviewSort.change" :max-height="360">
  <el-table-column :label="t('inquiryProducts.fields.product')" min-width="170"><template #default="{row}">{{productFor(row.productId)?.product||'—'}}</template></el-table-column>
  <el-table-column :label="t('inquiryProducts.fields.specification')" min-width="180"><template #default="{row}">{{productFor(row.productId)?.specification||'—'}}</template></el-table-column>
- <el-table-column :label="t('inquiryWorkspace.quotes.oceanUnitPrice')" min-width="150"><template #default="{row}">{{row.currency}} {{row.price||'—'}} / {{row.unit}}</template></el-table-column>
- <el-table-column :label="t('inquiryWorkspace.offer.usdUnitPrice')" min-width="150"><template #default="{row}">USD {{row.usdPrice||(row.currency==='USD'?row.price:'—')}} / {{row.unit}}</template></el-table-column>
- <el-table-column prop="remark" :label="t('inquiryProducts.fields.remark')" min-width="180"/>
+ <el-table-column sortable="custom" prop="price" :label="t('inquiryWorkspace.quotes.oceanUnitPrice')" min-width="150"><template #default="{row}">{{row.currency}} {{row.price||'—'}} / {{row.unit}}</template></el-table-column>
+ <el-table-column sortable="custom" prop="usdPrice" :label="t('inquiryWorkspace.offer.usdUnitPrice')" min-width="150"><template #default="{row}">USD {{row.usdPrice||(row.currency==='USD'?row.price:'—')}} / {{row.unit}}</template></el-table-column>
+ <el-table-column sortable="custom" prop="remark" :label="t('inquiryProducts.fields.remark')" min-width="180"/>
 </el-table>
 <template v-if="preview.body.charges?.length"><h4>{{t('inquiryWorkspace.quotes.charges')}}</h4>
 <el-table :data="preview.body.charges" :max-height="360"><el-table-column v-for="f in chargeFields" :key="f.key" :prop="f.key" :label="f.label"/></el-table>
@@ -286,6 +286,8 @@
  </main>
 </template>
 <script setup lang="ts">
+import TableSortButton from '../components/TableSortButton.vue'
+import { useEditableSort, useTableSort } from '../lib/tableSort'
 import { templateName } from '../lib/presetLabels'
 import ColumnFillRegion from '../components/ColumnFillRegion.vue'
 import {freightPriceRanges} from '../lib/productFreight'
@@ -320,6 +322,11 @@ import {fillFreightTable,freightFillPatch,freightSelection,missingFreightPrices,
 import {afterFailure,afterSuccess,idleGate,mayAttempt,shouldWarn,type RefreshGate} from '../lib/refreshBackoff'
 import {useTableColumnOrder,type TableColumnDefinition} from '../composables/useTableColumnOrder'
 import {customerDisplayName,customerOptionLabel} from '../lib/customerDisplay'
+const listSort = useTableSort(() => { page.value = 1; void loadList() })
+const quotesSort = useTableSort()
+const pricePreviewSort = useTableSort()
+const freightPreviewSort = useTableSort()
+
 const props=defineProps<{view:'SALES'|'QUOTATIONS'|'PROCUREMENT'|'LOGISTICS'}>()
 const {t,te,locale}=useI18n()
 const view=computed(()=>props.view),route=useRoute(),router=useRouter(),auth=useAuthStore()
@@ -424,7 +431,16 @@ function nextProductInput(id: string, field: 'price' | 'factoryPrice') {
  productPage.value = Math.floor(index / productSize.value) + 1
  return `quote-${field}-${next}`
 }
-const filteredProducts=computed(()=>(item.value?.body.products||[]).filter(p=>(`${p.product} ${p.specification}`.toLowerCase().includes(productSearch.value.toLowerCase()))&&(productFilter.value==='all'||p.id===editingPriceId.value||(productFilter.value==='quoted')===hasProcurementPrice(p.id))))
+const quoteEditorSort = useEditableSort(() => item.value?.body.products ?? [], (product, key) => {
+  if (key === 'product') return [product.product, product.specification].join(' ')
+  if (key === 'quantity') return product.quantity
+  const price = priceFor(product.id)
+  if (key === 'delivery') return price?.delivery
+  if (key === 'remark') return price?.remark
+  return key === 'factoryPrice' ? price?.factoryPrice : price?.price
+}, () => { productPage.value = 1 })
+watch(() => editor.value, quoteEditorSort.reset)
+const filteredProducts=computed(()=>quoteEditorSort.rows(item.value?.body.products || []).filter(p=>(`${p.product} ${p.specification}`.toLowerCase().includes(productSearch.value.toLowerCase()))&&(productFilter.value==='all'||p.id===editingPriceId.value||(productFilter.value==='quoted')===hasProcurementPrice(p.id))))
 const pagedQuoteProducts=computed(()=>filteredProducts.value.slice((productPage.value-1)*productSize.value,productPage.value*productSize.value))
 const selectedProcurementIds=ref(new Set<string>())
 const procurementTotals=computed(()=>{
@@ -502,7 +518,7 @@ function stateLabel(r:Inquiry){return department.value?t(`inquiryWorkspace.perso
 function inquiryHasQuote(r:Inquiry){return Number(r.procurementCount||0)+Number(r.logisticsCount||0)>0}
 function inquiryListStatus(r:Inquiry):{label:string;type:'success'|'primary'|'warning'|'info'}{if(r.state==='WITHDRAWN')return{label:t('inquiryWorkspace.statuses.withdrawn'),type:'info'};if(r.state==='UNSUBMITTED')return{label:t('inquiryWorkspace.statuses.unsubmitted'),type:'warning'};return inquiryHasQuote(r)?{label:t('inquiryWorkspace.statuses.hasQuote'),type:'success'}:{label:t('inquiryWorkspace.statuses.inquiring'),type:'primary'}}
 const retryKeys=new Map<string,string>()
-async function command(action:string,extra:object={}){const body={action,view:view.value,...extra};if(['list','get'].includes(action))return post<Result>('/inquiry-workspace',body);const fingerprint=JSON.stringify(body);let key=retryKeys.get(fingerprint);if(!key){key=crypto.randomUUID();retryKeys.set(fingerprint,key)}const r=await post<Result>('/inquiry-workspace',body,{headers:{'Idempotency-Key':key}});retryKeys.delete(fingerprint);return r}
+async function command(action:string,extra:object={}){const body={action,view:view.value,...extra};if(['list','get'].includes(action))return post<Result>('/inquiry-workspace',body, action === 'list' && !(view.value === 'QUOTATIONS' && state.value) ? { params: listSort.params() } : undefined);const fingerprint=JSON.stringify(body);let key=retryKeys.get(fingerprint);if(!key){key=crypto.randomUUID();retryKeys.set(fingerprint,key)}const r=await post<Result>('/inquiry-workspace',body,{headers:{'Idempotency-Key':key}});retryKeys.delete(fingerprint);return r}
 function compactQuantityLines(products:Product[]){
  return productTotal(products||[],'quantity','unit').split('；').map(line=>line.replace(/^(\d+)\.(\d+)/,(_,whole,fraction)=>{const trimmed=fraction.replace(/0+$/,'');return trimmed?`${whole}.${trimmed}`:whole}))
 }
@@ -551,7 +567,7 @@ async function loadList(){
  if(view.value==='QUOTATIONS'&&state.value){
   const matches:Inquiry[]=[];let sourcePage=1,sourceTotal=0
   do{const r=await command('list',{page:sourcePage,size:100,keyword:keyword.value,state:''});if(request!==listRequest)return;sourceTotal=r.total;matches.push(...r.items.map(i=>normalizeInquiry(i)!).filter(i=>state.value==='HAS_QUOTES'?inquiryHasQuote(i):!inquiryHasQuote(i)));if(!r.items.length)break;sourcePage++}while((sourcePage-1)*100<sourceTotal)
-  total.value=matches.length;page.value=Math.min(page.value,Math.max(1,Math.ceil(matches.length/size.value)));items.value=matches.slice((page.value-1)*size.value,page.value*size.value);return
+  total.value=matches.length;page.value=Math.min(page.value,Math.max(1,Math.ceil(matches.length/size.value)));items.value=listSort.rows(matches, { customerShort: customerShortName, number: displayInquiryNumber, status: row => inquiryHasQuote(row) ? 'HAS_QUOTES' : row.state }).slice((page.value-1)*size.value,page.value*size.value);return
  }
  const r=await command('list',{page:page.value,size:size.value,keyword:keyword.value,state:state.value});if(request!==listRequest)return;items.value=r.items.map(i=>normalizeInquiry(i)!);total.value=r.total
 }

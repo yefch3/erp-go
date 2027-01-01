@@ -66,14 +66,14 @@
     <section class="business-list-panel panel">
       <el-alert type="info" show-icon :closable="false" class="alert" :title="t('excelUsage.note')" />
 
-      <el-table class="business-list-table" v-loading="loading" :data="rows">
-        <el-table-column :label="t('excelUsage.who')" min-width="160">
+      <el-table class="business-list-table" v-loading="loading" :data="listSort.rows(rows)" @sort-change="listSort.change">
+        <el-table-column sortable="custom" prop="ownerName" :label="t('excelUsage.who')" min-width="160">
           <template #default="{ row }">
             <div>{{ row.ownerName || t('excelUsage.unknownPerson', { id: row.ownerId }) }}</div>
             <div class="sub">{{ row.month }}</div>
           </template>
         </el-table-column>
-        <el-table-column :label="t('excelUsage.runs')" width="150" align="right">
+        <el-table-column sortable="custom" prop="runs" :label="t('excelUsage.runs')" width="150" align="right">
           <template #default="{ row }">
             <span class="num">{{ row.runs }}</span>
             <div class="sub">
@@ -92,6 +92,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { get } from '../api'
@@ -122,6 +123,8 @@ import {
 //
 // 额度是**每人每月**的（2026-09-01 起）：这一页顶上那个百分比说的是你自己
 // 用了多少，不是全公司。
+const listSort = useTableSort()
+
 const { t } = useI18n()
 
 interface Row {

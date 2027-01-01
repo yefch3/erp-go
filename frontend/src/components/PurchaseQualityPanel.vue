@@ -4,12 +4,12 @@
     <el-alert v-if="failed" type="error" :closable="false" :title="$t('workflowText.couldNotLoadInspectionResultsRefreshAnd')"/>
     <template v-else>
       <div v-if="!compact" class="quality-state"><el-tag :type="passed?'success':'warning'">{{status}}</el-tag><el-tooltip :content="$t('workflowText.uploadingAReportDoesNotApproveDelivery')"><span class="quality-explanation" tabindex="0" :aria-label="$t('workflowText.theEntireOrderMustPassInspectionBefore')">{{ $t('workflowText.deliveryRequirements') }}</span></el-tooltip></div>
-      <el-table v-if="lines.length" :data="lines" size="small" class="quality-summary-table">
-        <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="230" show-overflow-tooltip/>
-        <el-table-column :label="$t('workflowText.submittedForInspection')" width="125" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
-        <el-table-column :label="$t('quality.qualifiedQty')" width="125" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
+      <el-table v-if="lines.length" :data="listSort.rows(lines)" @sort-change="listSort.change" size="small" class="quality-summary-table">
+        <el-table-column sortable="custom" prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="230" show-overflow-tooltip/>
+        <el-table-column sortable="custom" prop="requestedQty" :label="$t('workflowText.submittedForInspection')" width="125" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
+        <el-table-column sortable="custom" prop="qualifiedQty" :label="$t('quality.qualifiedQty')" width="125" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
         <el-table-column :label="$t('workflowText.notYetApproved')" width="125" align="right"><template #default="{row}">{{trim(Math.max(0,Number(row.requestedQty)-Number(row.qualifiedQty)))}} {{row.uomCode}}</template></el-table-column>
-        <el-table-column :label="$t('purchaseFulfillment.unresolved')" width="135" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
+        <el-table-column sortable="custom" prop="unresolvedQty" :label="$t('purchaseFulfillment.unresolved')" width="135" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
       </el-table>
       <p v-if="!tasks.length && (!compact || requestHint)" class="muted">{{requestHint||$t('workflowText.noFullOrderInspectionRequested')}}</p>
     </template>
@@ -17,13 +17,13 @@
       <p class="report-note">{{ $t('workflowText.qualityControlConfirmsInspectionAndReinspectionResults') }}</p>
       <section v-for="task in tasks" :key="task.id" class="task-section">
         <div class="report-heading"><h3>{{task.taskNo}}</h3><el-tag size="small" :type="hasPassedDeliveryInspection([task])?'success':'warning'">{{taskStatus(task)}}</el-tag></div>
-        <el-table :data="task.lines" size="small">
-          <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="220"/>
-          <el-table-column :label="$t('workflowText.submitForInspection')" width="105" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column :label="$t('purchaseFulfillment.qualified')" width="110" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column :label="$t('purchaseFulfillment.unresolved')" width="120" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
-          <el-table-column :label="$t('workflowText.result')" width="95"><template #default="{row}">{{resultLabel(row.finalResult)}}</template></el-table-column>
-          <el-table-column prop="issueDescription" :label="$t('workflowText.issueDetails')" min-width="180"/>
+        <el-table :data="taskLineSort.rows(task.lines)" @sort-change="taskLineSort.change" size="small">
+          <el-table-column sortable="custom" prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="220"/>
+          <el-table-column sortable="custom" prop="requestedQty" :label="$t('workflowText.submitForInspection')" width="105" align="right"><template #default="{row}">{{trim(row.requestedQty)}} {{row.uomCode}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="qualifiedQty" :label="$t('purchaseFulfillment.qualified')" width="110" align="right"><template #default="{row}">{{trim(row.qualifiedQty)}} {{row.uomCode}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="unresolvedQty" :label="$t('purchaseFulfillment.unresolved')" width="120" align="right"><template #default="{row}">{{trim(row.unresolvedQty)}} {{row.uomCode}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="finalResult" :label="$t('workflowText.result')" width="95"><template #default="{row}">{{resultLabel(row.finalResult)}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="issueDescription" :label="$t('workflowText.issueDetails')" min-width="180"/>
         </el-table>
         <h4 class="report-section-title">{{ $t('workflowText.inspectionHistory') }} <span v-if="!task.rounds.length">{{ $t('workflowText.noInspectionsYet') }}</span></h4>
         <article v-for="round in task.rounds" :key="round.id" class="round-record">
@@ -31,10 +31,10 @@
           <div v-for="line in round.lines" :key="line.taskLineId" class="round-line">{{task.lines.find(item=>item.id===line.taskLineId)?.productName}}：{{resultLabel(line.result)}}{{ $t('workflowText.passedThisTime') }} {{trim(line.qualifiedQty)}}{{ $t('workflowText.failed') }} {{trim(line.unqualifiedQty)}}<span v-if="line.issueDescription"> · {{line.issueDescription}}</span><span v-if="line.handlingSuggestion"> {{ $t('workflowText.recommendation') }}{{line.handlingSuggestion}}</span></div>
         </article>
         <h4 class="report-section-title">{{ $t('workflowText.inspectionReportsAndAttachments') }} <span v-if="!task.files.length">{{ $t('workflowText.noReportsOrAttachments') }}</span></h4>
-        <el-table v-if="task.files.length" :data="task.files" size="small">
-          <el-table-column prop="fileName" :label="$t('quality.fileName')" min-width="250"/>
-          <el-table-column :label="$t('quality.fileRound')" width="130"><template #default="{row}">{{Number(row.roundId)?$t('workflowText.inspection', { p0: task.rounds.find(r=>r.id===row.roundId)?.roundNo||'—' }):$t('workflowText.fullOrderDetails')}}</template></el-table-column>
-          <el-table-column prop="uploadedByName" :label="$t('quality.uploader')" width="150"/>
+        <el-table v-if="task.files.length" :data="fileSort.rows(task.files)" @sort-change="fileSort.change" size="small">
+          <el-table-column sortable="custom" prop="fileName" :label="$t('quality.fileName')" min-width="250"/>
+          <el-table-column sortable="custom" prop="roundId" :label="$t('quality.fileRound')" width="130"><template #default="{row}">{{Number(row.roundId)?$t('workflowText.inspection', { p0: task.rounds.find(r=>r.id===row.roundId)?.roundNo||'—' }):$t('workflowText.fullOrderDetails')}}</template></el-table-column>
+          <el-table-column sortable="custom" prop="uploadedByName" :label="$t('quality.uploader')" width="150"/>
           <el-table-column :label="$t('dailyPrice.actions')" width="135"><template #default="{row}"><el-button link type="primary" :loading="fileLoading===row.id" @click="readReport(task.id,row,false)">{{ $t('quality.previewFile') }}</el-button><el-button link type="primary" @click="readReport(task.id,row,true)">{{ $t('quality.downloadFile') }}</el-button></template></el-table-column>
         </el-table>
         <div v-if="canHandle && task.procurementHandlingStatus==='PENDING'" class="handling">
@@ -48,6 +48,7 @@
   </section>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import {computed,onUnmounted,ref,watch,reactive} from 'vue'
 import {useI18n} from 'vue-i18n'
@@ -58,6 +59,10 @@ import {RELAY_DOWNLOAD_TIMEOUT_MS,relayFailureReason} from '../lib/storageRelay'
 import {qualityAttachmentPath} from '../lib/qualityFiles'
 import {useAuthStore} from '../stores/auth'
 import FilePreviewDialog from './FilePreviewDialog.vue'
+const listSort = useTableSort()
+const taskLineSort = useTableSort()
+const fileSort = useTableSort()
+
 const props=withDefaults(defineProps<{orderId:string;allowHandling?:boolean;canRequest?:boolean;requestHint?:string;autoRefresh?:boolean;compact?:boolean;showRefresh?:boolean}>(),{allowHandling:true,canRequest:false,autoRefresh:true,showRefresh:true})
 const emit=defineEmits<{(event:'request'):void;(event:'release-change',allowed:boolean):void;(event:'state-change',state:{passed:boolean;status:string;failed:boolean;loading:boolean}):void}>(),{t}=useI18n(),auth=useAuthStore()
 type Line=DeliveryQualityTask['lines'][number]&{id:string;productName:string;uomCode:string;unresolvedQty:string;issueDescription:string}

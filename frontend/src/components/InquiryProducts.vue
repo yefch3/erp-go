@@ -22,7 +22,11 @@
       <thead>
         <tr>
           <th v-if="cargoIds" scope="col">{{t('inquiryProducts.select')}}</th>
-          <th v-for="field in tableFields" :key="field.fieldKey" scope="col" :class="{'product-sticky':field.fieldKey==='product'}" :style="field.fieldKey==='product'?{left:cargoIds?'56px':'0'}:undefined">{{fieldLabel(field)}}<span v-if="field.isRequired && !combineQuantity" class="required-mark"> *</span></th>
+          <th v-for="field in tableFields" :key="field.fieldKey" scope="col" :class="{'product-sticky':field.fieldKey==='product'}" :style="field.fieldKey==='product'?{left:cargoIds?'56px':'0'}:undefined" :aria-sort="editable ? undefined : productSort.direction(field.fieldKey) || 'none'">
+            <button v-if="!editable" type="button" class="field-sort" @click.stop="productSort.toggle(field.fieldKey)">
+              {{ fieldLabel(field) }} <span :class="{ active: productSort.direction(field.fieldKey) }">{{ productSort.indicator(field.fieldKey) }}</span>
+            </button>
+            <template v-else>{{fieldLabel(field)}}</template><span v-if="field.isRequired && !combineQuantity" class="required-mark"> *</span></th>
           <th v-if="editable" scope="col">{{t('common.actions')}}</th>
         </tr>
       </thead>
@@ -52,6 +56,7 @@
   <div class="table-footer"><el-pagination v-model:current-page="page" v-model:page-size="size" :page-sizes="[20,50,100]" :total="filtered.length" layout="total, sizes, prev, pager, next"/></div>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import {computed,nextTick,onBeforeUnmount,onMounted,ref,watch} from 'vue'
 import {ElMessage} from 'element-plus'
 import {useI18n} from 'vue-i18n'
@@ -121,7 +126,13 @@ const tableFields=computed(()=>columnPlan.value.columns)
 const columnWidths=computed(()=>columnPlan.value.widths)
 const tableWidth=computed(()=>columnPlan.value.totalWidth)
 const filtered=computed(()=>{const needle=search.value.trim().toLowerCase();return props.products.filter(p=>!needle||allFields.value.some(f=>productTemplateValue(p,f.fieldKey).toLowerCase().includes(needle)))})
-const visibleRows=computed(()=>filtered.value.slice((page.value-1)*size.value,page.value*size.value))
+const productSort = useTableSort(() => { page.value = 1 })
+const orderedProducts = computed(() => {
+  const key = productSort.current.value.prop
+  if (props.editable || !key) return filtered.value
+  return productSort.rows(filtered.value, { [key]: row => value(row, key) })
+})
+const visibleRows=computed(()=>orderedProducts.value.slice((page.value-1)*size.value,page.value*size.value))
 watch(()=>props.editable,()=>{clearSelection()})
 watch(()=>props.products,()=>{clearSelection()})
 watch([search,page,size],()=>{clearSelection()})
@@ -257,6 +268,9 @@ function canExpandText(product:Product,key:string){
 function fieldLabel(field:TemplateField){if(props.combineQuantity&&field.fieldKey==='quantity')return t('inquiryWorkspace.list.quantityUnit');if(field.fieldKey===mergedDescriptionField.value)return t('inquiryWorkspace.list.productDetails');if(props.compact&&field.fieldKey==='quantity_unit')return t('inquiryProducts.fields.unit');const key=`inquiryProducts.fields.${field.fieldKey}`;return te(key)?t(key):field.displayName}
 </script>
 <style scoped>
+.field-sort { border: 0; padding: 0; background: none; font: inherit; color: inherit; cursor: pointer; }
+.field-sort span { color: var(--el-text-color-placeholder); font-size: 10px; }
+.field-sort span.active { color: var(--el-color-primary); }
 .product-grid{width:100%;overflow-x:auto;border:1px solid var(--el-border-color-lighter);border-radius:5px}
 .product-grid table{width:100%;table-layout:fixed;border-collapse:collapse;font-size:13px}
 .product-grid th,.product-grid td{max-width:360px;padding:7px 10px;border-right:1px solid var(--el-border-color-lighter);border-bottom:1px solid var(--el-border-color-lighter);white-space:pre-wrap;word-break:break-word;text-align:left;vertical-align:top}

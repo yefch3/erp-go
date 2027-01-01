@@ -29,8 +29,8 @@
         <el-button v-if="orderColumns.customized.value" link @click="orderColumns.reset">{{ t('common.restoreColumnOrder') }}</el-button>
       </div>
 
-      <el-table :data="rows" v-loading="loading" class="business-list-table orders-table">
-        <el-table-column v-for="column in orderColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
+      <el-table :data="rows" @sort-change="listSort.change" v-loading="loading" class="business-list-table orders-table">
+        <el-table-column :prop="column.key" sortable="custom" v-for="column in orderColumns.columns.value" :key="column.key" :min-width="column.minWidth" :width="column.width" :align="column.align" :show-overflow-tooltip="column.showOverflowTooltip">
           <template #header><ReorderableTableHeader :label="column.label" :hint="t('common.dragColumnHint')" :move-left-label="t('common.moveColumnLeft')" :move-right-label="t('common.moveColumnRight')" :can-move-left="orderColumns.canMoveLeft(column.key)" :can-move-right="orderColumns.canMoveRight(column.key)" @move-left="orderColumns.moveBy(column.key,-1)" @move-right="orderColumns.moveBy(column.key,1)" /></template>
           <template #default="{ row }">
            <template v-if="column.key==='poNo'">
@@ -227,8 +227,8 @@
       </el-form>
 
       <div class="side-title" :class="{ 'negotiated-draft-heading': negotiatedDraftItems }">{{ negotiatedDraftItems ? $t('workflowText.purchaseDetailsLabel') : t('orders.pickRequirements') }}</div>
-      <el-table v-if="negotiatedDraftItems" :data="negotiatedDraftItems" row-key="id" size="small">
-        <el-table-column :label="$t('workflowText.productSpecifications')" min-width="220">
+      <el-table v-if="negotiatedDraftItems" :data="negotiatedDraftItemsSort.rows(negotiatedDraftItems)" @sort-change="negotiatedDraftItemsSort.change" row-key="id" size="small">
+        <el-table-column sortable="custom" prop="productName" :label="$t('workflowText.productSpecifications')" min-width="220">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name />
             <div v-if="row.factoryContractNo" class="sub">{{ $t('workflowText.factoryContractNo') }}{{ row.factoryContractNo }}</div>
@@ -256,8 +256,8 @@
           </template>
         </el-table-column>
       </el-table>
-      <el-table v-else :data="pending" size="small" max-height="320">
-        <el-table-column :label="t('orders.product')" min-width="180">
+      <el-table v-else :data="pendingSort.rows(pending)" @sort-change="pendingSort.change" size="small" max-height="320">
+        <el-table-column sortable="custom" prop="productName" :label="t('orders.product')" min-width="180">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/>
             <div class="sub">
@@ -273,7 +273,7 @@
             <span class="num">{{ openOf(row) === '' ? '—' : trim(openOf(row)) }}</span> {{ row.uomCode }}
           </template>
         </el-table-column>
-        <el-table-column :label="t('orders.requiredDate')" width="110">
+        <el-table-column sortable="custom" prop="requiredDate" :label="t('orders.requiredDate')" width="110">
           <template #default="{ row }">{{ row.requiredDate || '—' }}</template>
         </el-table-column>
         <el-table-column :label="t('orders.orderQty')" width="130">
@@ -390,8 +390,8 @@
         <span v-if="commonDetailSource">{{ commonDetailSource }}</span>
         <span v-if="detail?.currency" class="approval-currency">{{ $t('workflowText.quotationCurrency') }}{{ detail.currency }}</span>
       </div>
-      <el-table :data="detailItems" size="small" :class="{ 'approval-detail-lines': wideOrderDetail }">
-        <el-table-column :label="wideOrderDetail ? $t('workflowText.productSpecifications') : t('orders.product')" min-width="180">
+      <el-table :data="detailItemsSort.rows(detailItems)" @sort-change="detailItemsSort.change" size="small" :class="{ 'approval-detail-lines': wideOrderDetail }">
+        <el-table-column sortable="custom" prop="productName" :label="wideOrderDetail ? $t('workflowText.productSpecifications') : t('orders.product')" min-width="180">
           <template #default="{ row }">
             <ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/>
             <div v-if="!commonDetailSource && (!compactDraftDetail || row.source === 'MANUAL' || row.contractNo || row.customerName || row.contractOwner)" class="sub">
@@ -410,16 +410,16 @@
             <span v-if="!row.specificationRemark && !row.negotiationRemark && (!row.overallQuoteRemark || commonQuoteRemark || groupedQuoteRemarks.size)" class="sub">—</span>
           </template>
         </el-table-column>
-        <el-table-column :label="t('orders.orderQty')" width="100" align="right">
+        <el-table-column sortable="custom" prop="qty" :label="t('orders.orderQty')" width="100" align="right">
           <template #default="{ row }"><span class="num">{{ wideOrderDetail && row.uomCode ? `${trim(row.qty)} ${row.uomCode}` : trim(row.qty) }}</span></template>
         </el-table-column>
-        <el-table-column :label="t('orders.unitPrice')" width="100" align="right">
+        <el-table-column sortable="custom" prop="unitPrice" :label="t('orders.unitPrice')" width="100" align="right">
           <template #default="{ row }"><span class="num">{{ approvalOrContractDetail || orderedDetail ? approvalPriceFormat.format(Number(row.unitPrice)) : compactDraftDetail && row.unitPrice ? draftUnitPriceFormat.format(Number(row.unitPrice)) : trim(row.unitPrice) }}</span></template>
         </el-table-column>
-        <el-table-column :label="t('orders.amount')" width="110" align="right">
+        <el-table-column sortable="custom" prop="amount" :label="t('orders.amount')" width="110" align="right">
           <template #default="{ row }"><span class="num">{{ wideOrderDetail && row.amount ? draftTotalFormat.format(Number(row.amount)) : row.amount }}</span></template>
         </el-table-column>
-        <el-table-column v-if="!editableDraftDetail && !approvalDetail && (!contractDetail || detailItems.some(item => Number(item.receivedQty) > 0))" :label="t(detail?.fulfillmentMode==='WAREHOUSE'?'purchaseFulfillment.completeWarehouse':'purchaseFulfillment.completeDelivery')" width="100" align="right">
+        <el-table-column sortable="custom" prop="receivedQty" v-if="!editableDraftDetail && !approvalDetail && (!contractDetail || detailItems.some(item => Number(item.receivedQty) > 0))" :label="t(detail?.fulfillmentMode==='WAREHOUSE'?'purchaseFulfillment.completeWarehouse':'purchaseFulfillment.completeDelivery')" width="100" align="right">
           <template #default="{ row }">
             <span class="num" :class="{ dim: Number(row.receivedQty) === 0 }">{{ trim(row.receivedQty) }}{{ (contractDetail || orderedDetail) && row.uomCode ? ' ' + row.uomCode : '' }}</span>
           </template>
@@ -447,17 +447,17 @@
 
       <template v-if="!editableDraftDetail && detailReceipts.length">
         <div class="side-title">{{ t('orders.receipts') }}</div>
-        <el-table :data="detailReceipts" size="small">
-          <el-table-column :label="t('orders.receiptNo')" width="170">
+        <el-table :data="detailReceiptsSort.rows(detailReceipts)" @sort-change="detailReceiptsSort.change" size="small">
+          <el-table-column sortable="custom" prop="receiptNo" :label="t('orders.receiptNo')" width="170">
             <template #default="{ row }">{{ row.receiptNo }}</template>
           </el-table-column>
-          <el-table-column :label="t('orders.receivedAt')" width="150">
+          <el-table-column sortable="custom" prop="receivedAt" :label="t('orders.receivedAt')" width="150">
             <template #default="{ row }">{{ formatTime(row.receivedAt) }}</template>
           </el-table-column>
-          <el-table-column :label="t('orders.qty')" width="100" align="right">
+          <el-table-column sortable="custom" prop="totalQty" :label="t('orders.qty')" width="100" align="right">
             <template #default="{ row }"><span class="num">{{ trim(row.totalQty) }}</span></template>
           </el-table-column>
-          <el-table-column :label="t('orders.operator')" min-width="120">
+          <el-table-column sortable="custom" prop="operatorName" :label="t('orders.operator')" min-width="120">
             <template #default="{ row }">{{ row.operatorName || '—' }}</template>
           </el-table-column>
         </el-table>
@@ -500,12 +500,12 @@
               </div>
               <span v-if="latestConfirmation">{{ t('orders.operator') }}：{{ latestConfirmation.createdBy || '—' }}</span>
             </div>
-            <el-table :data="executionItems" size="small">
-              <el-table-column :label="t('purchaseFulfillment.productSpec')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
-              <el-table-column :label="t('purchaseFulfillment.quantity')" width="115" align="right"><template #default="{row}">{{ trim(row.qty) }} {{ row.uomCode }}</template></el-table-column>
-              <el-table-column :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.qty, editingConfirmation ? confirmationQty[row.id] : confirmedLine(row)?.confirmedQty) }"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" :aria-label="t('orders.confirmedQty')" size="small" /><small v-if="editingConfirmation">{{ row.uomCode }}</small><span v-if="!editingConfirmation">{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></div></template></el-table-column>
-              <el-table-column :label="$t('workflowText.purchasePrice', { p0: executing?.currency || '—' })" width="155" align="right"><template #default="{row}">{{ confirmationMoney(row.unitPrice) }}</template></el-table-column>
-              <el-table-column :label="$t('workflowText.confirmedPrice', { p0: executing?.currency || '—' })" width="155" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.unitPrice, editingConfirmation ? confirmationPrice[row.id] : confirmedLine(row)?.confirmedUnitPrice) }"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" :aria-label="t('purchaseFulfillment.confirmedPrice')" size="small" /><span v-if="!editingConfirmation">{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></div></template></el-table-column>
+            <el-table :data="executionItemsSort.rows(executionItems, { confirmedQty: row => confirmedLine(row)?.confirmedQty, confirmedUnitPrice: row => confirmedLine(row)?.confirmedUnitPrice })" @sort-change="executionItemsSort.change" size="small">
+              <el-table-column sortable="custom" prop="productName" :label="t('purchaseFulfillment.productSpec')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
+              <el-table-column sortable="custom" prop="qty" :label="t('purchaseFulfillment.quantity')" width="115" align="right"><template #default="{row}">{{ trim(row.qty) }} {{ row.uomCode }}</template></el-table-column>
+              <el-table-column sortable="custom" prop="confirmedQty" :label="t('orders.confirmedQty')" width="145" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.qty, editingConfirmation ? confirmationQty[row.id] : confirmedLine(row)?.confirmedQty) }"><el-input v-if="editingConfirmation" v-model="confirmationQty[row.id]" :aria-label="t('orders.confirmedQty')" size="small" /><small v-if="editingConfirmation">{{ row.uomCode }}</small><span v-if="!editingConfirmation">{{ confirmedLine(row) ? trim(confirmedLine(row)!.confirmedQty) : '—' }} {{ confirmedLine(row) ? row.uomCode : '' }}</span></div></template></el-table-column>
+              <el-table-column sortable="custom" prop="unitPrice" :label="$t('workflowText.purchasePrice', { p0: executing?.currency || '—' })" width="155" align="right"><template #default="{row}">{{ confirmationMoney(row.unitPrice) }}</template></el-table-column>
+              <el-table-column sortable="custom" prop="confirmedUnitPrice" :label="$t('workflowText.confirmedPrice', { p0: executing?.currency || '—' })" width="155" align="right"><template #default="{row}"><div class="feedback-number" :class="{ changed: differentAmount(row.unitPrice, editingConfirmation ? confirmationPrice[row.id] : confirmedLine(row)?.confirmedUnitPrice) }"><el-input v-if="editingConfirmation" v-model="confirmationPrice[row.id]" :aria-label="t('purchaseFulfillment.confirmedPrice')" size="small" /><span v-if="!editingConfirmation">{{ confirmedLine(row) ? confirmationMoney(confirmedLine(row)!.confirmedUnitPrice) : '—' }}</span></div></template></el-table-column>
             </el-table>
             <div v-if="editingConfirmation" class="feedback-footer">
               <el-input v-model="confirmationForm.remark" type="textarea" :autosize="{minRows:1, maxRows:4}" :aria-label="t('orders.confirmRemark')" :placeholder="t('orders.confirmRemark')" />
@@ -515,12 +515,12 @@
             <p v-else-if="latestConfirmation?.remark" class="follow-up-text">{{ latestConfirmation.remark }}</p>
             <el-collapse v-if="execution.confirmations.length" class="confirmation-history">
               <el-collapse-item :title="`${t('purchaseFulfillment.confirmationHistory')} (${execution.confirmations.length})`" name="confirmations">
-                <el-table :data="execution.confirmations" size="small">
-                  <el-table-column prop="confirmedDate" :label="t('orders.confirmedDate')" width="120" />
-                  <el-table-column :label="t('common.status')" width="130"><template #default="{row}">{{ confirmationStatusLabel(row.status) }}</template></el-table-column>
-                  <el-table-column :label="t('purchaseFulfillment.supplierDate')" width="150"><template #default="{row}">{{ row.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</template></el-table-column>
-                  <el-table-column prop="remark" :label="t('orders.remark')" min-width="220" />
-                  <el-table-column prop="createdBy" :label="t('orders.operator')" width="150" />
+                <el-table :data="confirmationSort.rows(execution.confirmations)" @sort-change="confirmationSort.change" size="small">
+                  <el-table-column sortable="custom" prop="confirmedDate" :label="t('orders.confirmedDate')" width="120" />
+                  <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="130"><template #default="{row}">{{ confirmationStatusLabel(row.status) }}</template></el-table-column>
+                  <el-table-column sortable="custom" prop="confirmedExpectedDate" :label="t('purchaseFulfillment.supplierDate')" width="150"><template #default="{row}">{{ row.confirmedExpectedDate || t('purchaseFulfillment.datePending') }}</template></el-table-column>
+                  <el-table-column sortable="custom" prop="remark" :label="t('orders.remark')" min-width="220" />
+                  <el-table-column sortable="custom" prop="createdBy" :label="t('orders.operator')" width="150" />
                 </el-table>
               </el-collapse-item>
             </el-collapse>
@@ -532,44 +532,44 @@
           <el-alert :title="t('purchaseFulfillment.historyHint')" type="info" :closable="false" />
           <template v-if="execution.milestones.length">
           <h3>{{t('purchaseFulfillment.productionHistory')}}</h3>
-          <el-table :data="execution.milestones" size="small" class="history-table">
-            <el-table-column :label="t('orders.productionNode')" width="150"><template #default="{row}">{{ productionNodeLabel(row.node) }}</template></el-table-column>
-            <el-table-column prop="plannedDate" :label="t('orders.plannedDate')" width="110" />
-            <el-table-column prop="actualDate" :label="t('orders.actualDate')" width="110" />
-            <el-table-column prop="ownerName" :label="t('orders.owner')" width="120" />
-            <el-table-column prop="remark" :label="t('orders.remark')" min-width="160" />
+          <el-table :data="milestoneSort.rows(execution.milestones)" @sort-change="milestoneSort.change" size="small" class="history-table">
+            <el-table-column sortable="custom" prop="node" :label="t('orders.productionNode')" width="150"><template #default="{row}">{{ productionNodeLabel(row.node) }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="plannedDate" :label="t('orders.plannedDate')" width="110" />
+            <el-table-column sortable="custom" prop="actualDate" :label="t('orders.actualDate')" width="110" />
+            <el-table-column sortable="custom" prop="ownerName" :label="t('orders.owner')" width="120" />
+            <el-table-column sortable="custom" prop="remark" :label="t('orders.remark')" min-width="160" />
             <el-table-column :label="t('orders.attachments')" min-width="160"><template #default="{row}"><a v-for="file in row.attachments" :key="file.fileUrl" :href="file.fileUrl" target="_blank">{{ file.fileName }}</a></template></el-table-column>
           </el-table>
           </template>
           <template v-if="execution.inspections.length">
           <h3>{{t('purchaseFulfillment.inspectionHistory')}}</h3>
-          <el-table :data="execution.inspections" size="small" class="history-table">
-            <el-table-column prop="receiptNo" :label="t('orders.receiptNo')" width="150" />
-            <el-table-column :label="t('orders.inspectionResult')" width="90"><template #default="{row}"><el-tag size="small" effect="plain" :type="row.result === 'PASS' ? 'success' : 'danger'">{{ t(`orders.inspectionResults.${row.result}`) }}</el-tag></template></el-table-column>
-            <el-table-column prop="inspectedQty" :label="t('orders.inspectedQty')" width="90" />
-            <el-table-column prop="defectQty" :label="t('orders.defectQty')" width="90" />
-            <el-table-column prop="note" :label="t('orders.remark')" min-width="150" />
+          <el-table :data="inspectionSort.rows(execution.inspections)" @sort-change="inspectionSort.change" size="small" class="history-table">
+            <el-table-column sortable="custom" prop="receiptNo" :label="t('orders.receiptNo')" width="150" />
+            <el-table-column sortable="custom" prop="result" :label="t('orders.inspectionResult')" width="90"><template #default="{row}"><el-tag size="small" effect="plain" :type="row.result === 'PASS' ? 'success' : 'danger'">{{ t(`orders.inspectionResults.${row.result}`) }}</el-tag></template></el-table-column>
+            <el-table-column sortable="custom" prop="inspectedQty" :label="t('orders.inspectedQty')" width="90" />
+            <el-table-column sortable="custom" prop="defectQty" :label="t('orders.defectQty')" width="90" />
+            <el-table-column sortable="custom" prop="note" :label="t('orders.remark')" min-width="150" />
             <el-table-column :label="t('orders.attachments')" min-width="130"><template #default="{row}"><a v-for="file in row.attachments" :key="file.fileUrl" :href="file.fileUrl" target="_blank">{{ file.fileName }}</a></template></el-table-column>
-            <el-table-column :label="t('common.status')" width="90"><template #default="{row}">{{ t(`orders.inspectionStatuses.${row.status}`) }}</template></el-table-column>
-            <el-table-column :label="t('orders.disposition')" min-width="140"><template #default="{row}"><template v-if="row.disposition">{{ t(`orders.dispositions.${row.disposition}`) }}<span v-if="row.dispositionNote" class="sub"> {{ row.dispositionNote }}</span></template><span v-else>—</span></template></el-table-column>
+            <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="90"><template #default="{row}">{{ t(`orders.inspectionStatuses.${row.status}`) }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="disposition" :label="t('orders.disposition')" min-width="140"><template #default="{row}"><template v-if="row.disposition">{{ t(`orders.dispositions.${row.disposition}`) }}<span v-if="row.dispositionNote" class="sub"> {{ row.dispositionNote }}</span></template><span v-else>—</span></template></el-table-column>
           </el-table>
           </template>
           <template v-if="execution.exceptions.length">
           <h3>{{ t('purchaseFulfillment.exceptionHistory') }}</h3>
-          <el-table :data="execution.exceptions" size="small" class="history-table" :empty-text="t('purchaseFulfillment.noExceptionHistory')">
-            <el-table-column :label="t('orders.exceptionType')" width="110"><template #default="{row}">{{ t(`orders.exceptionTypes.${row.exceptionType}`) }}</template></el-table-column>
-            <el-table-column prop="description" :label="t('orders.exceptionDescription')" min-width="220" />
-            <el-table-column prop="qty" :label="t('orders.qty')" width="90" />
-            <el-table-column :label="t('common.status')" width="100"><template #default="{row}">{{ t(`orders.exceptionStatuses.${row.status}`) }}</template></el-table-column>
-            <el-table-column prop="resolution" :label="t('orders.resolution')" min-width="220" />
-            <el-table-column v-if="execution.exceptions.some(row => Number(row.receiptId))" :label="t('orders.receiptNo')" width="170"><template #default="{row}">{{ executionReceipts.find(receipt => Number(receipt.id) === Number(row.receiptId))?.receiptNo || (Number(row.receiptId) ? row.receiptId : '—') }}</template></el-table-column>
+          <el-table :data="exceptionSort.rows(execution.exceptions)" @sort-change="exceptionSort.change" size="small" class="history-table" :empty-text="t('purchaseFulfillment.noExceptionHistory')">
+            <el-table-column sortable="custom" prop="exceptionType" :label="t('orders.exceptionType')" width="110"><template #default="{row}">{{ t(`orders.exceptionTypes.${row.exceptionType}`) }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="description" :label="t('orders.exceptionDescription')" min-width="220" />
+            <el-table-column sortable="custom" prop="qty" :label="t('orders.qty')" width="90" />
+            <el-table-column sortable="custom" prop="status" :label="t('common.status')" width="100"><template #default="{row}">{{ t(`orders.exceptionStatuses.${row.status}`) }}</template></el-table-column>
+            <el-table-column sortable="custom" prop="resolution" :label="t('orders.resolution')" min-width="220" />
+            <el-table-column sortable="custom" prop="receiptId" v-if="execution.exceptions.some(row => Number(row.receiptId))" :label="t('orders.receiptNo')" width="170"><template #default="{row}">{{ executionReceipts.find(receipt => Number(receipt.id) === Number(row.receiptId))?.receiptNo || (Number(row.receiptId) ? row.receiptId : '—') }}</template></el-table-column>
             <el-table-column v-if="execution.exceptions.some(row => Number(row.poItemId))" :label="t('orders.product')" min-width="200"><template #default="{row}">{{ executionItems.find(item => Number(item.id) === Number(row.poItemId))?.productName || (Number(row.poItemId) ? row.poItemId : '—') }}</template></el-table-column>
-            <el-table-column v-if="execution.exceptions.some(row => row.actualProduct)" prop="actualProduct" :label="t('orders.actualProduct')" min-width="180" />
-            <el-table-column v-if="execution.exceptions.some(row => row.actualUom)" prop="actualUom" :label="t('orders.actualUom')" width="100" />
-            <el-table-column v-if="execution.exceptions.some(row => row.reportedBy)" prop="reportedBy" :label="t('purchaseFulfillment.reportedBy')" width="150" />
-            <el-table-column v-if="execution.exceptions.some(row => row.reportedAt)" :label="t('purchaseFulfillment.reportedAt')" width="185"><template #default="{row}">{{ formatFollowUpTime(row.reportedAt) }}</template></el-table-column>
-            <el-table-column v-if="execution.exceptions.some(row => row.resolvedBy)" prop="resolvedBy" :label="t('purchaseFulfillment.resolvedBy')" width="150" />
-            <el-table-column v-if="execution.exceptions.some(row => row.resolvedAt)" :label="t('purchaseFulfillment.resolvedAt')" width="185"><template #default="{row}">{{ formatFollowUpTime(row.resolvedAt) }}</template></el-table-column>
+            <el-table-column sortable="custom" v-if="execution.exceptions.some(row => row.actualProduct)" prop="actualProduct" :label="t('orders.actualProduct')" min-width="180" />
+            <el-table-column sortable="custom" v-if="execution.exceptions.some(row => row.actualUom)" prop="actualUom" :label="t('orders.actualUom')" width="100" />
+            <el-table-column sortable="custom" v-if="execution.exceptions.some(row => row.reportedBy)" prop="reportedBy" :label="t('purchaseFulfillment.reportedBy')" width="150" />
+            <el-table-column sortable="custom" prop="reportedAt" v-if="execution.exceptions.some(row => row.reportedAt)" :label="t('purchaseFulfillment.reportedAt')" width="185"><template #default="{row}">{{ formatFollowUpTime(row.reportedAt) }}</template></el-table-column>
+            <el-table-column sortable="custom" v-if="execution.exceptions.some(row => row.resolvedBy)" prop="resolvedBy" :label="t('purchaseFulfillment.resolvedBy')" width="150" />
+            <el-table-column sortable="custom" prop="resolvedAt" v-if="execution.exceptions.some(row => row.resolvedAt)" :label="t('purchaseFulfillment.resolvedAt')" width="185"><template #default="{row}">{{ formatFollowUpTime(row.resolvedAt) }}</template></el-table-column>
           </el-table>
           </template>
             </el-collapse-item>
@@ -581,10 +581,10 @@
             <el-input v-model="followUpNote" type="textarea" :rows="3" maxlength="4000" show-word-limit :placeholder="t('purchaseFulfillment.notePlaceholder')" />
             <el-button class="execution-note" type="primary" :loading="saving" @click="saveFollowUp">{{t('purchaseFulfillment.addNote')}}</el-button>
           </template>
-          <el-table :data="execution.followUps" size="small" class="history-table" :empty-text="t('purchaseFulfillment.noNotes')">
-            <el-table-column :label="t('purchaseFulfillment.time')" width="180"><template #default="{row}">{{formatFollowUpTime(row.createdAt)}}</template></el-table-column>
-            <el-table-column prop="createdBy" :label="t('purchaseFulfillment.author')" width="150" />
-            <el-table-column prop="note" :label="t('purchaseFulfillment.note')" min-width="350"><template #default="{row}"><span class="follow-up-text">{{row.note}}</span></template></el-table-column>
+          <el-table :data="followUpSort.rows(execution.followUps)" @sort-change="followUpSort.change" size="small" class="history-table" :empty-text="t('purchaseFulfillment.noNotes')">
+            <el-table-column sortable="custom" prop="createdAt" :label="t('purchaseFulfillment.time')" width="180"><template #default="{row}">{{formatFollowUpTime(row.createdAt)}}</template></el-table-column>
+            <el-table-column sortable="custom" prop="createdBy" :label="t('purchaseFulfillment.author')" width="150" />
+            <el-table-column sortable="custom" prop="note" :label="t('purchaseFulfillment.note')" min-width="350"><template #default="{row}"><span class="follow-up-text">{{row.note}}</span></template></el-table-column>
           </el-table>
         </el-tab-pane>
 
@@ -663,9 +663,9 @@
           <el-form-item :label="t('quality.contactPhone')"><el-input v-model="qualityForm.contactPhone" /></el-form-item>
         </div>
         <p class="inspection-scope" :title="t('quality.applyHint')">{{ t('purchaseFulfillment.inspectionScope') }}</p>
-        <el-table :data="qualityItems" size="small">
-          <el-table-column prop="productName" :label="t('quality.product')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
-          <el-table-column :label="t('quality.applyQty')" width="135" align="right"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
+        <el-table :data="qualityItemsSort.rows(qualityItems)" @sort-change="qualityItemsSort.change" size="small">
+          <el-table-column sortable="custom" prop="productName" :label="t('quality.product')" min-width="240"><template #default="{row}"><ComparisonSpecification :product-name="row.productName" :text="orderProductDescription(row)" hide-name/></template></el-table-column>
+          <el-table-column sortable="custom" prop="qty" :label="t('quality.applyQty')" width="135" align="right"><template #default="{row}">{{trim(row.qty)}} {{row.uomCode}}</template></el-table-column>
         </el-table>
         <el-form-item :label="t('quality.remark')" class="inspection-remark"><el-input v-model="qualityForm.remark" type="textarea" :autosize="{ minRows: 1, maxRows: 4 }" /></el-form-item>
       </el-form>
@@ -675,6 +675,7 @@
 </template>
 
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import ComparisonSpecification from '../components/ComparisonSpecification.vue'
 import {formatProductDescription} from '../lib/productDescription'
@@ -704,6 +705,19 @@ import WorkflowPageHeader from '../components/WorkflowPageHeader.vue'
 import FilePreviewDialog from '../components/FilePreviewDialog.vue'
 import ReorderableTableHeader from '../components/ReorderableTableHeader.vue'
 import { useTableColumnOrder, type TableColumnDefinition } from '../composables/useTableColumnOrder'
+
+const listSort = useTableSort(() => { page.value = 1; void load() })
+const negotiatedDraftItemsSort = useTableSort()
+const pendingSort = useTableSort()
+const detailItemsSort = useTableSort()
+const detailReceiptsSort = useTableSort()
+const executionItemsSort = useTableSort()
+const confirmationSort = useTableSort()
+const milestoneSort = useTableSort()
+const inspectionSort = useTableSort()
+const exceptionSort = useTableSort()
+const followUpSort = useTableSort()
+const qualityItemsSort = useTableSort()
 
 interface Order {
  destinationPort?: string
@@ -1339,14 +1353,17 @@ async function submitQualityApplication(){
 	finally{saving.value=false}
 }
 
+let listGeneration = 0
 async function load() {
+  const generation = ++listGeneration
   loading.value = true
   try {
     const d = await get<{ orders: Order[]; meta: { total: number } }>('/purchase-orders', {
-      page: page.value, page_size: pageSize,
+      ...listSort.params(), page: page.value, page_size: pageSize,
       status: status.value,
       keyword: keyword.value,
 	})
+    if (generation !== listGeneration) return;
     rows.value = d.orders ?? []
     total.value = Number(d.meta?.total ?? 0)
     approvalTasks.value = {}
@@ -1354,6 +1371,7 @@ async function load() {
     withdrawalInstances.value = {}
     if (status.value === 'PENDING_APPROVAL') {
       const resolved = await Promise.all(rows.value.map(async row => [row.id, await getPurchaseOrderApprovalActions(row.id, canSubmit)] as const))
+      if (generation !== listGeneration) return
       for (const [orderID, { approval, withdrawalInstanceId }] of resolved) {
         if (withdrawalInstanceId) withdrawalInstances.value[orderID] = withdrawalInstanceId
         if (!approval) continue
@@ -1362,7 +1380,7 @@ async function load() {
       }
     }
   } finally {
-    loading.value = false
+    if (generation === listGeneration) loading.value = false
   }
 }
 

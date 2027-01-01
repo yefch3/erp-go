@@ -19,18 +19,18 @@
    <template v-else>
     <details v-if="goods.length" class="delivery-lines">
      <summary>{{ isWarehouse ? $t('workflowText.receiptDetails') : $t('workflowText.deliveryDetails') }}（{{goods.length}}）</summary>
-    <el-table :data="goods" size="small">
-     <el-table-column prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="230" show-overflow-tooltip/><el-table-column prop="spec" :label="$t('quality.sourceSpec')" min-width="140" show-overflow-tooltip/>
-     <el-table-column :label="$t('purchaseFulfillment.quantity')" width="125" align="right"><template #default="{row}">{{number(row.qty)}} {{row.uomCode}}</template></el-table-column>
-     <el-table-column :label="isWarehouse?$t('purchaseFulfillment.completeWarehouse'):$t('purchaseFulfillment.completeDelivery')" width="125" align="right"><template #default="{row}">{{number(row.receivedQty)}} {{row.uomCode}}</template></el-table-column>
-     <el-table-column :label="isWarehouse?$t('purchaseFulfillment.warehousePending'):$t('purchaseFulfillment.remaining')" width="125" align="right"><template #default="{row}">{{number(Math.max(0,Number(row.qty)-Number(row.receivedQty)))}} {{row.uomCode}}</template></el-table-column>
+    <el-table :data="listSort.rows(goods, { remainingQty: row => Number(row.qty) - Number(row.receivedQty) })" @sort-change="listSort.change" size="small">
+     <el-table-column sortable="custom" prop="productName" :label="$t('inquiryWorkspace.offer.product')" min-width="230" show-overflow-tooltip/><el-table-column sortable="custom" prop="spec" :label="$t('quality.sourceSpec')" min-width="140" show-overflow-tooltip/>
+     <el-table-column sortable="custom" prop="qty" :label="$t('purchaseFulfillment.quantity')" width="125" align="right"><template #default="{row}">{{number(row.qty)}} {{row.uomCode}}</template></el-table-column>
+     <el-table-column sortable="custom" prop="receivedQty" :label="isWarehouse?$t('purchaseFulfillment.completeWarehouse'):$t('purchaseFulfillment.completeDelivery')" width="125" align="right"><template #default="{row}">{{number(row.receivedQty)}} {{row.uomCode}}</template></el-table-column>
+     <el-table-column sortable="custom" prop="remainingQty" :label="isWarehouse?$t('purchaseFulfillment.warehousePending'):$t('purchaseFulfillment.remaining')" width="125" align="right"><template #default="{row}">{{number(Math.max(0,Number(row.qty)-Number(row.receivedQty)))}} {{row.uomCode}}</template></el-table-column>
     </el-table>
     </details>
     <div v-if="receipts.length" class="records-title">{{isWarehouse?$t('workflowText.receiptBatch'):$t('workflowText.deliveryBatch')}} <span>{{receipts.length}} {{ $t('workflowText.transactions') }}</span></div>
-    <el-table v-if="receipts.length" :data="receipts" size="small" :empty-text="$t('purchaseFulfillment.noReceipts')" class="receipt-history">
-     <el-table-column prop="receiptNo" :label="$t('purchaseFulfillment.receiptNo')" min-width="175" show-overflow-tooltip/><el-table-column :label="$t('orders.actualDate')" width="115"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt?.slice(0,10)||'—'}}</template></el-table-column>
-     <el-table-column :label="$t('inquiryWorkspace.offer.quantity')" width="130" align="right"><template #default="{row}">{{number(row.totalQty)}} {{totals.length===1?totals[0].unit:$t('workflowText.multipleUnits')}}</template></el-table-column>
-     <el-table-column prop="operatorName" :label="$t('purchaseFulfillment.reportedBy')" min-width="130" show-overflow-tooltip/><el-table-column prop="remark" :label="$t('workflowText.handoverNotesLabel')" min-width="150" show-overflow-tooltip/>
+    <el-table v-if="receipts.length" :data="receiptsSort.rows(receipts, { actualDeliveryDate: row => row.actualDeliveryDate || row.receivedAt })" @sort-change="receiptsSort.change" size="small" :empty-text="$t('purchaseFulfillment.noReceipts')" class="receipt-history">
+     <el-table-column sortable="custom" prop="receiptNo" :label="$t('purchaseFulfillment.receiptNo')" min-width="175" show-overflow-tooltip/><el-table-column sortable="custom" prop="actualDeliveryDate" :label="$t('orders.actualDate')" width="115"><template #default="{row}">{{row.actualDeliveryDate||row.receivedAt?.slice(0,10)||'—'}}</template></el-table-column>
+     <el-table-column sortable="custom" prop="totalQty" :label="$t('inquiryWorkspace.offer.quantity')" width="130" align="right"><template #default="{row}">{{number(row.totalQty)}} {{totals.length===1?totals[0].unit:$t('workflowText.multipleUnits')}}</template></el-table-column>
+     <el-table-column sortable="custom" prop="operatorName" :label="$t('purchaseFulfillment.reportedBy')" min-width="130" show-overflow-tooltip/><el-table-column sortable="custom" prop="remark" :label="$t('workflowText.handoverNotesLabel')" min-width="150" show-overflow-tooltip/>
      <el-table-column :label="$t('workflowText.supportingDocuments')" min-width="150"><template #default="{row}"><el-button v-for="file in row.proofFiles" :key="file.id" link type="primary" class="proof-link" @click="previewProof(file)">{{file.fileName}}</el-button><span v-if="!row.proofFiles?.length">—</span></template></el-table-column>
     </el-table>
     <p v-if="isWarehouse" class="progress-hint">{{ $t('workflowText.updatedFromWarehouseReceipts') }}</p>
@@ -41,6 +41,7 @@
  </div>
 </template>
 <script setup lang="ts">
+import { useTableSort } from '../lib/tableSort'
 import { uiText } from '../i18n'
 import {computed,onUnmounted,ref,watch} from 'vue'
 import {useI18n} from 'vue-i18n'
@@ -52,6 +53,9 @@ import PurchaseQualityPanel from './PurchaseQualityPanel.vue'
 import FilePreviewDialog from './FilePreviewDialog.vue'
 import {deliveryStatusKey} from '../lib/purchaseDelivery'
 import {fulfillmentTotals,fulfillmentNumber as number} from '../lib/fulfillmentOverview'
+const listSort = useTableSort()
+const receiptsSort = useTableSort()
+
 const props=defineProps<{orderId:string;canRequest?:boolean;requestHint?:string}>()
 const emit=defineEmits<{(event:'request'):void;(event:'delivery-saved'):void}>()
 const {t}=useI18n(),auth=useAuthStore()
