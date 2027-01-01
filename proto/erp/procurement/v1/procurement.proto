@@ -3082,6 +3082,23 @@ message DownloadExecutionInquiryFileResponse { string file_name = 1; string cont
 message DeleteExecutionInquiryFileRequest { int64 requirement_id = 1; int64 id = 2; }
 message DeleteExecutionInquiryFileResponse {}
 
+message ReimbursementLine {
+  string key = 1;
+  string date = 2;
+  string origin = 3;
+  string destination = 4;
+  string item = 5;
+  string reason = 6;
+  string toll = 7;
+  string fuel = 8;
+  string other = 9;
+  string quantity = 10;
+  string price = 11;
+  string remark = 12;
+  string subtotal = 13;
+  string end_date = 14;
+}
+
 message TravelReimbursement {
   int64 id = 1;
   string claim_no = 2;
@@ -3110,6 +3127,7 @@ message TravelReimbursement {
   repeated TravelReimbursementHistory history = 25;
   string expense_type = 26;
   string expense_date = 27;
+  repeated ReimbursementLine lines = 28;
 }
 
 message TravelReimbursementFile {
@@ -3120,6 +3138,7 @@ message TravelReimbursementFile {
   string url = 5;
   string uploaded_by_name = 6;
   string uploaded_at = 7;
+  string line_key = 8;
 }
 
 message TravelReimbursementHistory {
@@ -3144,6 +3163,7 @@ message CreateTravelReimbursementRequest {
   string note = 9;
   string expense_type = 10;
   string expense_date = 11;
+  repeated ReimbursementLine lines = 12;
 }
 message UpdateTravelReimbursementRequest {
   int64 id = 1;
@@ -3158,6 +3178,7 @@ message UpdateTravelReimbursementRequest {
   string note = 10;
   string expense_type = 11;
   string expense_date = 12;
+  repeated ReimbursementLine lines = 13;
 }
 message ListTravelReimbursementsRequest { bool include_all = 1; string status = 2; }
 message ListTravelReimbursementsResponse { repeated TravelReimbursement items = 1; }
@@ -3167,7 +3188,7 @@ message UpdateTravelReimbursementResponse { TravelReimbursement reimbursement = 
 message SubmitTravelReimbursementResponse { TravelReimbursement reimbursement = 1; }
 message PresignTravelReimbursementFileRequest { int64 id = 1; string file_name = 2; string category = 3; }
 message PresignTravelReimbursementFileResponse { string object_key = 1; string upload_url = 2; int32 expires_seconds = 3; }
-message AttachTravelReimbursementFileRequest { int64 id = 1; string object_key = 2; string file_name = 3; string category = 4; }
+message AttachTravelReimbursementFileRequest { int64 id = 1; string object_key = 2; string file_name = 3; string category = 4; string line_key = 5; }
 message AttachTravelReimbursementFileResponse { TravelReimbursement reimbursement = 1; }
 message MarkTravelReimbursementPaidRequest { int64 id = 1; string paid_at = 2; string payment_account = 3; string payment_reference = 4; }
 message MarkTravelReimbursementPaidResponse { TravelReimbursement reimbursement = 1; }

@@ -13,6 +13,7 @@
           <el-option v-for="(label, key) in categories" :key="key" :value="key" :label="label" />
         </el-select>
         <span class="pending-file" :title="item.file.name">
+          <slot name="assignment" :item="item" />
           <strong>{{ item.file.name }}</strong>
           <small v-if="item.status === 'failed'" class="pending-reason" role="alert">{{ t('uploadList.failed', { reason: item.error }) }}</small>
           <small v-else-if="item.status === 'uploading'">{{ t('uploadList.uploading') }}</small>
